@@ -56,6 +56,8 @@ export const ProjectOut = z.object({
   color_label: z.string().nullable(),
   due_date: isoOrNull,
   created_at: z.string(),
+  // R3a: active, finished or archived (set by the owner on the website)
+  status: z.enum(API_CONTRACT.projects.statuses),
   task_count: z.int(),
   tasks_completed: z.int(),
 });
@@ -131,6 +133,7 @@ export function toProjectOut(p: ProjectWithCounts): ProjectOutT {
     color_label: p.colorLabel ?? null,
     due_date: iso(p.due_date),
     created_at: iso(p.createdAt)!,
+    status: p.status,
     task_count: Number(p.task_count),
     tasks_completed: Number(p.tasks_completed),
   };

@@ -6,6 +6,8 @@ import { NotificationsController } from '../notifications/notifications.controll
 import { ChatController } from '../chat/chat.controller';
 import { TokensController } from '../tokens/tokens.controller';
 import { OAuthApiController } from '../oauth/oauth-api.controller';
+import { ProjectsController } from '../projects/projects.controller';
+import { FocusController } from '../focus/focus.controller';
 import { API_CONTRACT } from './api-contract';
 
 /**
@@ -27,7 +29,9 @@ type Ctl =
   | typeof NotificationsController
   | typeof ChatController
   | typeof TokensController
-  | typeof OAuthApiController;
+  | typeof OAuthApiController
+  | typeof ProjectsController
+  | typeof FocusController;
 
 function routeOf(controller: Ctl, method: string) {
   const handler = Object.getOwnPropertyDescriptor(controller.prototype, method)
@@ -87,6 +91,10 @@ describe('API_CONTRACT.routes', () => {
     ['oauthGrantsList', OAuthApiController, 'list', RequestMethod.GET],
     ['oauthGrantRevoke', OAuthApiController, 'revoke', RequestMethod.DELETE],
     ['taskAssignee', TaskController, 'setAssignee', RequestMethod.PATCH],
+    ['projectUpdate', ProjectsController, 'update', RequestMethod.PATCH],
+    ['projectsOverview', ProjectsController, 'overview', RequestMethod.GET],
+    ['projectSummary', ProjectsController, 'summary', RequestMethod.GET],
+    ['focusSessionCreate', FocusController, 'create', RequestMethod.POST],
   ];
 
   it('lists exactly the contract routes', () => {

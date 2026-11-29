@@ -2,6 +2,7 @@ import { Type } from 'class-transformer';
 import {
   IsDate,
   IsHexColor,
+  IsIn,
   IsOptional,
   IsString,
   MaxLength,
@@ -9,6 +10,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { API_CONTRACT } from 'src/common/api-contract';
+import type { ProjectStatus } from '../models/projects.entity';
 
 const { limits } = API_CONTRACT;
 
@@ -38,4 +40,12 @@ export class UpdateProjectDto {
   @Type(() => Date)
   @IsDate()
   due_date?: Date | null;
+
+  /**
+   * R3a: owner only (a member gets 403 OWNER_ONLY). Moving to `finished`
+   * sets finishedAt; leaving it clears finishedAt.
+   */
+  @IsOptional()
+  @IsIn([...API_CONTRACT.projects.statuses])
+  status?: ProjectStatus;
 }

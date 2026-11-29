@@ -1,10 +1,12 @@
 import {
+  ForbiddenException,
   Injectable,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { OWNER_ONLY } from 'src/chat/chat-access.service';
 import { InjectRepository } from '@nestjs/typeorm';
-import { ProjectEntity } from './models/projects.entity';
+import { ProjectEntity, ProjectStatus } from './models/projects.entity';
 import { LessThanOrEqual, Repository } from 'typeorm';
 import { CreateProjectDto } from './dto/create-project-dto';
 import { UpdateProjectDto } from './dto/update-project-dto';
@@ -98,7 +100,9 @@ export class ProjectsService {
           endDate,
         );
 
-        const { user, taskInstances, ...rest } = project;
+        // R3a: status and finishedAt are left out, so this list keeps its
+        // exact old shape (the overview route carries them).
+        const { user, taskInstances, status, finishedAt, ...rest } = project;
 
         sanitizedProjects.push({
           ...rest,
@@ -193,6 +197,10 @@ export class ProjectsService {
       throw new NotFoundException(`Project with ID ${project_id} not found`);
     }
     if (project.user_id !== tokenUserId) {
+      // R3a: a member knows the project, so they get the owner-only 403;
+      // anyone else keeps the old 401.
+      if (await this.isLiveMember(project_id, tokenUserId))
+        throw new ForbiddenException(OWNER_ONLY);
       throw new UnauthorizedException('Access denied: Not your data.');
     }
     const changes: Record<string, unknown> = {};
@@ -205,6 +213,11 @@ export class ProjectsService {
     ] as const) {
       if (updateProjectsDto[key] !== undefined)
         changes[key] = updateProjectsDto[key];
+    }
+    const status = updateProjectsDto.status;
+    if (status !== undefined && status !== project.status) {
+      changes.status = status;
+      changes.finishedAt = finishedAtFor(status);
     }
     if (Object.keys(changes).length > 0) {
       await this.projectsRepository.update({ project_id }, changes);
@@ -308,6 +321,17 @@ export class ProjectsService {
     }
   }
 
+  private async isLiveMember(projectId: string, userId: string) {
+    const rows: unknown[] = await this.projectsRepository.query(
+      `SELECT 1 FROM "project_members" m
+         JOIN "project_entity" p ON p."project_id" = m."project_id"
+        WHERE m."project_id" = $1 AND m."user_id" = $2
+          AND p."deletedAt" IS NULL`,
+      [projectId, userId],
+    );
+    return rows.length > 0;
+  }
+
   /**
    * The caller's non-deleted projects (or one of them) with task counts over
    * all their non-deleted tasks. One aggregate query, newest project first.
@@ -324,7 +348,7 @@ export class ProjectsService {
     }
     const rows: ProjectWithCounts[] = await this.projectsRepository.query(
       `SELECT p."project_id", p."title", p."description", p."color",
-              p."colorLabel", p."due_date", p."createdAt",
+              p."colorLabel", p."due_date", p."createdAt", p."status",
               count(t."id")::int AS "task_count",
               (count(t."id") FILTER (WHERE t."status" = 'Complete'))::int AS "tasks_completed"
          FROM "project_entity" p
@@ -347,6 +371,15 @@ export interface ProjectWithCounts {
   colorLabel: string | null;
   due_date: Date | null;
   createdAt: Date;
+  status: ProjectStatus;
   task_count: number;
   tasks_completed: number;
+}
+
+/**
+ * R3a: finishedAt for a status change (the status really changes). Moving to
+ * finished stamps the database's now(); any other status clears it.
+ */
+export function finishedAtFor(status: ProjectStatus): (() => string) | null {
+  return status === 'finished' ? () => 'now()' : null;
 }
