@@ -15,6 +15,7 @@ import { ChatModule } from './chat/chat.module';
 import { TokensModule } from './tokens/tokens.module';
 import { McpModule } from './mcp/mcp.module';
 import { OAuthModule } from './oauth/oauth.module';
+import { FocusModule } from './focus/focus.module';
 @Module({
   imports: [
     RateLimitModule,
@@ -37,6 +38,7 @@ import { OAuthModule } from './oauth/oauth.module';
     TokensModule,
     OAuthModule,
     McpModule,
+    FocusModule,
     EventEmitterModule.forRoot(),
   ],
   controllers: [AppController],

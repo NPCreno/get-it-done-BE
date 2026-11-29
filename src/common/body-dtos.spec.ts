@@ -15,6 +15,7 @@ import { ChatController } from '../chat/chat.controller';
 import { TokensController } from '../tokens/tokens.controller';
 import { OAuthApiController } from '../oauth/oauth-api.controller';
 import { OAuthPublicController } from '../oauth/oauth-public.controller';
+import { FocusController } from '../focus/focus.controller';
 
 /**
  * Rule: every @Body() is a fully decorated class, or an explicitly documented
@@ -61,6 +62,7 @@ const controllers = [
   TokensController,
   OAuthApiController,
   OAuthPublicController,
+  FocusController,
 ];
 
 describe('@Body() DTOs', () => {
