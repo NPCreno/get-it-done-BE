@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ProjectsController } from './projects.controller';
 import { ProjectsService } from './projects.service';
+import { ProjectOverviewService } from './project-overview.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ProjectEntity } from './models/projects.entity';
 import { AuthModule } from 'src/auth/auth.module';
@@ -22,7 +23,7 @@ import { TaskSubInstanceEntity } from 'src/task/models/taskSubInstance.entity';
     AuthModule,
     TaskModule,
   ],
-  providers: [ProjectsService],
+  providers: [ProjectsService, ProjectOverviewService],
   controllers: [ProjectsController],
   exports: [ProjectsService],
 })

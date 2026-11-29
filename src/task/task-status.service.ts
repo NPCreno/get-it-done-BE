@@ -10,6 +10,7 @@ import {
   TaskAccessService,
 } from './task-access.service';
 import { TaskAssignService } from './task-assign.service';
+import { completedAtSetSql } from './task-completion';
 
 @Injectable()
 export class TaskStatusService {
@@ -41,9 +42,11 @@ export class TaskStatusService {
       let responsible: string | null = null;
       const changed = await this.taskInstanceRepository.manager.transaction(
         async (manager) => {
+          // R3a: completedAt follows the status (only on a real change).
           const updated: unknown = await manager.query(
             `UPDATE "task_instance_entity"
-               SET "status" = $1, "updatedAt" = CURRENT_TIMESTAMP
+               SET "status" = $1, "updatedAt" = CURRENT_TIMESTAMP,
+                   "completedAt" = ${completedAtSetSql(status)}
              WHERE "task_id" = $2 AND "status" IS DISTINCT FROM $1
                AND "deletedAt" IS NULL
              RETURNING "id", COALESCE("assignee_id", "user_id") AS "responsible"`,

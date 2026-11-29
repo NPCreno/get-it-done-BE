@@ -99,7 +99,11 @@
     "oauthAuthorize": "/oauth/authorize",
     "oauthGrantsList": "/oauth/grants",
     "oauthGrantRevoke": "/oauth/grants/:id",
-    "taskAssignee": "/tasks/:task_id/assignee"
+    "taskAssignee": "/tasks/:task_id/assignee",
+    "projectUpdate": "/projects/:project_id",
+    "projectsOverview": "/projects/overview",
+    "projectSummary": "/projects/:project_id/summary",
+    "focusSessionCreate": "/focus-sessions"
   },
   "projectColors": [
     {
@@ -280,6 +284,93 @@
       ],
       "tasksEvent": [
         "project_id"
+      ],
+      "completion": [
+        "completedAt"
+      ]
+    }
+  },
+  "projects": {
+    "statuses": [
+      "active",
+      "finished",
+      "archived"
+    ],
+    "roles": [
+      "owner",
+      "member"
+    ],
+    "defaultTz": "UTC",
+    "fields": {
+      "overview": [
+        "projects",
+        "shared",
+        "counts",
+        "week"
+      ],
+      "overviewRow": [
+        "project_id",
+        "title",
+        "description",
+        "color",
+        "colorLabel",
+        "due_date",
+        "createdAt",
+        "status",
+        "finishedAt",
+        "total",
+        "done",
+        "nextTask",
+        "focusMinutes"
+      ],
+      "sharedRowExtra": [
+        "owner_username"
+      ],
+      "nextTask": [
+        "task_id",
+        "title",
+        "due_date"
+      ],
+      "counts": [
+        "active",
+        "finished",
+        "archived",
+        "finishedThisMonth"
+      ],
+      "week": [
+        "tasksDone",
+        "focusMinutes"
+      ],
+      "summaryExtra": [
+        "role",
+        "owner_username",
+        "open",
+        "sessions",
+        "lastWorkedAt",
+        "taskSessions"
+      ]
+    }
+  },
+  "focus": {
+    "minutesMin": 1,
+    "minutesMax": 180,
+    "futureSkewMinutes": 5,
+    "maxAgeDays": 7,
+    "fields": {
+      "body": [
+        "clientId",
+        "startedAt",
+        "endedAt",
+        "minutes",
+        "taskId"
+      ],
+      "session": [
+        "id",
+        "clientId",
+        "minutes",
+        "taskId",
+        "projectId",
+        "endedAt"
       ]
     }
   },

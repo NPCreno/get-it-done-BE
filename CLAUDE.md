@@ -11,7 +11,7 @@ Render, a free Node web service (not Docker), auto-deploys `master`. Build: `npm
 - `task_instance_entity.id` is `uuid` (as production has it). Nothing joins on it; everything uses `task_id`. A local database built before OPS-04 has an integer `id`: synchronize recreates it as uuid on the next start, or drop it and restore a fresh dump (`npm run db:restore`)
 
 ## Architecture
-- 10 modules: AppModule, AuthModule, UserModule, ProjectsModule, TaskModule, NotificationsModule, ChatModule, TokensModule, OAuthModule, McpModule
+- 11 modules: AppModule, AuthModule, UserModule, ProjectsModule, TaskModule, NotificationsModule, ChatModule, TokensModule, OAuthModule, McpModule, FocusModule
 - 1 guard: `AuthorizeGuard` (Bearer JWT checked with `JwtService.verifyAsync`). This is the security boundary
 - 1 pipe: `StatusValidationPipe` (allows `Pending`, `Complete`, `Overdue`)
 - Event-driven notifications through `@nestjs/event-emitter` (`task.completed`)
@@ -23,7 +23,8 @@ Render, a free Node web service (not Docker), auto-deploys `master`. Build: `npm
 ## Modules
 - `auth` — access and refresh token generation, refresh rotation and revocation
 - `user` — signup, login, profile CRUD
-- `projects` — project CRUD scoped to the owning user
+- `projects` — project CRUD scoped to the owning user; R3a status (`active|finished|archived`), the projects overview and the project summary (`ProjectOverviewService`)
+- `focus` — R3a focus sessions (`POST /api/focus-sessions`, idempotent on `clientId`)
 - `task` — tasks, subtasks, recurring templates and instances, dashboard analytics
 - `notifications` — SSE stream, notification creation on task completion
 - `tokens` — FEAT-07a personal access tokens (`/api/tokens`, website JWT): list, create, revoke; `verify`/`touch` for the MCP verifier
@@ -46,12 +47,13 @@ Render, a free Node web service (not Docker), auto-deploys `master`. Build: `npm
 - `src/chat/chat-access.service.ts` — `assertCanChat` (owner or member, project not deleted; a stranger gets the missing-project 404); `chat-members.service.ts`, `chat-messages.service.ts`, `chat-rooms.service.ts` (in-memory rooms), `chat.gateway.ts`; `chat-unread.service.ts` (unread counts, mark-read, `chat.unread.changed` emit)
 - `src/main.ts` — CORS (`FRONTEND_URL`, default `http://localhost:3000`), listens on `PORT` (default 8000)
 
-## Entities (16)
+## Entities (17)
 - `UserEntity` (table `users`) — preferences `enableNotifications`, `theme` (the mode: `light|dark|system|null`, RD-1a adds `system`), `soundFx`, FEAT-10a `pomodoroStyle` (`dial|ticket|horizon|null`; null = never chosen, the FE shows dial), RD-1a `appTheme` (the theme family: `classic|calm|field|null`; null = classic). `identityChangedAt` (FEAT-10a, `select: false`, never in a response): the last name, username or password change; the six-month rule in `UserService.updateOne` reads it, never `updatedAt` (every preference save moves `updatedAt`)
 - `AuthTokenEntity` (`src/auth/models/auth.entity.ts`, `user_id` FK CASCADE since REF-14c) — refresh token records: sha256 hash, `family_id`, `remember_me`, `revoked_at`, `replaced_by_token_id`, `replay_ciphertext`, nullable `ip_address`
-- `ProjectEntity`
+- `ProjectEntity` — R3a `status` varchar(16) NOT NULL DEFAULT `active` (`CHK_project_status`: active, finished, archived), `finishedAt` timestamptz (set on the move to finished, cleared when it leaves), `IDX_project_user_status`
 - `TaskTemplateEntity` — recurring task definitions
-- `TaskInstanceEntity` — individual tasks; `user_id` creator, nullable `assignee_id` (FEAT-09a)
+- `TaskInstanceEntity` — individual tasks; `user_id` creator, nullable `assignee_id` (FEAT-09a); R3a `completedAt` timestamptz (when it became Complete, null otherwise; `IDX_task_project_completed`)
+- `FocusSessionEntity` (`src/focus/models/focus-session.entity.ts`, table `focus_session_entity`) — R3a: uuid `id` (`gen_random_uuid()`), `user_id` (CASCADE), `client_id` uuid (`UQ_focus_session_client` on `(user_id, client_id)`), `task_id` and `project_id` (both SET NULL), `started_at`, `ended_at`, `minutes` (`CHK_focus_session_minutes` 1-180), `createdAt`
 - `TaskSubInstanceEntity` — subtasks
 - `NotificationsEntity` (table `notifications`)
 - `UserAwardEntity` (`src/notifications/models/user-award.entity.ts`, table `user_awards`) — award ledger
@@ -76,6 +78,14 @@ Render, a free Node web service (not Docker), auto-deploys `master`. Build: `npm
 - Two preferences: `theme` is the mode (`API_CONTRACT.themes` = `light|dark|system`), `appTheme` the theme family (`API_CONTRACT.appThemes` = `classic|calm|field`; null = classic). Both in `GET /api/user/get/:id` and the update response (key always present)
 - `PATCH /api/user/update/:user_id {theme?, appTheme?}`: `@IsOptional() @IsIn(...)`, so an unknown value is 400 and an explicit `null` is accepted (resets to never chosen / classic). Saved as preferences; they do not touch `identityChangedAt`. Not in the JWT (`toTokenUser`); MCP `get_profile`'s `theme` is a free string
 - Migration `1763800000000-AppTheme`: nullable `appTheme` varchar (no CHECK; the DTO is the boundary), no backfill. `system` needed no schema change (`theme` is a plain varchar)
+
+## Project progress and focus (R3a)
+- `completedAt` follows the status on every write (`src/task/task-completion.ts`): `TaskStatusService.updateTaskStatus` (status route, MCP `set_task_status`), `TaskService.updateOne` (PATCH body: kept while it stays Complete), `TaskService.create` (created Complete). Recurring instances start Pending (null). The streak, trend and heat map still read `updatedAt`; roadmap Phase 4 switches them
+- Project status: `PATCH /api/projects/:project_id {status}`, owner only (a live member gets 403 `OWNER_ONLY`, anyone else the old 401), never null. `getAll/:user_id` strips `status` and `finishedAt` (its shape is unchanged)
+- `GET /api/projects/overview?tz=` and `GET /api/projects/:project_id/summary?tz=` (`ProjectOverviewService`, 2 queries each; shapes in `API_CONTRACT.projects.fields` and `FEATURE_MAP.md`). Focus totals are always the viewer's own sessions, also on a shared project. A summary for a stranger, a missing or a deleted project is 404 `Project not found`
+- `tz` (`src/common/local-time.ts`): an IANA name (or an alias Intl still resolves), default UTC, anything else 400 `tz must be an IANA time zone name, like Asia/Manila.`. The local Monday week and calendar month are computed as UTC instants and passed to SQL as bounds
+- `POST /api/focus-sessions` (`FocusService`): 201 new, 200 with the stored row for a repeat `clientId` (per user). `projectId` comes from the task (`assertCanUseTask`, 404 `Task not found` for a task the caller cannot use). No rate-limit group
+- Migration `1763900000000-R3ProjectProgressFocus`: the project columns, CHECK and index; `completedAt` backfilled from `updatedAt AT TIME ZONE 'UTC'` on Complete rows only; the focus table. IF NOT EXISTS throughout, reversible
 
 ## Ids
 Business ids (`user_id`, `project_id`, `task_id`, `taskTemplate_id`, `taskSubInstance_id`, `notif_id`) come from `newId(prefix)` (`src/common/ids.ts`, REF-14b): `<prefix>-<uuid v4>` with the prefixes `user`, `PRJ`, `task`, `generatedTask` (recurring instances), `TMP`, `subTask`, `notif`. No "is it free" lookup; the unique constraint is the final guard. Older rows keep the old formats (`user-123456789`, `TMP-<ms>-<n>`, ...), so ids are opaque: never parse a prefix or format. Chat messages and personal access tokens use a bare `randomUUID()`.
@@ -164,11 +174,12 @@ Optional `MCP_ALLOWED_ORIGINS` (FEAT-07a): comma-separated origins allowed to ca
 OAuth issuer (FEAT-07c): Render's automatic `RENDER_EXTERNAL_URL` (no setting to add), else optional `PUBLIC_API_URL` (an origin only, else boot fails), else `http://localhost:<PORT>`. Production with neither only warns.
 `NODE_ENV`, `FRONTEND_URL_ALLOW_LOCAL`, `MCP_ALLOWED_ORIGINS`, `PUBLIC_API_URL` (`RENDER_EXTERNAL_URL` from Render), `DATABASE_URL`, `DATABASE_SYNCHRONIZE`, `JWT_SECRET`, `JWT_ACCESS_EXPIRATION`, `JWT_REFRESH_SECRET`, `JWT_REFRESH_EXPIRATION`, `JWT_REFRESH_EXPIRATION_SHORT`, `REFRESH_REUSE_GRACE_SECONDS`, `INTERNAL_API_SECRET`, `FRONTEND_URL`, `PORT`
 
-## API endpoints (55)
+## API endpoints (58)
 - `GET /` — health check (1)
 - `/api/auth` — `POST refresh`, `POST logout` (2)
 - `/api/user` — create, loginEmail, loginUsername, get/:id, getAll, delete :id, :id/hard, update/:user_id (8)
-- `/api/projects` — getAll, getAll/:user_id, :project_id (get, patch, delete), create, :project_id/hard (7)
+- `/api/projects` — getAll, getAll/:user_id, :project_id (get, patch, delete), create, :project_id/hard, R3a `overview` and `:project_id/summary` (9)
+- `/api/focus-sessions` — R3a `POST` (1)
 - `/api/tasks` — 19 endpoints (FEAT-09a adds `PATCH :task_id/assignee`), see `FEATURE_MAP.md`
 - `/api/chat` — `projects/:project_id/members` (GET, POST `{username}`, DELETE `:user_id`), `shared-projects` (GET), `projects/:project_id/messages` (GET `limit`/`cursor`, POST `{body}`, DELETE `:id`), FEAT-08a `unread` (GET, `{items: [{project_id, unread_count}], total}`, counts capped at 100) and `projects/:project_id/read` (PUT `{message_id}`, never moves back) (9). Responses `{status:'success', data}`; shapes and socket frames in `API_CONTRACT.chat` and `FEATURE_MAP.md`. WebSocket `/api/chat/ws` (not counted): Origin = `FRONTEND_URL`, first frame `{type:'auth', token}` within 5 s, close 4401 on bad auth or token expiry, `join`/`leave`, server frames `{type, data}`. Rooms are in memory (one instance)
 - `/api/tokens` (FEAT-07a) — `GET` (list), `POST {name, expires_in_days}` (201, the only response with the secret), `DELETE :id` (revoke) (3). Responses `{status:'success', data}`; shapes in `API_CONTRACT.tokens.fields`

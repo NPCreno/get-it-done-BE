@@ -1,0 +1,134 @@
+import { BadRequestException, PipeTransform } from '@nestjs/common';
+
+/**
+ * Local time for the viewer (R3a; roadmap Phase 4 reuses it). Endpoints take
+ * `tz`, an IANA zone name; the default is UTC and an unknown name is 400.
+ * Periods are computed here as UTC instants and passed to SQL as
+ * timestamptz bounds (`col >= start AND col < end`), which is the same
+ * bucketing as `col AT TIME ZONE tz` without sending the name to Postgres.
+ * The week starts Monday 00:00 local; the month is the local calendar month.
+ */
+export const DEFAULT_TZ = 'UTC';
+export const TZ_INVALID =
+  'tz must be an IANA time zone name, like Asia/Manila.';
+
+let known: Set<string> | null = null;
+function knownZones(): Set<string> {
+  known ??= new Set([...Intl.supportedValuesOf('timeZone'), 'UTC', 'Etc/UTC']);
+  return known;
+}
+
+/**
+ * A name from Intl.supportedValuesOf('timeZone'), UTC, or an older alias
+ * that Intl still resolves (browsers report e.g. Asia/Calcutta).
+ */
+export function isValidTimeZone(tz: unknown): tz is string {
+  if (typeof tz !== 'string' || tz.length === 0 || tz.length > 64) return false;
+  if (knownZones().has(tz)) return true;
+  if (!/^[A-Za-z]+(?:\/[A-Za-z0-9_+-]+)+$/.test(tz)) return false;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Absent -> UTC; anything else must be a valid zone (400 otherwise). */
+export function parseTz(tz: unknown): string {
+  if (tz === undefined || tz === '') return DEFAULT_TZ;
+  if (!isValidTimeZone(tz)) throw new BadRequestException(TZ_INVALID);
+  return tz;
+}
+
+/** `@Query('tz', TimeZonePipe) tz: string` */
+export class TimeZonePipe implements PipeTransform<unknown, string> {
+  transform(value: unknown): string {
+    return parseTz(value);
+  }
+}
+
+interface WallClock {
+  y: number;
+  mo: number;
+  d: number;
+  h: number;
+  mi: number;
+  s: number;
+}
+
+const formats = new Map<string, Intl.DateTimeFormat>();
+function wallClock(instant: Date, tz: string): WallClock {
+  let f = formats.get(tz);
+  if (!f) {
+    f = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+    formats.set(tz, f);
+  }
+  const p: Record<string, number> = {};
+  for (const part of f.formatToParts(instant))
+    if (part.type !== 'literal') p[part.type] = Number(part.value);
+  return {
+    y: p.year,
+    mo: p.month,
+    d: p.day,
+    h: p.hour,
+    mi: p.minute,
+    s: p.second,
+  };
+}
+
+/** The zone's offset from UTC at this instant, in ms (UTC+8 -> +8 h). */
+function offsetMs(instant: Date, tz: string): number {
+  const w = wallClock(instant, tz);
+  const wall = Date.UTC(w.y, w.mo - 1, w.d, w.h, w.mi, w.s);
+  return wall - Math.floor(instant.getTime() / 1000) * 1000;
+}
+
+/**
+ * The instant of local 00:00 on this calendar day (month 1-12; overflowing
+ * days and months roll over like Date.UTC). Two passes so a DST change
+ * between UTC midnight and local midnight is handled.
+ */
+export function zonedMidnight(
+  year: number,
+  month: number,
+  day: number,
+  tz: string,
+): Date {
+  const wall = Date.UTC(year, month - 1, day);
+  let t = wall - offsetMs(new Date(wall), tz);
+  t = wall - offsetMs(new Date(t), tz);
+  return new Date(t);
+}
+
+export interface LocalPeriods {
+  /** Monday 00:00 local of the week `now` is in. */
+  weekStart: Date;
+  /** The next Monday 00:00 local (exclusive). */
+  weekEnd: Date;
+  /** The 1st 00:00 local of the month `now` is in. */
+  monthStart: Date;
+  /** The next month's 1st 00:00 local (exclusive). */
+  monthEnd: Date;
+}
+
+export function localPeriods(now: Date, tz: string): LocalPeriods {
+  const w = wallClock(now, tz);
+  const dow = new Date(Date.UTC(w.y, w.mo - 1, w.d)).getUTCDay(); // 0 = Sunday
+  const back = (dow + 6) % 7; // days since Monday
+  return {
+    weekStart: zonedMidnight(w.y, w.mo, w.d - back, tz),
+    weekEnd: zonedMidnight(w.y, w.mo, w.d - back + 7, tz),
+    monthStart: zonedMidnight(w.y, w.mo, 1, tz),
+    monthEnd: zonedMidnight(w.y, w.mo + 1, 1, tz),
+  };
+}

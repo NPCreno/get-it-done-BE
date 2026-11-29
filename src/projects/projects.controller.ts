@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ProjectsService } from './projects.service';
@@ -17,10 +18,48 @@ import { SelfParam } from 'src/auth/guards/self-param.guard';
 import { UpdateProjectDto } from './dto/update-project-dto';
 import { SanitizedProject } from './interfaces/sanitizedProject';
 import { AuthUserId } from 'src/auth/decorators/auth-user-id.decorator';
+import { TimeZonePipe } from 'src/common/local-time';
+import {
+  ProjectOverviewService,
+  ProjectsOverview,
+  ProjectSummary,
+} from './project-overview.service';
 
 @Controller('api/projects')
 export class ProjectsController {
-  constructor(private projectsService: ProjectsService) {}
+  constructor(
+    private projectsService: ProjectsService,
+    private overviewService: ProjectOverviewService,
+  ) {}
+
+  /** R3a: the projects list. Declared before `:project_id` so it wins. */
+  @UseGuards(AuthorizeGuard)
+  @Get('overview')
+  async overview(
+    @AuthUserId() userId: string,
+    @Query('tz', TimeZonePipe) tz: string,
+  ): Promise<{ status: 'success'; data: ProjectsOverview }> {
+    return {
+      status: 'success',
+      data: await this.overviewService.overview(userId, tz),
+    };
+  }
+
+  /** R3a: the project page header; owner or member, else 404. */
+  @UseGuards(AuthorizeGuard)
+  @Get(':project_id/summary')
+  async summary(
+    @Param('project_id') project_id: string,
+    @AuthUserId() userId: string,
+    // Validated for the contract (400 on a bad zone); not used by the summary yet.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    @Query('tz', TimeZonePipe) _tz: string,
+  ): Promise<{ status: 'success'; data: ProjectSummary }> {
+    return {
+      status: 'success',
+      data: await this.overviewService.summary(project_id, userId),
+    };
+  }
 
   @UseGuards(AuthorizeGuard, AdminOnlyGuard)
   @Get('getAll')

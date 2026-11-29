@@ -29,7 +29,7 @@ export const listProjects = defineTool({
   name: 'list_projects',
   title: 'List projects',
   description:
-    'Lists your projects (not deleted), newest first, with task counts (total and completed).',
+    'Lists your projects (not deleted), newest first, with their status (active, finished or archived) and task counts (total and completed).',
   input: z.object({}).strict(),
   output: z.object({ projects: z.array(ProjectOut), count: z.int() }),
   annotations: { readOnlyHint: true, openWorldHint: false },
@@ -47,7 +47,8 @@ export const listProjects = defineTool({
 export const getProject = defineTool({
   name: 'get_project',
   title: 'Get a project',
-  description: 'Gets one of your projects and its tasks.',
+  description:
+    'Gets one of your projects (with its status: active, finished or archived) and its tasks.',
   input: z.object({ project_id: projectId, limit: limitInput }).strict(),
   output: z.object({ project: ProjectOut, tasks: z.array(TaskOut) }),
   annotations: { readOnlyHint: true, openWorldHint: false },

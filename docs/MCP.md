@@ -87,7 +87,7 @@ Every tool acts only on your own data, plus the chat of projects shared with you
 | `set_task_status` | Pending, Complete or Overdue (completing counts toward awards, as on the website) |
 | `assign_task` | Assign a task in a shared project to its owner or a member (by username, or `me`), or unassign it (`null`). They get a notification, as on the website |
 | `add_subtask`, `set_subtask_status` | Sub-tasks |
-| `list_projects`, `get_project` | Projects with task counts |
+| `list_projects`, `get_project` | Projects with their status (active, finished, archived) and task counts |
 | `create_project`, `update_project` | Projects; colors are the website's palette (Lavender, Mint, Peach, Sky, Lemon, Rose, Mauve, Baby Blue, Coral, Seafoam) |
 | `delete_task`, `delete_subtask`, `delete_project` | Deletes. Your client asks you first. Deletes are soft: the item disappears from lists but is kept, and support can restore it |
 | `list_project_members` | The owner and members of a project (username only): who its tasks can be assigned to |
