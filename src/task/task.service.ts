@@ -13,6 +13,7 @@ import { UserEntity } from 'src/user/models/user.entity';
 import { TaskGeneratorService } from './taskGenerator.service';
 import { UpdateTaskDto } from './dto/update-task-dto';
 import { newTaskInstanceId, newTaskTemplateId } from './task-ids';
+import { completedAtOnCreate, completedAtSetSql } from './task-completion';
 import {
   ASSIGN_NEEDS_PROJECT,
   MOVE_FORBIDDEN,
@@ -194,6 +195,7 @@ export class TaskService {
                   description: taskDto.description,
                   priority: taskDto.priority,
                   status: taskDto.status,
+                  completedAt: completedAtOnCreate(taskDto.status),
                   due_date: taskDto.due_date,
                   user: { user_id: userId },
                   assignee_id: assigneeId,
@@ -256,6 +258,11 @@ export class TaskService {
         'due_date',
       ] as const) {
         if (updateTaskDto[key] !== undefined) changes[key] = updateTaskDto[key];
+      }
+      // R3a: completedAt follows a status written through the body.
+      if (updateTaskDto.status !== undefined) {
+        const sql = completedAtSetSql(updateTaskDto.status);
+        changes.completedAt = () => sql;
       }
       if (Object.keys(changes).length > 0) {
         await this.taskInstanceRepository.update({ task_id }, changes);
