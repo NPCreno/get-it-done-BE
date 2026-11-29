@@ -1,18 +1,30 @@
 import { TaskInstanceEntity } from 'src/task/models/taskInstance.entity';
 import { UserEntity } from 'src/user/models/user.entity';
 import {
+  Check,
   Column,
   CreateDateColumn,
   DeleteDateColumn,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { API_CONTRACT } from 'src/common/api-contract';
 
+export type ProjectStatus = (typeof API_CONTRACT.projects.statuses)[number];
+
+/**
+ * R3a: `status` (active, finished, archived) and `finishedAt` (set when the
+ * owner moves it to finished, cleared when it leaves). Names match migration
+ * 1763900000000-R3ProjectProgressFocus.
+ */
 @Entity()
+@Index('IDX_project_user_status', ['user_id', 'status'])
+@Check('CHK_project_status', `"status" IN ('active', 'finished', 'archived')`)
 export class ProjectEntity {
   @PrimaryGeneratedColumn()
   id!: number;
@@ -34,6 +46,12 @@ export class ProjectEntity {
 
   @Column({ type: 'timestamp', nullable: true })
   due_date!: Date;
+
+  @Column({ type: 'varchar', length: 16, default: 'active' })
+  status!: ProjectStatus;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  finishedAt!: Date | null;
 
   @CreateDateColumn({ type: 'timestamp' })
   createdAt!: Date;

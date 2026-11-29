@@ -83,6 +83,15 @@ export const API_CONTRACT = {
     oauthGrantRevoke: '/oauth/grants/:id',
     // FEAT-09a: PATCH {assignee_id: string | null} -> {status, data: task row}
     taskAssignee: '/tasks/:task_id/assignee',
+    // R3a: PATCH {title?, description?, color?, colorLabel?, due_date?, status?}
+    // (status is owner only) -> {status, message, data: project}
+    projectUpdate: '/projects/:project_id',
+    // R3a: GET ?tz=<IANA> -> {status, data: projects.fields.overview}
+    projectsOverview: '/projects/overview',
+    // R3a: GET ?tz=<IANA> -> {status, data: overviewRow + summaryExtra}
+    projectSummary: '/projects/:project_id/summary',
+    // R3a: POST focus.fields.body -> 201 new / 200 repeat {status, data: focus.fields.session}
+    focusSessionCreate: '/focus-sessions',
   },
   /**
    * Project colors the website offers (label -> hex). The MCP create_project
@@ -242,6 +251,74 @@ export const API_CONTRACT = {
       ],
       assigneeBody: ['assignee_id'],
       tasksEvent: ['project_id'],
+      // R3a: on every row of getTasksByUser, getTasksByProj and the assignee
+      // route. ISO string when the task is Complete (when it became Complete),
+      // else null.
+      completion: ['completedAt'],
+    },
+  },
+  /**
+   * Projects list and project page (R3a). `status` is set by the owner
+   * through routes.projectUpdate; `finishedAt` is set on the move to
+   * finished and cleared when it leaves. Nothing is hidden server-side by
+   * status. Endpoints with `tz` take an IANA zone name (default UTC; an
+   * unknown one is 400). The week starts Monday 00:00 local; "this month" is
+   * the local calendar month. Focus totals are always the viewer's own.
+   */
+  projects: {
+    statuses: ['active', 'finished', 'archived'],
+    roles: ['owner', 'member'],
+    defaultTz: 'UTC',
+    fields: {
+      overview: ['projects', 'shared', 'counts', 'week'],
+      // Rows of overview.projects (the caller's own) and the summary.
+      overviewRow: [
+        'project_id',
+        'title',
+        'description',
+        'color',
+        'colorLabel',
+        'due_date',
+        'createdAt',
+        'status',
+        'finishedAt',
+        'total',
+        'done',
+        'nextTask',
+        'focusMinutes',
+      ],
+      // overview.shared rows are overviewRow + these.
+      sharedRowExtra: ['owner_username'],
+      // overviewRow.nextTask when not null.
+      nextTask: ['task_id', 'title', 'due_date'],
+      counts: ['active', 'finished', 'archived', 'finishedThisMonth'],
+      week: ['tasksDone', 'focusMinutes'],
+      // The summary is overviewRow + these. taskSessions: {task_id: count}.
+      summaryExtra: [
+        'role',
+        'owner_username',
+        'open',
+        'sessions',
+        'lastWorkedAt',
+        'taskSessions',
+      ],
+    },
+  },
+  /**
+   * Focus sessions (R3a). POST routes.focusSessionCreate, idempotent on
+   * `clientId` (a uuid the client makes once per session): 201 when stored,
+   * 200 with the stored row on a repeat. `projectId` comes from the task,
+   * never from the body. A task the caller cannot see is 404.
+   */
+  focus: {
+    minutesMin: 1,
+    minutesMax: 180,
+    // startedAt and endedAt: at most this far in the future / the past.
+    futureSkewMinutes: 5,
+    maxAgeDays: 7,
+    fields: {
+      body: ['clientId', 'startedAt', 'endedAt', 'minutes', 'taskId'],
+      session: ['id', 'clientId', 'minutes', 'taskId', 'projectId', 'endedAt'],
     },
   },
   /**

@@ -25,6 +25,7 @@ import { TaskSubInstanceEntity } from './taskSubInstance.entity';
 @Entity()
 @Index('idx_task_responsible', { synchronize: false })
 @Index('idx_task_assignee', { synchronize: false })
+@Index('IDX_task_project_completed', ['project', 'completedAt'])
 export class TaskInstanceEntity {
   /**
    * uuid, as production has always had it (OPS-04). Nothing joins on it:
@@ -84,6 +85,15 @@ export class TaskInstanceEntity {
 
   @Column({ type: 'timestamp', nullable: true })
   due_date!: Date;
+
+  /**
+   * R3a: when the task last became Complete; null while it is not Complete.
+   * Every status write keeps it in step (TaskStatusService, TaskService
+   * create and updateOne). The streak, trend and heat map still read
+   * `updatedAt` (roadmap Phase 4 switches them).
+   */
+  @Column({ type: 'timestamptz', nullable: true })
+  completedAt!: Date | null;
 
   @ManyToOne(() => TaskTemplateEntity, (template) => template.instances, {
     nullable: true,
