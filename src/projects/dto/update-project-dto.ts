@@ -43,9 +43,9 @@ export class UpdateProjectDto {
 
   /**
    * R3a: owner only (a member gets 403 OWNER_ONLY). Moving to `finished`
-   * sets finishedAt; leaving it clears finishedAt.
+   * sets finishedAt; leaving it clears finishedAt. Optional but never null.
    */
-  @IsOptional()
+  @ValidateIf((_o, v) => v !== undefined)
   @IsIn([...API_CONTRACT.projects.statuses])
   status?: ProjectStatus;
 }

@@ -8,6 +8,7 @@ import { UpdateTaskDto } from '../task/dto/update-task-dto';
 import { CreateTaskSubInstanceDto } from '../task/dto/create-task-subInstance-dto';
 import { CreateProjectDto } from '../projects/dto/create-project-dto';
 import { UpdateProjectDto } from '../projects/dto/update-project-dto';
+import { CreateFocusSessionDto } from '../focus/dto/create-focus-session.dto';
 import { CreateUserDto } from '../user/dto/create-user-dto';
 import { UpdateUserDto } from '../user/dto/update-user-dto';
 import { AddMemberDto } from '../chat/dto/add-member.dto';
@@ -128,6 +129,23 @@ describe('API contract', () => {
     expect(constraint(UpdateUserDto, 'appTheme', 'isIn')).toEqual([
       ...API_CONTRACT.appThemes,
     ]);
+  });
+
+  it('project status and focus bounds come from the contract (R3a)', () => {
+    expect(API_CONTRACT.projects.statuses).toEqual([
+      'active',
+      'finished',
+      'archived',
+    ]);
+    expect(constraint(UpdateProjectDto, 'status', 'isIn')).toEqual([
+      ...API_CONTRACT.projects.statuses,
+    ]);
+    expect(constraint(CreateFocusSessionDto, 'minutes', 'min')).toBe(
+      API_CONTRACT.focus.minutesMin,
+    );
+    expect(constraint(CreateFocusSessionDto, 'minutes', 'max')).toBe(
+      API_CONTRACT.focus.minutesMax,
+    );
   });
 
   it('chat DTOs use the contract limits', () => {
