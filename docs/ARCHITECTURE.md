@@ -1,7 +1,7 @@
 # Architecture — Backend
 
 ## Module dependency
-`AppModule` imports `ScheduleModule.forRoot()`, `ConfigModule` (global), `TypeOrmModule.forRoot` (PostgreSQL, `autoLoadEntities`), `EventEmitterModule`, and the feature modules: `AuthModule`, `UserModule`, `ProjectsModule`, `TaskModule`, `NotificationsModule`, `ChatModule`, `TokensModule`, `McpModule`. `McpModule` imports the feature modules whose services the tools call (they export them); nothing imports `McpModule`.
+`AppModule` imports `ScheduleModule.forRoot()`, `ConfigModule` (global), `TypeOrmModule.forRoot` (PostgreSQL, `autoLoadEntities`), `EventEmitterModule`, and the feature modules: `AuthModule`, `UserModule`, `ProjectsModule`, `TaskModule`, `NotificationsModule`, `ChatModule`, `TokensModule`, `McpModule`, `FocusModule` (R3a). `McpModule` imports the feature modules whose services the tools call (they export them); nothing imports `McpModule`.
 
 ## Request pipeline
 Request → (CORS from `FRONTEND_URL`) → route → `AuthorizeGuard` on protected controllers → controller → service → TypeORM repositories → PostgreSQL.
@@ -43,7 +43,8 @@ User ─┬─< Project ─< TaskInstance
       │     ├─< OAuthCode             (oauth_codes, PK sha256 code_hash, CASCADE)
       │     └─< OAuthToken            (oauth_tokens, access/refresh, unique prefix, sha256 secret_hash, CASCADE)
       ├─< TaskTemplate  >─ Project   (FK_task_template_user / FK_task_template_project, both CASCADE, project nullable; REF-14c)
-      └─< AuthToken                  (FK_auth_token_user, CASCADE; REF-14c)
+      ├─< AuthToken                  (FK_auth_token_user, CASCADE; REF-14c)
+      └─< FocusSession               (focus_session_entity, UNIQUE (user_id, client_id), CASCADE; task_id and project_id SET NULL; R3a)
 TaskTemplate ─< TaskInstance        (onDelete: SET NULL)
 AuthToken: stores user_id, sha256 token, expiry, family_id, remember_me, revoked_at, replaced_by_token_id, replay_ciphertext, ip_address
 ```
@@ -77,6 +78,11 @@ Deleting a user cascades to projects, tasks, subtasks, notifications, recurring 
 - Access is decided in one place, `TaskAccessService` (pure `decideTaskAccess`): no project = the creator only; in a project = the owner (even after a soft delete) or a current member of a live project. Everyone allowed edits, assigns and completes; the owner and the creator delete. `ChatAccessService.assertCanChat` ("owner or member, not deleted") is the project check, exported from `ChatModule`.
 - `task_instance_entity.user_id` stays the creator; `assignee_id` (FK `FK_task_assignee`, SET NULL) is optional. The responsible person is `COALESCE(assignee_id, user_id)` (`task-scope.ts`), indexed by `idx_task_responsible`; every "my tasks" read and stat uses that expression plus the access predicate (`myTasks`), and a completion credits the responsible person.
 - Removing a member gives their responsible tasks in that project to the owner, in the same transaction as the membership delete.
+
+## Project progress and focus (R3a)
+- `project_entity.status` (`active|finished|archived`, CHECK, default active) and `finishedAt`; `task_instance_entity.completedAt` follows the status on every write (`task-completion.ts`); `focus_session_entity` holds finished focus sessions, idempotent per user and client id, the project copied from the task.
+- `ProjectOverviewService` answers the projects list and the project page with a fixed number of queries (LATERAL subqueries per project, no N+1). Focus totals are only ever the viewer's own rows.
+- Local time: `src/common/local-time.ts` turns `tz` into the local Monday week and calendar month as UTC instants, passed to SQL as timestamptz bounds.
 
 ## Events and schedules
 - `task.completed` is emitted by `TaskStatusService` and consumed by `NotificationsService`.

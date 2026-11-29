@@ -44,9 +44,15 @@ One line per source file. Paths are relative to the repo root.
 - `models/projects.entity.ts` — `ProjectEntity`
 - `dto/create-project-dto.ts`, `dto/update-project-dto.ts` — request payloads
 - `interfaces/sanitizedProject.ts` — response shape
+- R3a: `project-overview.service.ts` — `ProjectOverviewService` (`overview`, `summary`: fixed query counts, LATERAL next task); `project-status.spec.ts`; `projects.service.ts` `finishedAtFor`; `../migrations/1763900000000-R3ProjectProgressFocus.ts`; `../../test/project-progress.int-spec.ts`, `r3-migration.int-spec.ts`
+
+## focus (`src/focus/`) — R3a focus sessions
+- `focus.module.ts`, `focus.controller.ts` (`POST /api/focus-sessions`, 201 new / 200 repeat), `focus.service.ts` (`FocusService.record`, idempotent on `(user_id, client_id)`, project from the task)
+- `models/focus-session.entity.ts` — `FocusSessionEntity` (table `focus_session_entity`)
+- `dto/create-focus-session.dto.ts` — bounds (`focusWindowOk`, after start, fits span); `focus-dto.spec.ts`
 
 ## task (`src/task/`)
-- `task.module.ts`, `task.controller.ts` — wiring and routes; services: `task.service.ts` (task writes), `task-query.service.ts`, `subtask.service.ts`, `task-status.service.ts`, `task-stats.service.ts`, `task-streak.service.ts`, `task-recurrence.service.ts`; `task-ids.ts`, `service-size.spec.ts`
+- `task.module.ts`, `task.controller.ts` — wiring and routes; services: `task.service.ts` (task writes), `task-query.service.ts`, `subtask.service.ts`, `task-status.service.ts`, `task-stats.service.ts`, `task-streak.service.ts`, `task-recurrence.service.ts`; `task-ids.ts`, `service-size.spec.ts`; R3a `task-completion.ts` (`completedAtOnCreate`, `completedAtSetSql`: `completedAt` follows the status) and `task-completion.spec.ts`
 - `taskGenerator.service.ts` — daily cron for recurring instances
 - FEAT-09a shared tasks: `task-access.service.ts` — `TaskAccessService` (`assertCanUseTask`, `assertCanUseProject` via `ChatAccessService`, `assertAssignable`, `assertCanDelete`), pure `decideTaskAccess`, `rethrowAccess` and the fixed messages; `task-scope.ts` — the shared SQL `responsibleSql`/`responsibleIs`/`accessibleTo`/`myTasks`; `task-assign.service.ts` — `TaskAssignService` (`setAssignee`, `notifyAssignment`, after-commit `tasksChanged` / `notificationCreated`); `task-events.ts` — `TASKS_CHANGED`, `NOTIFICATION_CREATED`, pure `tasksEventRecipients`, `assignmentMessage`; `dto/set-assignee-dto.ts`; `task-access.spec.ts`; `../migrations/1763600000000-SharedTasks.ts`; `../../test/shared-tasks.int-spec.ts`, `shared-tasks-migration.int-spec.ts`
 - `models/taskInstance.entity.ts`, `taskSubInstance.entity.ts`, `taskTemplate.entity.ts` — task entities
@@ -108,6 +114,7 @@ One line per source file. Paths are relative to the repo root.
 ## common (`src/common/`)
 - `api-contract.ts` — canonical contract constants
 - `is-after-or-equal.ts` — class-validator `IsAfterOrEqual`
+- `local-time.ts` — R3a: `parseTz`/`TimeZonePipe` (IANA `tz`, default UTC, 400 otherwise), `localPeriods` (local Monday week and month as UTC instants), `zonedMidnight`; `local-time.spec.ts`
 - `ids.ts` — REF-14b `newId(prefix)`: `<prefix>-<uuid v4>` for every business id (user, PRJ, task, generatedTask, TMP, subTask, notif); `ids.spec.ts`
 - `api-contract.spec.ts`, `body-dtos.spec.ts` — unit specs
 - `../app.setup.ts` — `configureApp()` (helmet, CORS, global ValidationPipe, `WsAdapter`)
