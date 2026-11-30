@@ -47,8 +47,12 @@ describe('SharedTasks migration (FEAT-09a)', () => {
     0,
     all.findIndex((M) => new M().name === NAME) + 1,
   );
+  // R4a adds later values to notifications_type_enum, so the entity's enum
+  // is ahead of this migration's; enumValues() checks the enum instead.
   const drift = async () =>
-    (await ds.driver.createSchemaBuilder().log()).upQueries.map((q) => q.query);
+    (await ds.driver.createSchemaBuilder().log()).upQueries
+      .map((q) => q.query)
+      .filter((q) => !q.includes('notifications_type_enum'));
   const enumValues = async () =>
     (
       await ds.query(
