@@ -62,6 +62,20 @@ function fixture(name: string, body: unknown) {
   );
 }
 
+/**
+ * The 1st of the current month, 00:00 UTC. TaskGeneratorService makes
+ * recurring instances from start_date to the end of the current month, and
+ * a start of "now" excludes today itself, so on a month's last day a
+ * template starting now gets none. Starting on the 1st makes the instance
+ * count independent of today's date.
+ */
+const monthStart = () => {
+  const d = new Date();
+  return new Date(
+    Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1),
+  ).toISOString();
+};
+
 describe('api contract (integration)', () => {
   let app: INestApplication;
   let A: TestUser;
@@ -482,7 +496,7 @@ describe('api contract (integration)', () => {
         isRecurring: true,
         repeat_every: 'Day',
         title: 'Daily',
-        start_date: new Date().toISOString(),
+        start_date: monthStart(),
       });
       const done = await createTask({
         title: 'Will complete',
