@@ -236,14 +236,11 @@ describe('api contract (integration)', () => {
 
     it('password change is hashed, login works with the new one, old one fails', async () => {
       const u = await signupAndLogin(app, 'pw');
-      await q(
-        'UPDATE users SET "identityChangedAt" = now() - interval \'1 year\' WHERE user_id = $1',
-        [u.user_id],
-      );
+      // R4a: the change-password form, no six-month rule.
       const res = await request(server())
-        .patch(`/api/user/update/${u.user_id}`)
+        .post('/api/users/me/password')
         .set(bearer(u))
-        .send({ password: 'newpass99' });
+        .send({ currentPassword: u.password, newPassword: 'newpass99' });
       expect(res.status).toBe(200);
       const row = (
         await q('SELECT password FROM users WHERE user_id = $1', [u.user_id])
@@ -310,6 +307,12 @@ describe('api contract (integration)', () => {
   describe('lists and shapes', () => {
     it('new user: empty lists are success; dashboard counts are integers', async () => {
       const c = await signupAndLogin(app, 'empty');
+      // R4a: with reminders on, the first list adds "Reminders are on"
+      // (test/notification-schedule.int-spec.ts); this fixture stays empty.
+      await q(
+        'UPDATE users SET "notifyTaskReminders" = false WHERE user_id = $1',
+        [c.user_id],
+      );
       const tasks = await request(server())
         .get(`/api/tasks/getTasksByUser/${c.user_id}`)
         .set(bearer(c));

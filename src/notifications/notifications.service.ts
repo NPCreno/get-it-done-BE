@@ -245,13 +245,21 @@ export class NotificationsService {
     unread_count: number;
     next_cursor: string | null;
   }> {
+    // R4a: newest createdAt first (a scheduled row is stamped 09:00 even when
+    // made later), id breaks ties. The cursor is still the last row's id; the
+    // page continues after that row's (createdAt, id).
     const page = this.notificationsRepository
       .createQueryBuilder('n')
       .where('"n"."user_id" = :uid', { uid: userId })
-      .orderBy('n.id', 'DESC')
+      .orderBy('n.createdAt', 'DESC')
+      .addOrderBy('n.id', 'DESC')
       .take(limit + 1);
     if (cursor)
-      page.andWhere('n.id < :before', { before: decodeCursor(cursor) });
+      page.andWhere(
+        `("n"."createdAt", "n"."id") < (SELECT a."createdAt", a."id"
+           FROM "notifications" a WHERE a."id" = :before)`,
+        { before: decodeCursor(cursor) },
+      );
     if (unreadOnly) page.andWhere('n.read = false');
     const rows = await page.getMany();
     const unread_count = await this.notificationsRepository
@@ -294,7 +302,20 @@ export class NotificationsService {
     return res.affected ?? 0;
   }
 
+  /**
+   * R4a: rows with a dedupeKey (reminders, summaries, ...) are soft-deleted,
+   * so their key stays and a later catch-up does not make them again; the
+   * older kinds are deleted as before.
+   */
   async clearNotifications(user_id: string) {
-    await this.notificationsRepository.delete({ user: { user_id } });
+    await this.notificationsRepository.query(
+      `UPDATE "notifications" SET "deletedAt" = now()
+        WHERE "user_id" = $1 AND "dedupeKey" IS NOT NULL AND "deletedAt" IS NULL`,
+      [user_id],
+    );
+    await this.notificationsRepository.query(
+      `DELETE FROM "notifications" WHERE "user_id" = $1 AND "dedupeKey" IS NULL`,
+      [user_id],
+    );
   }
 }

@@ -359,6 +359,34 @@
       ]
     }
   },
+  "notifications": {
+    "filters": [
+      "all",
+      "unread"
+    ],
+    "fields": {
+      "page": [
+        "items",
+        "unread_count",
+        "next_cursor"
+      ],
+      "item": [
+        "notif_id",
+        "type",
+        "title",
+        "message",
+        "read",
+        "actionType",
+        "actionTarget",
+        "createdAt"
+      ]
+    },
+    "links": [
+      "/projects/:project_id",
+      "/dashboard",
+      "/profileSettings"
+    ]
+  },
   "account": {
     "purgeAfterDays": 30,
     "reminderHour": 9,

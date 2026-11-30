@@ -1,6 +1,12 @@
 import { NotificationsEntity } from './models/notifications.entity';
 
-/** Public shape. Never spread the entity: metadata, actionTarget and user stay private. */
+/**
+ * Public shape (API_CONTRACT.notifications.fields.item). Never spread the
+ * entity: metadata, dedupeKey and user stay private. R4a adds actionTarget,
+ * the link the FE opens (`/projects/{id}`, `/dashboard`, `/profileSettings`;
+ * older rows carry `/achievements`, `/rewards`, `/tasks`, ... which the FE
+ * treats as no link).
+ */
 export interface NotificationDto {
   notif_id: string;
   type: NotificationsEntity['type'];
@@ -8,6 +14,7 @@ export interface NotificationDto {
   message: string;
   read: boolean;
   actionType: NotificationsEntity['actionType'] | null;
+  actionTarget: string | null;
   createdAt: string;
 }
 
@@ -19,6 +26,7 @@ export function toNotificationDto(n: NotificationsEntity): NotificationDto {
     message: n.message,
     read: n.read,
     actionType: n.actionType ?? null,
+    actionTarget: n.actionTarget ?? null,
     createdAt: new Date(n.createdAt).toISOString(),
   };
 }

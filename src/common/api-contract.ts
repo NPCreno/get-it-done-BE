@@ -318,6 +318,32 @@ export const API_CONTRACT = {
     },
   },
   /**
+   * Notifications list (R4a). GET routes.notificationsList?limit=&cursor=&
+   * filter=all|unread -> {status, data: fields.page}. Newest createdAt first.
+   * The first page (no cursor) makes today's reminders and summary before it
+   * answers. unread_count never depends on the filter. A row's createdAt is
+   * its scheduled time (09:00 / 08:00 in the user's account.timeZone).
+   */
+  notifications: {
+    filters: ['all', 'unread'],
+    fields: {
+      page: ['items', 'unread_count', 'next_cursor'],
+      item: [
+        'notif_id',
+        'type',
+        'title',
+        'message',
+        'read',
+        'actionType',
+        'actionTarget',
+        'createdAt',
+      ],
+    },
+    // Links the server-made kinds use (actionTarget). Anything else (older
+    // rows: /achievements, /rewards, /tasks, ...) is no link.
+    links: ['/projects/:project_id', '/dashboard', '/profileSettings'],
+  },
+  /**
    * The signed-in user's account (R4a), always the token's user. Errors:
    * 400 "Your current password isn't right." (password change), 400 "That
    * password isn't right." (delete), 400 class-validator messages for a bad
