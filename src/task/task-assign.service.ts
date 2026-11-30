@@ -128,12 +128,14 @@ export class TaskAssignService {
     projectId: string | null | undefined,
     actorId: string,
     alsoNotify?: string[],
+    completed?: boolean,
   ): void {
     if (!projectId) return;
     this.events.emit(TASKS_CHANGED, {
       projectId,
       actorId,
       alsoNotify,
+      ...(completed ? { completed: true } : {}),
     } satisfies TasksChangedEvent);
   }
 }

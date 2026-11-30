@@ -15,6 +15,8 @@ export interface TasksChangedEvent {
   actorId: string;
   /** Also told, though no longer a member (a removed member). */
   alsoNotify?: string[];
+  /** R4a: the write set a task Complete (the "past halfway" check runs). */
+  completed?: boolean;
 }
 
 /**

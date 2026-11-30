@@ -16,10 +16,14 @@ import { SelfParam } from 'src/auth/guards/self-param.guard';
 import { AuthUserId } from 'src/auth/decorators/auth-user-id.decorator';
 import { TokenExp } from 'src/auth/decorators/token-exp.decorator';
 import { ListNotificationsQueryDto } from './dto/list-notifications-query.dto';
+import { NotificationScheduleService } from './schedule/notification-schedule.service';
 
 @Controller('api/notifications')
 export class NotificationsController {
-  constructor(private readonly notificationsService: NotificationsService) {}
+  constructor(
+    private readonly notificationsService: NotificationsService,
+    private readonly schedule: NotificationScheduleService,
+  ) {}
 
   /**
    * Streams only the caller's events and ends at the token's expiry (the
@@ -41,10 +45,14 @@ export class NotificationsController {
     @AuthUserId() userId: string,
     @Query() query: ListNotificationsQueryDto,
   ) {
+    // R4a: the first page (also the shell's unread count) makes today's
+    // reminders and summary first, so they appear after Render slept.
+    if (!query.cursor) await this.schedule.catchUpSafely(userId);
     const data = await this.notificationsService.list(
       userId,
       query.limit,
       query.cursor,
+      query.filter === 'unread',
     );
     return { status: 'success', data };
   }

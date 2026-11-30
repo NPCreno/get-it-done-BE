@@ -38,7 +38,12 @@ export class R4NotificationPreferences1764000000000
       ADD COLUMN IF NOT EXISTS "passwordChangedAt" TIMESTAMP WITH TIME ZONE NULL`);
 
     // 2. enum values (cannot be removed on down)
-    for (const v of ['focusFinished', 'dailySummary', 'projectProgress', 'info'])
+    for (const v of [
+      'focusFinished',
+      'dailySummary',
+      'projectProgress',
+      'info',
+    ])
       await q.query(
         `ALTER TYPE "public"."notifications_type_enum" ADD VALUE IF NOT EXISTS '${v}'`,
       );

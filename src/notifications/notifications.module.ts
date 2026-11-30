@@ -6,6 +6,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { NotificationsEntity } from './models/notifications.entity';
 import { UserAwardEntity } from './models/user-award.entity';
 import { AuthModule } from '../auth/auth.module';
+import { NotificationScheduleService } from './schedule/notification-schedule.service';
 
 @Module({
   imports: [
@@ -14,7 +15,7 @@ import { AuthModule } from '../auth/auth.module';
     TypeOrmModule.forFeature([NotificationsEntity, UserAwardEntity]),
   ],
   controllers: [NotificationsController],
-  providers: [NotificationsService],
-  exports: [NotificationsService],
+  providers: [NotificationsService, NotificationScheduleService],
+  exports: [NotificationsService, NotificationScheduleService],
 })
 export class NotificationsModule {}

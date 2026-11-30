@@ -93,7 +93,12 @@ export class TaskStatusService {
             lifetimeCount,
           });
         }
-        this.assign.tasksChanged(task.project_id, user_id);
+        this.assign.tasksChanged(
+          task.project_id,
+          user_id,
+          undefined,
+          status === 'Complete',
+        );
         return {
           status: 'success',
           message: `Task updated to ${status} successfully`,
