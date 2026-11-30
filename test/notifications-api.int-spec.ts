@@ -72,9 +72,7 @@ describe('notifications API (RT-01)', () => {
       'title',
       'type',
     ]);
-    expect(JSON.stringify(res.body)).not.toMatch(
-      /metadata|dedupeKey|user_id/,
-    );
+    expect(JSON.stringify(res.body)).not.toMatch(/metadata|dedupeKey|user_id/);
     expect((await list(B)).body.data.items).toEqual([]);
   });
 
