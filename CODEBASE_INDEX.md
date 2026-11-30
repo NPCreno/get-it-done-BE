@@ -8,6 +8,7 @@ One line per source file. Paths are relative to the repo root.
 - `src/app.controller.ts`, `src/app.service.ts` — health check at `GET /`
 - `src/config/env.validation.ts` — boot-time environment validation (replaces `auth/auth-env.ts`); `test/boot-validation.int-spec.ts` spawns `main.ts`
 - `src/data-source.ts` — TypeORM CLI data source for migrations
+- `src/utc.ts` — R4a: `process.env.TZ = 'UTC'`, imported first by `main.ts` and `data-source.ts`; `utc.spec.ts`, `test/utc.int-spec.ts` + `test/tz-probe.ts`
 
 ## auth (`src/auth/`)
 - `auth.module.ts` — JWT module setup (`JWT_SECRET`, `JWT_ACCESS_EXPIRATION`)
@@ -38,6 +39,7 @@ One line per source file. Paths are relative to the repo root.
 - FEAT-10a: `../migrations/1763700000000-PomodoroStyle.ts` (`pomodoroStyle`, `identityChangedAt` + backfill); `../../test/pomodoro-style.int-spec.ts`, `pomodoro-style-migration.int-spec.ts`
 - RD-1a: `../migrations/1763800000000-AppTheme.ts` (nullable `appTheme`); `../../test/app-theme.int-spec.ts`, `app-theme-migration.int-spec.ts`
 - RD-3a: `user.service.ts` `LoginResponseData` (token pair + `appearance`); `../../test/login-appearance.int-spec.ts`
+- R4a: `account.controller.ts` (`/api/users/me/preferences|password|delete`), `account.service.ts` (`AccountService`), `account-maintenance.service.ts` (hourly 30-day purge), `dto/account.dto.ts`; `../auth/decorators/token-family.decorator.ts`; `../migrations/1764000000000-R4NotificationPreferences.ts`; `../../test/account.int-spec.ts`, `r4-migration.int-spec.ts`
 
 ## projects (`src/projects/`)
 - `projects.module.ts`, `projects.controller.ts`, `projects.service.ts` — project CRUD
@@ -65,6 +67,7 @@ One line per source file. Paths are relative to the repo root.
 - `models/notifications.entity.ts`, `models/notification.interfaces.ts` — entity and types
 - `award-key.ts` — pure `awardKeyFor(rule, value, ctx)`; `models/user-award.entity.ts` — award ledger
 - `notification.rules.json` — notification rule definitions
+- R4a `schedule/`: `notification-schedule.service.ts` (`NotificationScheduleService`: `catchUp`, hourly cron, `focusFinished`, halfway on `tasks.changed`), `notification-copy.ts` (copy, links, dedupe keys), `notification-clock.ts` (09:00/08:00 local), `notification-insert.ts` (`insertScheduled`, ON CONFLICT on `UQ_notification_dedupe`); `notification-schedule.spec.ts`; `../../test/notification-schedule.int-spec.ts`
 
 ## chat (`src/chat/`) — FEAT-05 project sharing and chat
 - `chat.module.ts`, `chat.controller.ts` — `/api/chat` routes (members, shared-projects, messages)
