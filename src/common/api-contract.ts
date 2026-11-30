@@ -35,6 +35,11 @@ export const API_CONTRACT = {
     'taskDue',
     // FEAT-09a: "<username> assigned you "<task>" in <project>"
     'assignment',
+    // R4a: made by the server (notifications.kinds has the copy and links)
+    'focusFinished',
+    'dailySummary',
+    'projectProgress',
+    'info',
   ],
   limits: {
     fullnameMin: 3,

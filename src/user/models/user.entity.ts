@@ -54,6 +54,31 @@ export class UserEntity {
   @Column({ nullable: true })
   appTheme!: string;
 
+  /**
+   * R4a notification switches. Hidden from entity reads so the existing user
+   * responses do not change; GET /api/users/me/preferences selects them.
+   */
+  @Column({ type: 'boolean', default: true, select: false })
+  notifyTaskReminders!: boolean;
+
+  @Column({ type: 'boolean', default: true, select: false })
+  notifyFocusFinished!: boolean;
+
+  @Column({ type: 'boolean', default: true, select: false })
+  notifyDailySummary!: boolean;
+
+  /** Stored only: email needs FEAT-02. */
+  @Column({ type: 'boolean', default: false, select: false })
+  notifyWeeklyRecap!: boolean;
+
+  /** R4a: IANA zone for the 09:00 / 08:00 notifications; null = UTC. */
+  @Column({ type: 'varchar', length: 64, nullable: true, select: false })
+  timeZone!: string | null;
+
+  /** R4a: the last password change through POST /api/users/me/password. */
+  @Column({ type: 'timestamptz', nullable: true, select: false })
+  passwordChangedAt!: Date | null;
+
   //role & permissions
   @Column()
   tier!: string;

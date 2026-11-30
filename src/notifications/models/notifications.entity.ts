@@ -11,6 +11,31 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 
+/** R4a: the kinds a notification row can have (notifications_type_enum). */
+export const NOTIFICATION_TYPES = [
+  'achievement',
+  'milestone',
+  'streak',
+  'levelUp',
+  'reward',
+  'taskDue',
+  'assignment',
+  'focusFinished',
+  'dailySummary',
+  'projectProgress',
+  'info',
+] as const;
+export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+
+/**
+ * R4a: a server-made notification (reminder, summary, ...) carries a
+ * dedupeKey and is inserted with ON CONFLICT DO NOTHING, so it exists at most
+ * once per user (migration R4NotificationPreferences).
+ */
+@Index('UQ_notification_dedupe', ['user', 'dedupeKey'], {
+  unique: true,
+  where: '"dedupeKey" IS NOT NULL',
+})
 @Entity('notifications')
 export class NotificationsEntity {
   @PrimaryGeneratedColumn()
@@ -25,26 +50,8 @@ export class NotificationsEntity {
   @JoinColumn({ name: 'user_id', referencedColumnName: 'user_id' })
   user!: UserEntity;
 
-  @Column({
-    type: 'enum',
-    enum: [
-      'achievement',
-      'milestone',
-      'streak',
-      'levelUp',
-      'reward',
-      'taskDue',
-      'assignment',
-    ],
-  })
-  type!:
-    | 'achievement'
-    | 'milestone'
-    | 'streak'
-    | 'levelUp'
-    | 'reward'
-    | 'taskDue'
-    | 'assignment';
+  @Column({ type: 'enum', enum: NOTIFICATION_TYPES })
+  type!: NotificationType;
 
   @Column()
   title!: string;
@@ -68,6 +75,10 @@ export class NotificationsEntity {
 
   @Column('simple-json', { nullable: true })
   metadata?: Record<string, any>;
+
+  /** R4a: `due:{task_id}:{date}`, `summary:{date}`, ...; null for the older kinds. */
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  dedupeKey?: string | null;
 
   @Index()
   @CreateDateColumn({ type: 'timestamp' })
