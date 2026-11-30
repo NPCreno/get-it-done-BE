@@ -11,8 +11,6 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { UserEntity } from './models/user.entity';
 import { Repository } from 'typeorm';
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const bcrypt = require('bcrypt');
 import { toTokenUser } from 'src/auth/token-user';
 import { CreateUserDto } from './dto/create-user-dto';
 import { UpdateUserDto } from './dto/update-user-dto';
@@ -37,6 +35,8 @@ export type LoginResponseData = TokenPair & { appearance: LoginAppearance };
 /** BUG-07: one message for a duplicate email or username. */
 export const SIGNUP_TAKEN_MESSAGE = 'That email or username is already taken.';
 export const SIGNUP_FAILED_MESSAGE = 'Failed to create account.';
+/** R4a: passwords change only through POST /api/users/me/password. */
+export const USE_PASSWORD_FORM = 'Use the change-password form.';
 
 @Injectable()
 export class UserService {
@@ -191,6 +191,9 @@ export class UserService {
     user_id: string,
     updateUserDto: UpdateUserDto,
   ): Promise<UserCleanupResponse> {
+    if (updateUserDto.password !== undefined) {
+      throw new BadRequestException(USE_PASSWORD_FORM);
+    }
     // identityChangedAt is select: false, so ask for it here.
     const user = await this.userRepository
       .createQueryBuilder('u')
@@ -221,26 +224,21 @@ export class UserService {
       changes.fullname !== undefined && changes.fullname !== user.fullname;
     const usernameChanged =
       changes.username !== undefined && changes.username !== user.username;
-    const passwordChanged = updateUserDto.password !== undefined;
 
     // The rule reads identityChangedAt, never updatedAt: a preference save
     // (theme, soundFx, pomodoroStyle, appTheme) must not lock the name
-    // (FEAT-10a).
-    const identityChanged = nameChanged || usernameChanged || passwordChanged;
+    // (FEAT-10a). R4a: the password left this rule (its own form).
+    const identityChanged = nameChanged || usernameChanged;
     if (identityChanged) {
       const sixMonthsAgo = new Date();
       sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
       const last = user.identityChangedAt;
       if (last && last > sixMonthsAgo) {
         throw new BadRequestException(
-          `You can only update name, username, or password once every 6 months. Last update: ${last.toISOString()}`,
+          `You can only update name or username once every 6 months. Last update: ${last.toISOString()}`,
         );
       }
     }
-    if (passwordChanged) {
-      changes.password = await bcrypt.hash(updateUserDto.password, 12);
-    }
-
     if (Object.keys(changes).length > 0) {
       try {
         // The database clock, like updatedAt, the column default and the
@@ -441,11 +439,12 @@ export class UserService {
     data: LoginResponseData;
     error: null;
   }> {
-    const access = this.authService.generateAccessToken(user);
+    // The refresh token first: the access token carries its family (R4a).
     const refresh = await this.authService.generateRefreshToken(user, {
       ip,
       rememberMe: rememberMe === true,
     });
+    const access = this.authService.generateAccessToken(user, refresh.familyId);
     return {
       status: 'success',
       message: 'Login successful',

@@ -126,15 +126,23 @@ describe('Pomodoro style + identityChangedAt (FEAT-10a)', () => {
     expect((await row(u)).fullname).toBe('First Change');
   });
 
-  it('ID3 username and password changes set identityChangedAt too', async () => {
+  it('ID3 a username change sets identityChangedAt too; password is not taken here (R4a)', async () => {
     const u = await signupAndLogin(app, 'ident3');
     await ageIdentity(u, '1 year');
     expect((await update(u, { username: 'ident3_new' })).status).toBe(200);
-    expect((await update(u, { password: 'another9' })).status).toBe(400);
+    expect((await update(u, { fullname: 'Too Soon' })).status).toBe(400);
+    // R4a: the password has its own form (POST /api/users/me/password) and
+    // left the six-month rule; PATCH with a password is a 400, even null.
     const v = await signupAndLogin(app, 'ident3b');
     await ageIdentity(v, '1 year');
-    expect((await update(v, { password: 'another9' })).status).toBe(200);
-    expect((await update(v, { fullname: 'Too Soon' })).status).toBe(400);
+    const before = (await row(v)).identityChangedAt.getTime();
+    for (const password of ['another9', null]) {
+      const res = await update(v, { password });
+      expect(res.status).toBe(400);
+      expect(res.body.message).toBe('Use the change-password form.');
+    }
+    expect((await row(v)).identityChangedAt.getTime()).toBe(before);
+    expect((await update(v, { fullname: 'Still Allowed' })).status).toBe(200);
   });
 
   it('ID4 a new account gets now(): a name change right after signup is still 400', async () => {

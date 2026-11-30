@@ -1,0 +1,84 @@
+import {
+  IsBoolean,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+  ValidateBy,
+  ValidateIf,
+  ValidationOptions,
+} from 'class-validator';
+import { API_CONTRACT } from 'src/common/api-contract';
+import { isValidTimeZone } from 'src/common/local-time';
+
+const { limits, patterns } = API_CONTRACT;
+
+export const TIME_ZONE_INVALID =
+  'timeZone must be an IANA time zone name, like Asia/Manila.';
+
+/** R3a's tz rule (an IANA name or an alias Intl resolves). */
+function IsTimeZone(options?: ValidationOptions): PropertyDecorator {
+  return ValidateBy(
+    {
+      name: 'isTimeZone',
+      validator: { validate: (v: unknown) => isValidTimeZone(v) },
+    },
+    options,
+  );
+}
+
+/** A switch is optional, but never null (the columns are NOT NULL). */
+const optionalBoolean = () => ValidateIf((_o, v) => v !== undefined);
+
+/**
+ * PATCH /api/users/me/preferences (R4a). Any subset; the owner comes from
+ * the token. Not an identity change: no six-month rule, identityChangedAt
+ * untouched. `timeZone: null` resets to UTC.
+ */
+export class UpdatePreferencesDto {
+  @optionalBoolean()
+  @IsBoolean()
+  notifyTaskReminders?: boolean;
+
+  @optionalBoolean()
+  @IsBoolean()
+  notifyFocusFinished?: boolean;
+
+  @optionalBoolean()
+  @IsBoolean()
+  notifyDailySummary?: boolean;
+
+  @optionalBoolean()
+  @IsBoolean()
+  notifyWeeklyRecap?: boolean;
+
+  @IsOptional()
+  @IsTimeZone({ message: TIME_ZONE_INVALID })
+  timeZone?: string | null;
+}
+
+/** POST /api/users/me/password (R4a). newPassword follows the signup rules. */
+export class ChangePasswordDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  currentPassword!: string;
+
+  @IsString()
+  @MinLength(limits.passwordMin)
+  @MaxLength(limits.passwordMax)
+  @Matches(new RegExp(patterns.password), {
+    message: 'newPassword must contain a number',
+  })
+  newPassword!: string;
+}
+
+/** POST /api/users/me/delete (R4a). */
+export class DeleteAccountDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  password!: string;
+}

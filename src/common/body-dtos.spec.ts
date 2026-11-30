@@ -16,6 +16,7 @@ import { TokensController } from '../tokens/tokens.controller';
 import { OAuthApiController } from '../oauth/oauth-api.controller';
 import { OAuthPublicController } from '../oauth/oauth-public.controller';
 import { FocusController } from '../focus/focus.controller';
+import { AccountController } from '../user/account.controller';
 
 /**
  * Rule: every @Body() is a fully decorated class, or an explicitly documented
@@ -63,6 +64,7 @@ const controllers = [
   OAuthApiController,
   OAuthPublicController,
   FocusController,
+  AccountController,
 ];
 
 describe('@Body() DTOs', () => {
@@ -103,6 +105,9 @@ describe('@Body() DTOs', () => {
       'SendMessageDto',
       'CreateTokenDto',
       'AuthorizeDecisionBodyDto',
+      'UpdatePreferencesDto',
+      'ChangePasswordDto',
+      'DeleteAccountDto',
     ]) {
       expect(names).toContain(n);
     }
