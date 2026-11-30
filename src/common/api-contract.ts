@@ -35,6 +35,11 @@ export const API_CONTRACT = {
     'taskDue',
     // FEAT-09a: "<username> assigned you "<task>" in <project>"
     'assignment',
+    // R4a: made by the server (notifications.kinds has the copy and links)
+    'focusFinished',
+    'dailySummary',
+    'projectProgress',
+    'info',
   ],
   limits: {
     fullnameMin: 3,
@@ -92,6 +97,14 @@ export const API_CONTRACT = {
     projectSummary: '/projects/:project_id/summary',
     // R3a: POST focus.fields.body -> 201 new / 200 repeat {status, data: focus.fields.session}
     focusSessionCreate: '/focus-sessions',
+    // R4a: GET -> {status, data: account.fields.preferences}
+    accountPreferences: '/users/me/preferences',
+    // R4a: PATCH any subset of account.fields.preferencesBody -> same as GET
+    accountPreferencesUpdate: '/users/me/preferences',
+    // R4a: POST {currentPassword, newPassword} -> 200 {status, data: account.fields.passwordChanged}
+    accountPassword: '/users/me/password',
+    // R4a: POST {password} -> 200 {status, data: account.fields.deleted}; then log out
+    accountDelete: '/users/me/delete',
   },
   /**
    * Project colors the website offers (label -> hex). The MCP create_project
@@ -302,6 +315,70 @@ export const API_CONTRACT = {
         'lastWorkedAt',
         'taskSessions',
       ],
+    },
+  },
+  /**
+   * Notifications list (R4a). GET routes.notificationsList?limit=&cursor=&
+   * filter=all|unread -> {status, data: fields.page}. Newest createdAt first.
+   * The first page (no cursor) makes today's reminders and summary before it
+   * answers. unread_count never depends on the filter. A row's createdAt is
+   * its scheduled time (09:00 / 08:00 in the user's account.timeZone).
+   */
+  notifications: {
+    filters: ['all', 'unread'],
+    fields: {
+      page: ['items', 'unread_count', 'next_cursor'],
+      item: [
+        'notif_id',
+        'type',
+        'title',
+        'message',
+        'read',
+        'actionType',
+        'actionTarget',
+        'createdAt',
+      ],
+    },
+    // Links the server-made kinds use (actionTarget). Anything else (older
+    // rows: /achievements, /rewards, /tasks, ...) is no link.
+    links: ['/projects/:project_id', '/dashboard', '/profileSettings'],
+  },
+  /**
+   * The signed-in user's account (R4a), always the token's user. Errors:
+   * 400 "Your current password isn't right." (password change), 400 "That
+   * password isn't right." (delete), 400 class-validator messages for a bad
+   * body, 401 without a token, 429 after 10 password checks in 15 minutes.
+   * PATCH /user/update/:user_id with `password` is 400 "Use the
+   * change-password form.". A deleted account is removed for good after
+   * purgeAfterDays; until then its email and username stay taken.
+   */
+  account: {
+    purgeAfterDays: 30,
+    // 09:00 local: task reminders; 08:00 local: yesterday's summary.
+    reminderHour: 9,
+    summaryHour: 8,
+    fields: {
+      preferences: [
+        'notifyTaskReminders',
+        'notifyFocusFinished',
+        'notifyDailySummary',
+        'notifyWeeklyRecap',
+        'timeZone',
+        'passwordChangedAt',
+        'createdAt',
+      ],
+      // Booleans (never null) and timeZone (IANA name, or null = UTC).
+      preferencesBody: [
+        'notifyTaskReminders',
+        'notifyFocusFinished',
+        'notifyDailySummary',
+        'notifyWeeklyRecap',
+        'timeZone',
+      ],
+      passwordBody: ['currentPassword', 'newPassword'],
+      passwordChanged: ['passwordChangedAt', 'otherSessionsEnded'],
+      deleteBody: ['password'],
+      deleted: ['deletedAt', 'purgeAfter'],
     },
   },
   /**

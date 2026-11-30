@@ -54,7 +54,11 @@
     "levelUp",
     "reward",
     "taskDue",
-    "assignment"
+    "assignment",
+    "focusFinished",
+    "dailySummary",
+    "projectProgress",
+    "info"
   ],
   "limits": {
     "fullnameMin": 3,
@@ -103,7 +107,11 @@
     "projectUpdate": "/projects/:project_id",
     "projectsOverview": "/projects/overview",
     "projectSummary": "/projects/:project_id/summary",
-    "focusSessionCreate": "/focus-sessions"
+    "focusSessionCreate": "/focus-sessions",
+    "accountPreferences": "/users/me/preferences",
+    "accountPreferencesUpdate": "/users/me/preferences",
+    "accountPassword": "/users/me/password",
+    "accountDelete": "/users/me/delete"
   },
   "projectColors": [
     {
@@ -348,6 +356,72 @@
         "sessions",
         "lastWorkedAt",
         "taskSessions"
+      ]
+    }
+  },
+  "notifications": {
+    "filters": [
+      "all",
+      "unread"
+    ],
+    "fields": {
+      "page": [
+        "items",
+        "unread_count",
+        "next_cursor"
+      ],
+      "item": [
+        "notif_id",
+        "type",
+        "title",
+        "message",
+        "read",
+        "actionType",
+        "actionTarget",
+        "createdAt"
+      ]
+    },
+    "links": [
+      "/projects/:project_id",
+      "/dashboard",
+      "/profileSettings"
+    ]
+  },
+  "account": {
+    "purgeAfterDays": 30,
+    "reminderHour": 9,
+    "summaryHour": 8,
+    "fields": {
+      "preferences": [
+        "notifyTaskReminders",
+        "notifyFocusFinished",
+        "notifyDailySummary",
+        "notifyWeeklyRecap",
+        "timeZone",
+        "passwordChangedAt",
+        "createdAt"
+      ],
+      "preferencesBody": [
+        "notifyTaskReminders",
+        "notifyFocusFinished",
+        "notifyDailySummary",
+        "notifyWeeklyRecap",
+        "timeZone"
+      ],
+      "passwordBody": [
+        "currentPassword",
+        "newPassword"
+      ],
+      "passwordChanged": [
+        "passwordChangedAt",
+        "otherSessionsEnded"
+      ],
+      "deleteBody": [
+        "password"
+      ],
+      "deleted": [
+        "deletedAt",
+        "purgeAfter"
       ]
     }
   },

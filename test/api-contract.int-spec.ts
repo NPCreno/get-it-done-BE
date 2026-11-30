@@ -62,6 +62,20 @@ function fixture(name: string, body: unknown) {
   );
 }
 
+/**
+ * The 1st of the current month, 00:00 UTC. TaskGeneratorService makes
+ * recurring instances from start_date to the end of the current month, and
+ * a start of "now" excludes today itself, so on a month's last day a
+ * template starting now gets none. Starting on the 1st makes the instance
+ * count independent of today's date.
+ */
+const monthStart = () => {
+  const d = new Date();
+  return new Date(
+    Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1),
+  ).toISOString();
+};
+
 describe('api contract (integration)', () => {
   let app: INestApplication;
   let A: TestUser;
@@ -236,14 +250,11 @@ describe('api contract (integration)', () => {
 
     it('password change is hashed, login works with the new one, old one fails', async () => {
       const u = await signupAndLogin(app, 'pw');
-      await q(
-        'UPDATE users SET "identityChangedAt" = now() - interval \'1 year\' WHERE user_id = $1',
-        [u.user_id],
-      );
+      // R4a: the change-password form, no six-month rule.
       const res = await request(server())
-        .patch(`/api/user/update/${u.user_id}`)
+        .post('/api/users/me/password')
         .set(bearer(u))
-        .send({ password: 'newpass99' });
+        .send({ currentPassword: u.password, newPassword: 'newpass99' });
       expect(res.status).toBe(200);
       const row = (
         await q('SELECT password FROM users WHERE user_id = $1', [u.user_id])
@@ -310,6 +321,12 @@ describe('api contract (integration)', () => {
   describe('lists and shapes', () => {
     it('new user: empty lists are success; dashboard counts are integers', async () => {
       const c = await signupAndLogin(app, 'empty');
+      // R4a: with reminders on, the first list adds "Reminders are on"
+      // (test/notification-schedule.int-spec.ts); this fixture stays empty.
+      await q(
+        'UPDATE users SET "notifyTaskReminders" = false WHERE user_id = $1',
+        [c.user_id],
+      );
       const tasks = await request(server())
         .get(`/api/tasks/getTasksByUser/${c.user_id}`)
         .set(bearer(c));
@@ -479,7 +496,7 @@ describe('api contract (integration)', () => {
         isRecurring: true,
         repeat_every: 'Day',
         title: 'Daily',
-        start_date: new Date().toISOString(),
+        start_date: monthStart(),
       });
       const done = await createTask({
         title: 'Will complete',

@@ -18,6 +18,20 @@ const uuidId = (prefix: string) =>
     `^${prefix}-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`,
   );
 
+/**
+ * The 1st of the current month, 00:00 UTC. TaskGeneratorService makes
+ * recurring instances from start_date to the end of the current month, and
+ * a start of "now" excludes today itself, so on a month's last day a
+ * template starting now gets none. Starting on the 1st makes the instance
+ * count independent of today's date.
+ */
+const monthStart = () => {
+  const d = new Date();
+  return new Date(
+    Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1),
+  ).toISOString();
+};
+
 describe('collision-proof ids (REF-14b)', () => {
   let app: INestApplication;
   let U: TestUser;
@@ -72,7 +86,7 @@ describe('collision-proof ids (REF-14b)', () => {
         status: 'Pending',
         isRecurring: true,
         repeat_every: 'Day',
-        start_date: new Date().toISOString(),
+        start_date: monthStart(),
       });
     expect(rec.body.status).toBe('success');
     const templateId = rec.body.data.taskTemplate_id as string;
@@ -234,8 +248,8 @@ describe('collision-proof ids (REF-14b)', () => {
     await q(
       `INSERT INTO task_template_entity
          (user_id, project_id, "taskTemplate_id", title, repeat_every, start_date)
-       VALUES ($1, NULL, $2, 'Old recurring', 'Day', now())`,
-      [oldUser, oldTmp],
+       VALUES ($1, NULL, $2, 'Old recurring', 'Day', $3)`,
+      [oldUser, oldTmp, monthStart()],
     );
     const { TaskGeneratorService } = await import(
       '../src/task/taskGenerator.service'

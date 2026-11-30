@@ -1,4 +1,5 @@
 import {
+  Allow,
   IsIn,
   IsOptional,
   IsString,
@@ -26,12 +27,14 @@ export class UpdateUserDto {
   @Matches(new RegExp(patterns.username))
   username?: string;
 
-  @IsOptional()
-  @IsString()
-  @MinLength(limits.passwordMin)
-  @MaxLength(limits.passwordMax)
-  @Matches(new RegExp(patterns.password))
-  password?: string;
+  /**
+   * R4a: no longer accepted here (UserService.updateOne answers 400 "Use the
+   * change-password form."); POST /api/users/me/password replaces it. @Allow
+   * keeps it through the whitelist so the answer is a clear 400, not a
+   * silent strip.
+   */
+  @Allow()
+  password?: unknown;
 
   @IsOptional()
   @IsIn([...API_CONTRACT.booleanStrings])

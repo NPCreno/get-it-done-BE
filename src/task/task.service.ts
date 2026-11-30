@@ -271,7 +271,12 @@ export class TaskService {
         where: { task_id },
       });
       if (!updatedTask) throw new NotFoundException(`Updated task not found`);
-      this.assign.tasksChanged(task.project_id, tokenUserId);
+      this.assign.tasksChanged(
+        task.project_id,
+        tokenUserId,
+        undefined,
+        updateTaskDto.status === 'Complete',
+      );
       return {
         status: 'success',
         message: 'Task updated successfully',

@@ -23,6 +23,11 @@ describe('notifications API (RT-01)', () => {
     app = await createTestApp();
     A = await signupAndLogin(app, 'a');
     B = await signupAndLogin(app, 'b');
+    // R4a: no "Reminders are on" row here (test/notification-schedule.int-spec.ts).
+    await q(
+      'UPDATE users SET "notifyTaskReminders" = false, "notifyDailySummary" = false WHERE user_id = ANY($1)',
+      [[A.user_id, B.user_id]],
+    );
   }, 60000);
 
   afterAll(async () => {
@@ -58,6 +63,7 @@ describe('notifications API (RT-01)', () => {
     ).map((r) => r.id);
     expect(ids).toHaveLength(items.length);
     expect(Object.keys(items[0]).sort()).toEqual([
+      'actionTarget',
       'actionType',
       'createdAt',
       'message',
@@ -66,9 +72,7 @@ describe('notifications API (RT-01)', () => {
       'title',
       'type',
     ]);
-    expect(JSON.stringify(res.body)).not.toMatch(
-      /metadata|actionTarget|user_id/,
-    );
+    expect(JSON.stringify(res.body)).not.toMatch(/metadata|dedupeKey|user_id/);
     expect((await list(B)).body.data.items).toEqual([]);
   });
 
@@ -228,6 +232,7 @@ describe('notifications API (RT-01)', () => {
     >;
     expect(data.notif_id).toMatch(uuid);
     expect(Object.keys(data).sort()).toEqual([
+      'actionTarget',
       'actionType',
       'createdAt',
       'message',

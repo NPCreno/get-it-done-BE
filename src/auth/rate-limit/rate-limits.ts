@@ -201,6 +201,16 @@ export const THROTTLER_DEFS: ThrottlerDef[] = [
     limit: API_CONTRACT.oauth.authorizePerMinute,
     ttl: MIN,
   },
+  // R4a: password change and self-delete check a password, after
+  // AuthorizeGuard (token user). The login lockout is not touched.
+  {
+    name: 'account-password-user-15m',
+    groups: ['accountPassword'],
+    tracker: 'user',
+    runsFor: 'user',
+    limit: 10,
+    ttl: 15 * MIN,
+  },
   {
     name: 'bff-noip-1m',
     groups: ['login', 'refresh', 'logout', 'signup'],

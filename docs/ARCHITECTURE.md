@@ -87,6 +87,7 @@ Deleting a user cascades to projects, tasks, subtasks, notifications, recurring 
 ## Events and schedules
 - `task.completed` is emitted by `TaskStatusService` and consumed by `NotificationsService`.
 - `tasks.changed` (FEAT-09a) is emitted after the commit by every task write on a task with a project and by member removal; `NotificationsService` sends `event: tasks` with data `{project_id}` on the same per-user SSE stream as `chat`, to the owner and members minus the actor (a removed member too). No text, no notification row; the FE refetches.
+- R4a: `tasks.changed` carries `completed: true` when the write set a task Complete; `NotificationScheduleService` then checks the project's halfway mark.
 - `notification.created` (FEAT-09a) carries an `assignment` notification committed by `TaskAssignService`; `NotificationsService` pushes it as `event: notification`.
 - `chat.unread.changed` is emitted by `ChatUnreadService` and consumed by `NotificationsService` (FEAT-08a); the modules don't import each other.
 - `TaskGeneratorService` runs daily at midnight and creates instances from templates.
@@ -94,3 +95,9 @@ Deleting a user cascades to projects, tasks, subtasks, notifications, recurring 
 
 ## Database
 PostgreSQL through TypeORM (production: Neon). `synchronize` is on only when `DATABASE_SYNCHRONIZE === 'true'` (local development and tests). Production's schema came from synchronize before any migration ran; `src/migrations/1762700000000-CatchUpBaseline.ts` (OPS-04) creates what that baseline lacks (`notifications`), and the hand-written migrations after it run in one transaction on every Render start (`npm run start:render`). Task `id` is uuid, as in production.
+
+## Notification preferences and server-made notifications (R4a)
+- The process runs in UTC (`src/utc.ts`, first import of `main.ts` and `data-source.ts`): `timestamp` columns hold UTC wall time and `pg` reads them with the process zone.
+- `users` gains three switches (default on), `notifyWeeklyRecap` (stored only), `timeZone` and `passwordChangedAt`, all `select: false` so older responses keep their shape; `AccountService` reads them with SQL.
+- Render's free instance sleeps, so crons are unreliable. `NotificationScheduleService.catchUp` runs on the list's first page (opening the app) and hourly while awake; it is idempotent through `notifications.dedupeKey` and its unique partial index, and stamps each row with its scheduled local time. The account purge is hourly for the same reason.
+- An access token carries `family` (its refresh family), so a password change ends every other session and keeps the caller's.

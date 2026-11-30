@@ -48,7 +48,7 @@ export class TimeZonePipe implements PipeTransform<unknown, string> {
   }
 }
 
-interface WallClock {
+export interface WallClock {
   y: number;
   mo: number;
   d: number;
@@ -58,7 +58,8 @@ interface WallClock {
 }
 
 const formats = new Map<string, Intl.DateTimeFormat>();
-function wallClock(instant: Date, tz: string): WallClock {
+/** The local date and time of `instant` in `tz` (month 1-12, hour 0-23). */
+export function wallClock(instant: Date, tz: string): WallClock {
   let f = formats.get(tz);
   if (!f) {
     f = new Intl.DateTimeFormat('en-US', {
@@ -104,7 +105,22 @@ export function zonedMidnight(
   day: number,
   tz: string,
 ): Date {
-  const wall = Date.UTC(year, month - 1, day);
+  return zonedTime(year, month, day, 0, 0, tz);
+}
+
+/**
+ * The instant of local hh:mm on this calendar day (R4a: 09:00 and 08:00
+ * notifications). Same two passes as zonedMidnight.
+ */
+export function zonedTime(
+  year: number,
+  month: number,
+  day: number,
+  hour: number,
+  minute: number,
+  tz: string,
+): Date {
+  const wall = Date.UTC(year, month - 1, day, hour, minute);
   let t = wall - offsetMs(new Date(wall), tz);
   t = wall - offsetMs(new Date(t), tz);
   return new Date(t);

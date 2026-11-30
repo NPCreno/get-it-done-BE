@@ -3,6 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { TaskAccessService } from 'src/task/task-access.service';
 import { CreateFocusSessionDto } from './dto/create-focus-session.dto';
+import { NotificationScheduleService } from 'src/notifications/schedule/notification-schedule.service';
 
 /** API_CONTRACT.focus.fields.session */
 export interface FocusSessionOut {
@@ -46,6 +47,7 @@ export class FocusService {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly access: TaskAccessService,
+    private readonly schedule: NotificationScheduleService,
   ) {}
 
   async record(
@@ -78,7 +80,12 @@ export class FocusService {
         dto.minutes,
       ],
     );
-    if (rows.length > 0) return { created: true, session: toOut(rows[0]) };
+    if (rows.length > 0) {
+      const session = toOut(rows[0]);
+      // R4a: "Focus session finished", for a new session only (never throws).
+      await this.schedule.focusFinished(userId, session);
+      return { created: true, session };
+    }
     // A concurrent repeat stored it first.
     const raced = await this.find(userId, dto.clientId);
     return { created: false, session: raced! };

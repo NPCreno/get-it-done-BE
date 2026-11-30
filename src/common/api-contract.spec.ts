@@ -11,6 +11,7 @@ import { UpdateProjectDto } from '../projects/dto/update-project-dto';
 import { CreateFocusSessionDto } from '../focus/dto/create-focus-session.dto';
 import { CreateUserDto } from '../user/dto/create-user-dto';
 import { UpdateUserDto } from '../user/dto/update-user-dto';
+import { ChangePasswordDto } from '../user/dto/account.dto';
 import { AddMemberDto } from '../chat/dto/add-member.dto';
 import { SendMessageDto } from '../chat/dto/send-message.dto';
 import { ListMessagesQueryDto } from '../chat/dto/list-messages-query.dto';
@@ -93,12 +94,19 @@ describe('API contract', () => {
       expect(constraint(cls, 'fullname', 'maxLength')).toBe(L.fullnameMax);
       expect(constraint(cls, 'username', 'minLength')).toBe(L.usernameMin);
       expect(constraint(cls, 'username', 'maxLength')).toBe(L.usernameMax);
-      expect(constraint(cls, 'password', 'minLength')).toBe(L.passwordMin);
-      expect(constraint(cls, 'password', 'maxLength')).toBe(L.passwordMax);
       expect((constraint(cls, 'username', 'matches') as RegExp).source).toBe(
         API_CONTRACT.patterns.username,
       );
-      expect((constraint(cls, 'password', 'matches') as RegExp).source).toBe(
+    }
+    // R4a: the new password follows the signup rules (UpdateUserDto no
+    // longer takes a password).
+    for (const [cls, prop] of [
+      [CreateUserDto, 'password'],
+      [ChangePasswordDto, 'newPassword'],
+    ] as const) {
+      expect(constraint(cls, prop, 'minLength')).toBe(L.passwordMin);
+      expect(constraint(cls, prop, 'maxLength')).toBe(L.passwordMax);
+      expect((constraint(cls, prop, 'matches') as RegExp).source).toBe(
         API_CONTRACT.patterns.password,
       );
     }

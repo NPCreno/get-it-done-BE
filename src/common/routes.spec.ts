@@ -8,6 +8,7 @@ import { TokensController } from '../tokens/tokens.controller';
 import { OAuthApiController } from '../oauth/oauth-api.controller';
 import { ProjectsController } from '../projects/projects.controller';
 import { FocusController } from '../focus/focus.controller';
+import { AccountController } from '../user/account.controller';
 import { API_CONTRACT } from './api-contract';
 
 /**
@@ -31,7 +32,8 @@ type Ctl =
   | typeof TokensController
   | typeof OAuthApiController
   | typeof ProjectsController
-  | typeof FocusController;
+  | typeof FocusController
+  | typeof AccountController;
 
 function routeOf(controller: Ctl, method: string) {
   const handler = Object.getOwnPropertyDescriptor(controller.prototype, method)
@@ -95,6 +97,25 @@ describe('API_CONTRACT.routes', () => {
     ['projectsOverview', ProjectsController, 'overview', RequestMethod.GET],
     ['projectSummary', ProjectsController, 'summary', RequestMethod.GET],
     ['focusSessionCreate', FocusController, 'create', RequestMethod.POST],
+    [
+      'accountPreferences',
+      AccountController,
+      'getPreferences',
+      RequestMethod.GET,
+    ],
+    [
+      'accountPreferencesUpdate',
+      AccountController,
+      'updatePreferences',
+      RequestMethod.PATCH,
+    ],
+    [
+      'accountPassword',
+      AccountController,
+      'changePassword',
+      RequestMethod.POST,
+    ],
+    ['accountDelete', AccountController, 'deleteAccount', RequestMethod.POST],
   ];
 
   it('lists exactly the contract routes', () => {

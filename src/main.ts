@@ -1,3 +1,5 @@
+// R4a: force UTC before anything loads pg (see utc.ts).
+import './utc';
 import 'dotenv/config';
 import { webcrypto } from 'crypto';
 import { NestFactory } from '@nestjs/core';

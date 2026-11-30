@@ -30,6 +30,8 @@ export interface TokenPair {
 export interface IssuedRefreshToken {
   token: string;
   tokenId: string;
+  /** The refresh family (login session) this token belongs to. */
+  familyId: string;
   expiresIn: number;
   expiresAt: Date;
 }
@@ -77,14 +79,22 @@ export class AuthService {
 
   // ---------------------------------------------------------------- access
 
-  /** Lifetime comes from the signed token itself (`exp - iat`). */
-  generateAccessToken(user: User): { token: string; expiresIn: number } {
+  /**
+   * Lifetime comes from the signed token itself (`exp - iat`). R4a: `family`
+   * is the refresh family (login session) the token was issued for, so a
+   * password change can end every other session and keep this one.
+   */
+  generateAccessToken(
+    user: User,
+    familyId?: string,
+  ): { token: string; expiresIn: number } {
     try {
       const payload: TokenPayload = {
         user,
         sub: String(user.user_id),
         type: 'access',
         jti: crypto.randomUUID(),
+        ...(familyId ? { family: familyId } : {}),
       };
 
       const expiresIn = this.configService.get<JwtSignOptions['expiresIn']>(
@@ -175,7 +185,13 @@ export class AuthService {
     row.family_id = opts.familyId ?? crypto.randomUUID();
     await repo.save(row);
 
-    return { token, tokenId, expiresIn: decoded.exp - decoded.iat, expiresAt };
+    return {
+      token,
+      tokenId,
+      familyId: row.family_id,
+      expiresIn: decoded.exp - decoded.iat,
+      expiresAt,
+    };
   }
 
   /** Builds the login/refresh response pair. */
@@ -278,7 +294,7 @@ export class AuthService {
           return {
             kind: 'ok',
             pair: this.buildPair(
-              this.generateAccessToken(tokenUser),
+              this.generateAccessToken(tokenUser, row.family_id),
               newRefresh,
             ),
           };
@@ -328,10 +344,13 @@ export class AuthService {
           if (remaining <= 0) return { kind: 'invalid' };
           return {
             kind: 'ok',
-            pair: this.buildPair(this.generateAccessToken(tokenUser), {
-              token: replay,
-              expiresIn: remaining,
-            }),
+            pair: this.buildPair(
+              this.generateAccessToken(tokenUser, row.family_id),
+              {
+                token: replay,
+                expiresIn: remaining,
+              },
+            ),
           };
         }
         return { kind: 'invalid' };
@@ -377,6 +396,26 @@ export class AuthService {
     } catch (error: any) {
       this.logger.warn(`Logout revoke failed: ${error?.message}`);
     }
+  }
+
+  /**
+   * R4a: ends every login session of the user except `keepFamilyId` (the
+   * caller's own, from the access token's `family` claim). Without one,
+   * every session ends. Returns the number of refresh rows revoked.
+   */
+  async revokeOtherSessions(
+    m: EntityManager,
+    userId: string,
+    keepFamilyId: string | undefined,
+  ): Promise<number> {
+    const [, affected]: [unknown, number] = await m.query(
+      `UPDATE "auth_token_entity"
+          SET "is_revoked" = true, "revoked_at" = now()
+        WHERE "user_id" = $1 AND "is_revoked" = false
+          AND ($2::varchar IS NULL OR "family_id" <> $2)`,
+      [userId, keepFamilyId ?? null],
+    );
+    return affected;
   }
 
   async revokeUserRefreshTokens(userId: string): Promise<void> {
