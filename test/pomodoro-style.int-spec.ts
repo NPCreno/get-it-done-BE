@@ -145,8 +145,9 @@ describe('Pomodoro style + identityChangedAt (FEAT-10a)', () => {
     expect((await update(v, { fullname: 'Still Allowed' })).status).toBe(200);
   });
 
-  it('ID4 a new account gets now(): a name change right after signup is still 400', async () => {
+  it('ID4 BUG-10: a new account (identityChangedAt NULL) renames once right after signup, then 400', async () => {
     const u = await signupAndLogin(app, 'ident4');
+    expect((await update(u, { fullname: 'First Name' })).status).toBe(200);
     expect((await update(u, { fullname: 'Too Early' })).status).toBe(400);
   });
 
