@@ -19,11 +19,9 @@ const uuidId = (prefix: string) =>
   );
 
 /**
- * The 1st of the current month, 00:00 UTC. TaskGeneratorService makes
- * recurring instances from start_date to the end of the current month, and
- * a start of "now" excludes today itself, so on a month's last day a
- * template starting now gets none. Starting on the 1st makes the instance
- * count independent of today's date.
+ * The 1st of the current month, 00:00 UTC: a start before today, so the
+ * generator's window (today + 30 days, BUG-09a) always has instances,
+ * whatever today's date is.
  */
 const monthStart = () => {
   const d = new Date();
@@ -105,9 +103,7 @@ describe('collision-proof ids (REF-14b)', () => {
     const { TaskGeneratorService } = await import(
       '../src/task/taskGenerator.service'
     );
-    await app
-      .get(TaskGeneratorService, { strict: false })
-      .generateInstancesForCurrentMonth();
+    await app.get(TaskGeneratorService, { strict: false }).run();
     const again = await q(
       `SELECT count(*)::int AS n FROM task_instance_entity i
          JOIN task_template_entity t ON t.id = i."templateId"
@@ -254,9 +250,7 @@ describe('collision-proof ids (REF-14b)', () => {
     const { TaskGeneratorService } = await import(
       '../src/task/taskGenerator.service'
     );
-    await app
-      .get(TaskGeneratorService, { strict: false })
-      .generateInstancesForCurrentMonth();
+    await app.get(TaskGeneratorService, { strict: false }).run();
     const del = await request(server())
       .delete(`/api/tasks/deleteRecurringTasks/${oldTmp}`)
       .set(bearer(O));

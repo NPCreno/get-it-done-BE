@@ -175,7 +175,10 @@ export class TaskService {
 
         const savedTaskTemplate =
           await this.taskTemplateRepository.save(taskTemplate);
-        await this.taskGeneratorService.generateInstancesForCurrentMonth(); //trigger cronjob for generating task instances from task template
+        // BUG-09a: this template's next 31 days only.
+        await this.taskGeneratorService.generateForTemplate(
+          savedTaskTemplate.id,
+        );
         this.assign.tasksChanged(project_id, userId);
         return {
           status: 'success',

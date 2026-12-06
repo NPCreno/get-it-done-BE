@@ -148,3 +148,39 @@ export function localPeriods(now: Date, tz: string): LocalPeriods {
     monthEnd: zonedMidnight(w.y, w.mo + 1, 1, tz),
   };
 }
+
+/** A calendar date, `yyyy-mm-dd`. */
+export type CalendarDate = string;
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/**
+ * The calendar date of y-mo-d (month 1-12; overflowing days and months roll
+ * over like Date.UTC), as `yyyy-mm-dd`.
+ */
+export function calendarDate(y: number, mo: number, d: number): CalendarDate {
+  const n = new Date(Date.UTC(y, mo - 1, d));
+  return `${n.getUTCFullYear()}-${pad2(n.getUTCMonth() + 1)}-${pad2(n.getUTCDate())}`;
+}
+
+/** BUG-09a: the local calendar date of `instant` in `tz`. */
+export function localDate(instant: Date, tz: string): CalendarDate {
+  const w = wallClock(instant, tz);
+  return calendarDate(w.y, w.mo, w.d);
+}
+
+/** `yyyy-mm-dd` -> its parts (month 1-12). */
+export function parseCalendarDate(date: CalendarDate): {
+  y: number;
+  mo: number;
+  d: number;
+} {
+  const [y, mo, d] = date.split('-').map(Number);
+  return { y, mo, d };
+}
+
+/** BUG-09a: the instant of 23:59 local on this calendar date. */
+export function localDayEnd(date: CalendarDate, tz: string): Date {
+  const { y, mo, d } = parseCalendarDate(date);
+  return zonedTime(y, mo, d, 23, 59, tz);
+}
