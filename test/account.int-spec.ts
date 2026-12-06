@@ -178,12 +178,15 @@ describe('account (R4a)', () => {
         { currentPassword: 'another99', newPassword: 'third999' },
       );
       expect(again.status).toBe(200);
-      // A name change still follows the six-month rule on its own clock.
-      const name = await request(server())
-        .patch(`/api/user/update/${u.user_id}`)
-        .set(bearer(u))
-        .send({ fullname: 'Too Soon' });
-      expect(name.status).toBe(400);
+      // A name change still follows the six-month rule on its own clock:
+      // a new account renames once (BUG-10), then it is locked.
+      const rename = (fullname: string) =>
+        request(server())
+          .patch(`/api/user/update/${u.user_id}`)
+          .set(bearer(u))
+          .send({ fullname });
+      expect((await rename('First Name')).status).toBe(200);
+      expect((await rename('Too Soon')).status).toBe(400);
     });
 
     it('W3 PATCH /api/user/update with a password is 400', async () => {

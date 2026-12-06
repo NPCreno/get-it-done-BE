@@ -18,6 +18,7 @@ import { AuthService, TokenPair } from 'src/auth/auth.service';
 import { UserCleanupResponse } from './models/userCleanupResponse';
 import { User } from './models/user.interface';
 import { newId } from 'src/common/ids';
+import { identityLocked } from './identity-rule';
 import { identifierKey } from 'src/auth/rate-limit/identifier-key';
 import { LoginAttemptsService } from 'src/auth/rate-limit/login-attempts.service';
 
@@ -88,8 +89,8 @@ export class UserService {
       // Save the new user with the hashed password
       const savedUser = await this.userRepository.save(newUser);
 
-      // Remove password and the internal identityChangedAt (save() returns
-      // columns with a database default) from the returned object.
+      // Remove password and the internal identityChangedAt from the returned
+      // object. BUG-10: signup leaves identityChangedAt null (never changed).
       const {
         password: _,
         identityChangedAt: __,
@@ -229,15 +230,12 @@ export class UserService {
     // (theme, soundFx, pomodoroStyle, appTheme) must not lock the name
     // (FEAT-10a). R4a: the password left this rule (its own form).
     const identityChanged = nameChanged || usernameChanged;
-    if (identityChanged) {
-      const sixMonthsAgo = new Date();
-      sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
-      const last = user.identityChangedAt;
-      if (last && last > sixMonthsAgo) {
-        throw new BadRequestException(
-          `You can only update name or username once every 6 months. Last update: ${last.toISOString()}`,
-        );
-      }
+    // BUG-10: a null identityChangedAt (never changed) allows the change.
+    const last = user.identityChangedAt;
+    if (identityChanged && last && identityLocked(last)) {
+      throw new BadRequestException(
+        `You can only update name or username once every 6 months. Last update: ${last.toISOString()}`,
+      );
     }
     if (Object.keys(changes).length > 0) {
       try {
