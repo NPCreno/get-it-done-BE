@@ -63,11 +63,9 @@ function fixture(name: string, body: unknown) {
 }
 
 /**
- * The 1st of the current month, 00:00 UTC. TaskGeneratorService makes
- * recurring instances from start_date to the end of the current month, and
- * a start of "now" excludes today itself, so on a month's last day a
- * template starting now gets none. Starting on the 1st makes the instance
- * count independent of today's date.
+ * The 1st of the current month, 00:00 UTC: a start before today, so the
+ * generator's window (today + 30 days, BUG-09a) always has instances,
+ * whatever today's date is.
  */
 const monthStart = () => {
   const d = new Date();

@@ -97,13 +97,14 @@ export class UserEntity {
   updatedAt!: Date;
 
   /**
-   * Last name, username or password change: the six-month rule reads this,
-   * not updatedAt, which every preference save moves (FEAT-10a). Hidden from
-   * entity reads so API responses do not change; UserService.updateOne
-   * selects it explicitly.
+   * Last name or username change: the six-month rule reads this, not
+   * updatedAt, which every preference save moves (FEAT-10a). BUG-10: NULL =
+   * never changed (signup leaves it null), so a new account can rename once.
+   * Hidden from entity reads so API responses do not change;
+   * UserService.updateOne selects it explicitly.
    */
-  @Column({ type: 'timestamp', default: () => 'now()', select: false })
-  identityChangedAt!: Date;
+  @Column({ type: 'timestamp', nullable: true, select: false })
+  identityChangedAt!: Date | null;
 
   @DeleteDateColumn({ type: 'timestamp', nullable: true })
   deletedAt!: Date;

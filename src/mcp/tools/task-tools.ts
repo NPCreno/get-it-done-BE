@@ -213,7 +213,7 @@ export const createTask = defineTool({
   name: 'create_task',
   title: 'Create a task',
   description:
-    'Creates a task, or a recurring series (its tasks for the current month are created right away), optionally in a project you own or that is shared with you, and optionally assigned to a project member (assignee). Validated with the same rules as the website.',
+    'Creates a task, or a recurring series (its tasks for the next 31 days are created right away), optionally in a project you own or that is shared with you, and optionally assigned to a project member (assignee). Validated with the same rules as the website.',
   input: createTaskInput,
   output: z.object({
     task: TaskOut.optional(),

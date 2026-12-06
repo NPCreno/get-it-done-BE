@@ -30,11 +30,12 @@
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
-    "migration:generate": "typeorm-ts-node-commonjs migration:generate -d src/data-source.ts src/migrations/initial",
-    "migration:run": "typeorm-ts-node-commonjs migration:run -d src/data-source.ts",
+    "migration:generate": "node -r ts-node/register -r tsconfig-paths/register node_modules/typeorm/cli.js migration:generate -d src/data-source.ts src/migrations/initial",
+    "migration:run": "nest build && node node_modules/typeorm/cli.js migration:run -d dist/data-source.js",
+    "migration:show": "nest build && node node_modules/typeorm/cli.js migration:show -d dist/data-source.js",
     "contract:export": "ts-node -r tsconfig-paths/register scripts/export-contract.ts",
     "db:rehash-passwords": "ts-node -r tsconfig-paths/register scripts/rehash-plaintext-passwords.ts",
-    "migration:revert": "typeorm-ts-node-commonjs migration:revert -d src/data-source.ts"
+    "migration:revert": "nest build && node node_modules/typeorm/cli.js migration:revert -d dist/data-source.js"
   },
   "dependencies": {
     "@modelcontextprotocol/express": "2.0.2",

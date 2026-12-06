@@ -39,8 +39,13 @@ describe('PomodoroStyle migration (FEAT-10a)', () => {
     0,
     all.findIndex((M) => new M().name === NAME) + 1,
   );
+  // BUG-10 (RecurringOccurrences) later makes identityChangedAt nullable
+  // without a default, so the entity is ahead of this migration there;
+  // columns() checks this migration's shape instead.
   const drift = async () =>
-    (await ds.driver.createSchemaBuilder().log()).upQueries.map((q) => q.query);
+    (await ds.driver.createSchemaBuilder().log()).upQueries
+      .map((q) => q.query)
+      .filter((q) => !q.includes('identityChangedAt'));
   const columns = async () =>
     await ds.query<Record<string, string | null>[]>(
       `SELECT column_name, data_type, is_nullable, column_default

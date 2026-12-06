@@ -15,7 +15,7 @@ Render, a free Node web service (not Docker), auto-deploys `master`. Build: `npm
 - 1 guard: `AuthorizeGuard` (Bearer JWT checked with `JwtService.verifyAsync`). This is the security boundary
 - 1 pipe: `StatusValidationPipe` (allows `Pending`, `Complete`, `Overdue`)
 - Event-driven notifications through `@nestjs/event-emitter` (`task.completed`)
-- Daily recurring-task generation through `@nestjs/schedule` (`@Cron('0 0 * * *')`)
+- Hourly recurring-task generation through `@nestjs/schedule` (`@Cron('0 * * * *')`, BUG-09a: a rolling 31-day window in the owner's zone)
 - One WebSocket gateway (`ChatGateway`, `@nestjs/platform-ws` `WsAdapter` set in `configureApp`) at `/api/chat/ws`, receive only
 - One MCP endpoint (FEAT-07a, `McpModule`) at `/mcp` (no `/api`), MCP TypeScript SDK v2, personal access tokens or OAuth access tokens (see MCP below)
 - One OAuth 2.1 authorization server (FEAT-07c, `OAuthModule`) for MCP connectors (claude.ai, Claude apps, Claude Code): discovery, DCR, token, revoke, and the consent API the FE page calls (see OAuth below)
@@ -42,17 +42,17 @@ Render, a free Node web service (not Docker), auto-deploys `master`. Build: `npm
 - `src/user/user.controller.ts`, `user.service.ts` — login, signup, user CRUD
 - `src/task/task-access.service.ts`, `task-scope.ts`, `task-assign.service.ts`, `task-events.ts` — FEAT-09a shared tasks (access, shared SQL, assignment, events)
 - `src/task/task.service.ts` — task create/update/delete (`TaskService`); `task-query.service.ts` list reads; `subtask.service.ts` subtask writes; `task-status.service.ts` status transitions (award-once transaction, `task.completed` emit); `task-stats.service.ts` dashboard, trend, distribution, heatmap (SQL counts); `task-streak.service.ts` streak; `task-recurrence.service.ts` recurring deletes; `task-ids.ts` id generators (all through `newId`). Each under about 400 lines (`service-size.spec.ts`)
-- `src/task/taskGenerator.service.ts` — daily cron that creates recurring task instances; also runs once at boot (`onModuleInit`)
+- `src/task/taskGenerator.service.ts` — `TaskGeneratorService`: `run()` (hourly cron, also started at boot without being awaited) and `generateForTemplate(id)` (a recurring create); `src/task/recurrence-dates.ts` — the pure date rules (see Recurring tasks)
 - `src/notifications/notifications.service.ts` — `@OnEvent('task.completed')` listener
 - `src/chat/chat-access.service.ts` — `assertCanChat` (owner or member, project not deleted; a stranger gets the missing-project 404); `chat-members.service.ts`, `chat-messages.service.ts`, `chat-rooms.service.ts` (in-memory rooms), `chat.gateway.ts`; `chat-unread.service.ts` (unread counts, mark-read, `chat.unread.changed` emit)
 - `src/main.ts` — CORS (`FRONTEND_URL`, default `http://localhost:3000`), listens on `PORT` (default 8000)
 
 ## Entities (17)
-- `UserEntity` (table `users`) — preferences `enableNotifications`, `theme` (the mode: `light|dark|system|null`, RD-1a adds `system`), `soundFx`, FEAT-10a `pomodoroStyle` (`dial|ticket|horizon|null`; null = never chosen, the FE shows dial), RD-1a `appTheme` (the theme family: `classic|calm|field|null`; null = classic). `identityChangedAt` (FEAT-10a, `select: false`, never in a response): the last name, username or password change; the six-month rule in `UserService.updateOne` reads it, never `updatedAt` (every preference save moves `updatedAt`)
+- `UserEntity` (table `users`) — preferences `enableNotifications`, `theme` (the mode: `light|dark|system|null`, RD-1a adds `system`), `soundFx`, FEAT-10a `pomodoroStyle` (`dial|ticket|horizon|null`; null = never chosen, the FE shows dial), RD-1a `appTheme` (the theme family: `classic|calm|field|null`; null = classic). `identityChangedAt` (FEAT-10a, `select: false`, never in a response): the last name or username change, NULL = never changed (BUG-10: signup leaves it null, so a new account can rename once); the six-month rule (`identityLocked`, `src/user/identity-rule.ts`) in `UserService.updateOne` reads it, never `updatedAt` (every preference save moves `updatedAt`)
 - `AuthTokenEntity` (`src/auth/models/auth.entity.ts`, `user_id` FK CASCADE since REF-14c) — refresh token records: sha256 hash, `family_id`, `remember_me`, `revoked_at`, `replaced_by_token_id`, `replay_ciphertext`, nullable `ip_address`
 - `ProjectEntity` — R3a `status` varchar(16) NOT NULL DEFAULT `active` (`CHK_project_status`: active, finished, archived), `finishedAt` timestamptz (set on the move to finished, cleared when it leaves), `IDX_project_user_status`
 - `TaskTemplateEntity` — recurring task definitions
-- `TaskInstanceEntity` — individual tasks; `user_id` creator, nullable `assignee_id` (FEAT-09a); R3a `completedAt` timestamptz (when it became Complete, null otherwise; `IDX_task_project_completed`)
+- `TaskInstanceEntity` — individual tasks; `user_id` creator, nullable `assignee_id` (FEAT-09a); R3a `completedAt` timestamptz (when it became Complete, null otherwise; `IDX_task_project_completed`); BUG-09a `occurrenceDate` date (`select: false`, the local date a generated instance is for, null for one-offs; unique partial index `UQ_task_template_occurrence` on `("templateId", "occurrenceDate")`). The template link column is `"templateId"` (integer, the template's `id`)
 - `FocusSessionEntity` (`src/focus/models/focus-session.entity.ts`, table `focus_session_entity`) — R3a: uuid `id` (`gen_random_uuid()`), `user_id` (CASCADE), `client_id` uuid (`UQ_focus_session_client` on `(user_id, client_id)`), `task_id` and `project_id` (both SET NULL), `started_at`, `ended_at`, `minutes` (`CHK_focus_session_minutes` 1-180), `createdAt`
 - `TaskSubInstanceEntity` — subtasks
 - `NotificationsEntity` (table `notifications`)
@@ -72,12 +72,19 @@ Render, a free Node web service (not Docker), auto-deploys `master`. Build: `npm
 
 ## Pomodoro style (FEAT-10a)
 - `PATCH /api/user/update/:user_id {pomodoroStyle}`: `@IsIn(API_CONTRACT.pomodoroStyles)`, optional but never null (`@ValidateIf`, not `@IsOptional`). Saved as a preference; it does not touch `identityChangedAt`
-- Migration `1763700000000-PomodoroStyle`: nullable `pomodoroStyle` varchar (no CHECK; the DTO is the boundary), and `identityChangedAt timestamp NOT NULL DEFAULT now()`, backfilled from `updatedAt` only when up() adds the column (nobody's lock moves on release day). A name, username or password change sets it with the database's `now()`
+- Migration `1763700000000-PomodoroStyle`: nullable `pomodoroStyle` varchar (no CHECK; the DTO is the boundary), and `identityChangedAt timestamp NOT NULL DEFAULT now()`, backfilled from `updatedAt` only when up() adds the column (nobody's lock moves on release day). A name or username change sets it with the database's `now()`. BUG-10 (`RecurringOccurrences`) made it nullable without a default
 
 ## Appearance (RD-1a)
 - Two preferences: `theme` is the mode (`API_CONTRACT.themes` = `light|dark|system`), `appTheme` the theme family (`API_CONTRACT.appThemes` = `classic|calm|field`; null = classic). Both in `GET /api/user/get/:id` and the update response (key always present)
 - `PATCH /api/user/update/:user_id {theme?, appTheme?}`: `@IsOptional() @IsIn(...)`, so an unknown value is 400 and an explicit `null` is accepted (resets to never chosen / classic). Saved as preferences; they do not touch `identityChangedAt`. Not in the JWT (`toTokenUser`); MCP `get_profile`'s `theme` is a free string
 - Migration `1763800000000-AppTheme`: nullable `appTheme` varchar (no CHECK; the DTO is the boundary), no backfill. `system` needed no schema change (`theme` is a plain varchar)
+
+## Recurring tasks (BUG-09a)
+- `TaskGeneratorService` gives each template an instance for every local calendar date from today through today + 30 in the owner's `user.timeZone` (UTC when null or invalid) that its rule matches (`recurrence-dates.ts`): Day every date, Week the local weekdays in `repeat_days`, Month the start date's day clamped to the month's last day (31 → 30 Nov, 28/29 Feb). `start_date`/`end_date` count by their local date, both inclusive (the start day always counts, whatever its time)
+- Each instance is due 23:59 local on its date (stored as that UTC instant) with `occurrenceDate` = the local date. Inserts are `ON CONFLICT ("templateId", "occurrenceDate") WHERE "occurrenceDate" IS NOT NULL DO NOTHING`, so boot, cron and create can overlap; soft-deleted rows block their date
+- The same run repairs open instances the old generator made (`occurrenceDate` today or later, not Complete, due exactly `occurrenceDate` 23:59 UTC wall time) to 23:59 local, and logs the count. Completed or edited rows are never touched
+- Hourly cron (`0 * * * *`), boot (`onModuleInit` starts `run()` without awaiting; `onModuleDestroy` waits for it), and `TaskService.createTask` (recurring) calls `generateForTemplate` for the new template only. Batches of 100 by `id`, one `users` query per batch for the zones. Int tests pin the clock with `jest.spyOn(generator, 'now')`
+- Migration `1764100000000-RecurringOccurrences`: the column (backfilled from `due_date::date` for generated rows; a duplicate (template, date) keeps the oldest and leaves the others NULL), the index, and BUG-10's nullable `identityChangedAt` (NULL where it is within 5 s of `createdAt`)
 
 ## Notification preferences, password, account deletion (R4a)
 - The process runs in UTC: `src/utc.ts` is the first import of `main.ts` and `data-source.ts` (jest sets TZ in `test/jest-global-tz.ts`). `timestamp` columns are UTC wall time; never compare them with a JS Date without `($n::timestamptz AT TIME ZONE 'UTC')`
@@ -129,7 +136,7 @@ Business ids (`user_id`, `project_id`, `task_id`, `taskTemplate_id`, `taskSubIns
 ## Database
 - PostgreSQL through TypeORM, `autoLoadEntities: true`, connection from `DATABASE_URL`
 - `synchronize` is on only when `DATABASE_SYNCHRONIZE === 'true'` (local development only)
-- Migrations are hand-written (`src/migrations/`); prod's schema is not what `migration:generate` assumes, so do not use it. They run on every Render start through `npm run start:render` (compiled, `node node_modules/typeorm/cli.js migration:run -d dist/data-source.js`); `npm run migration:run` (ts-node) is for development. `src/data-source.ts` serves the TypeORM CLI. All pending migrations share one transaction
+- Migrations are hand-written (`src/migrations/`); prod's schema is not what `migration:generate` assumes, so do not use it. They run on every Render start through `npm run start:render` (compiled, `node node_modules/typeorm/cli.js migration:run -d dist/data-source.js`); locally `npm run migration:run`, `migration:revert` and `migration:show` do the same after `nest build` (OPS-05: ts-node could not resolve the `src/...` paths). `src/data-source.ts` serves the TypeORM CLI. All pending migrations share one transaction
 
 ## Local database
 Postgres 17 runs in Docker (`docker-compose.dev.yml`, database only; the app runs natively with `pnpm start:dev`). It listens on `127.0.0.1:5433` because 5432 is often taken by a native Postgres. Defaults: user `postgres`, password `dev`, database `getitdone` (override with `POSTGRES_*` in `.env`).
@@ -205,7 +212,7 @@ OAuth issuer (FEAT-07c): Render's automatic `RENDER_EXTERNAL_URL` (no setting to
 - `pnpm test:int` — integration tests against the Docker Postgres (`getitdone_test`, created on demand); run `pnpm db:up` first
 - `npm run lint` — ESLint with auto-fix (local); `npm run lint:check` — no autofix, used by CI (errors fail, `no-unsafe-*` warnings are baseline debt)
 - `npm run typecheck` — `tsc -p tsconfig.check.json` over `src`, `test` and `scripts`
-- `pnpm migration:generate`, `pnpm migration:run`, `pnpm migration:revert` — TypeORM migrations
+- `npm run migration:run`, `migration:revert`, `migration:show` — build, then the compiled CLI on `dist/data-source.js` against `DATABASE_URL` (OPS-05); `migration:generate` — ts-node with `tsconfig-paths` (read-only use: add `--dr` for a dry run; migrations are hand-written)
 - `npm run start:render` — Render's start command: compiled `migration:run`, then `node dist/main` (after `npm run build`)
 - Schema drift against a database (read-only): `node -r ts-node/register -r tsconfig-paths/register node_modules/typeorm/cli.js schema:log -d src/data-source.ts` (the entities import `src/...`, so plain `typeorm-ts-node-commonjs` fails)
 

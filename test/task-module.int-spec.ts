@@ -19,9 +19,9 @@ describe('task module wiring (REF-12)', () => {
     );
     const original =
       // eslint-disable-next-line @typescript-eslint/unbound-method
-      TaskGeneratorService.prototype.generateInstancesForCurrentMonth;
+      TaskGeneratorService.prototype.run;
     jest
-      .spyOn(TaskGeneratorService.prototype, 'generateInstancesForCurrentMonth')
+      .spyOn(TaskGeneratorService.prototype, 'run')
       .mockImplementation(function (
         this: InstanceType<typeof TaskGeneratorService>,
       ) {
@@ -37,7 +37,7 @@ describe('task module wiring (REF-12)', () => {
     await app?.close();
   });
 
-  it('S1: the boot generator runs exactly once', () => {
+  it('S1: the boot generator runs exactly once (BUG-09a: started, not awaited)', () => {
     expect(generatorCalls).toBe(1);
   });
 
