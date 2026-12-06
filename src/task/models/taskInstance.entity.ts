@@ -26,6 +26,15 @@ import { TaskSubInstanceEntity } from './taskSubInstance.entity';
 @Index('idx_task_responsible', { synchronize: false })
 @Index('idx_task_assignee', { synchronize: false })
 @Index('IDX_task_project_completed', ['project', 'completedAt'])
+/**
+ * BUG-09a: one generated instance per template and local date. Soft-deleted
+ * rows count too, so a deleted occurrence is never recreated. Rows without a
+ * date (one-off tasks, pre-migration duplicates) are not constrained.
+ */
+@Index('UQ_task_template_occurrence', ['template', 'occurrenceDate'], {
+  unique: true,
+  where: '"occurrenceDate" IS NOT NULL',
+})
 export class TaskInstanceEntity {
   /**
    * uuid, as production has always had it (OPS-04). Nothing joins on it:
@@ -94,6 +103,14 @@ export class TaskInstanceEntity {
    */
   @Column({ type: 'timestamptz', nullable: true })
   completedAt!: Date | null;
+
+  /**
+   * BUG-09a: the local calendar date (owner's zone) a generated instance is
+   * for, `yyyy-mm-dd`; null for one-off tasks. Hidden from entity reads so
+   * task responses do not change.
+   */
+  @Column({ type: 'date', nullable: true, select: false })
+  occurrenceDate!: string | null;
 
   @ManyToOne(() => TaskTemplateEntity, (template) => template.instances, {
     nullable: true,
