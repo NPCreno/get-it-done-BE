@@ -37,6 +37,7 @@ One line per source file. Paths are relative to the repo root.
 - `models/user.interface.ts`, `models/userCleanupResponse.ts` — user types and sanitized response
 - `dto/create-user-dto.ts`, `dto/update-user-dto.ts` — request payloads
 - FEAT-10a: `../migrations/1763700000000-PomodoroStyle.ts` (`pomodoroStyle`, `identityChangedAt` + backfill); `../../test/pomodoro-style.int-spec.ts`, `pomodoro-style-migration.int-spec.ts`
+- BUG-10: `identity-rule.ts` (`identityLocked`: the six-month rule, NULL = never changed) and `identity-rule.spec.ts`
 - RD-1a: `../migrations/1763800000000-AppTheme.ts` (nullable `appTheme`); `../../test/app-theme.int-spec.ts`, `app-theme-migration.int-spec.ts`
 - RD-3a: `user.service.ts` `LoginResponseData` (token pair + `appearance`); `../../test/login-appearance.int-spec.ts`
 - R4a: `account.controller.ts` (`/api/users/me/preferences|password|delete`), `account.service.ts` (`AccountService`), `account-maintenance.service.ts` (hourly 30-day purge), `dto/account.dto.ts`; `../auth/decorators/token-family.decorator.ts`; `../migrations/1764000000000-R4NotificationPreferences.ts`; `../../test/account.int-spec.ts`, `r4-migration.int-spec.ts`
@@ -55,7 +56,7 @@ One line per source file. Paths are relative to the repo root.
 
 ## task (`src/task/`)
 - `task.module.ts`, `task.controller.ts` — wiring and routes; services: `task.service.ts` (task writes), `task-query.service.ts`, `subtask.service.ts`, `task-status.service.ts`, `task-stats.service.ts`, `task-streak.service.ts`, `task-recurrence.service.ts`; `task-ids.ts`, `service-size.spec.ts`; R3a `task-completion.ts` (`completedAtOnCreate`, `completedAtSetSql`: `completedAt` follows the status) and `task-completion.spec.ts`
-- `taskGenerator.service.ts` — daily cron for recurring instances
+- `taskGenerator.service.ts` — `TaskGeneratorService`: hourly `run()` (also at boot, not awaited) and `generateForTemplate(id)`; BUG-09a `recurrence-dates.ts` (pure window and rules) and `recurrence-dates.spec.ts`; `../migrations/1764100000000-RecurringOccurrences.ts` (`occurrenceDate`, `UQ_task_template_occurrence`, nullable `identityChangedAt`); `../../test/recurring-dates.int-spec.ts`, `recurring-occurrences-migration.int-spec.ts`
 - FEAT-09a shared tasks: `task-access.service.ts` — `TaskAccessService` (`assertCanUseTask`, `assertCanUseProject` via `ChatAccessService`, `assertAssignable`, `assertCanDelete`), pure `decideTaskAccess`, `rethrowAccess` and the fixed messages; `task-scope.ts` — the shared SQL `responsibleSql`/`responsibleIs`/`accessibleTo`/`myTasks`; `task-assign.service.ts` — `TaskAssignService` (`setAssignee`, `notifyAssignment`, after-commit `tasksChanged` / `notificationCreated`); `task-events.ts` — `TASKS_CHANGED`, `NOTIFICATION_CREATED`, pure `tasksEventRecipients`, `assignmentMessage`; `dto/set-assignee-dto.ts`; `task-access.spec.ts`; `../migrations/1763600000000-SharedTasks.ts`; `../../test/shared-tasks.int-spec.ts`, `shared-tasks-migration.int-spec.ts`
 - `models/taskInstance.entity.ts`, `taskSubInstance.entity.ts`, `taskTemplate.entity.ts` — task entities
 - `dto/create-task-dto.ts`, `create-task-subInstance-dto.ts`, `update-task-dto.ts` — request payloads
