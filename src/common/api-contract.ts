@@ -107,10 +107,12 @@ export const API_CONTRACT = {
     accountDelete: '/users/me/delete',
     // R6a: GET ?tz= -> {status, message, data: dashboard.fields.streak}
     tasksStreak: '/tasks/streak/:user_id',
-    // R6a: GET ?tz= -> {status, data: dashboard.fields.today}
+    // R6a: GET ?tz= -> {status, data: dashboard.fields.today}; RD-5a adds leftToday
     tasksToday: '/tasks/today/:user_id',
     // R6a: GET ?month=YYYY-MM&tz= -> {status, data: dashboard.fields.month}
     tasksMonth: '/tasks/month/:user_id',
+    // RD-5a: GET ?month=YYYY-MM&tz= -> {status, data: review.fields.month}
+    reviewMonth: '/review/month/:user_id',
   },
   /**
    * Dashboard (R6a, board 18). Completion time is `completedAt`; days are
@@ -131,12 +133,44 @@ export const API_CONTRACT = {
         'nextMilestone',
       ],
       // plannedCount: due today or completed today, counted once.
-      today: ['date', 'doneToday', 'doneCount', 'plannedCount'],
+      today: ['date', 'doneToday', 'doneCount', 'plannedCount', 'leftToday'],
       // doneToday rows, newest completedAt first.
       todayTask: ['task_id', 'title', 'completedAt'],
+      // RD-5a leftToday rows: my tasks due today (local), not Complete, by
+      // due_date then title; recurring = has a template (no "Move to tomorrow").
+      todayLeft: ['task_id', 'title', 'due_date', 'recurring'],
       // days: only days with count > 0; bestDay null when nothing.
       month: ['month', 'days', 'total', 'activeDays', 'bestDay'],
       monthDay: ['date', 'count'],
+    },
+  },
+  /**
+   * Month in review (RD-5a, board 19). `month` and `tz` as dashboard.month
+   * (400 `month must be YYYY-MM.`, 400 `month can't be in the future.`).
+   * days/total/activeDays/bestDay are dashboard.month's; daysInMonth is the
+   * days so far for the current month; longestRun counts days inside the
+   * month only. projects: completions by project, highest count first, the
+   * no-project row (project_id and name null) last; a deleted project keeps
+   * its name. awards: user_awards earned in the local month, oldest first,
+   * one row per label; unknown keys are left out.
+   */
+  review: {
+    fields: {
+      month: [
+        'month',
+        'daysInMonth',
+        'days',
+        'total',
+        'activeDays',
+        'bestDay',
+        'longestRun',
+        'previous',
+        'projects',
+        'awards',
+      ],
+      previous: ['month', 'total'],
+      project: ['project_id', 'name', 'count'],
+      award: ['key', 'label', 'earnedAt'],
     },
   },
   /**
@@ -399,14 +433,19 @@ export const API_CONTRACT = {
         'timeZone',
         'passwordChangedAt',
         'createdAt',
+        'monthReviewSeen',
       ],
-      // Booleans (never null) and timeZone (IANA name, or null = UTC).
+      // Booleans (never null), timeZone (IANA name, or null = UTC) and RD-5a
+      // monthReviewSeen (dashboard.monthPattern, not after the current month
+      // in the user's zone, or null): 400 `monthReviewSeen must be
+      // YYYY-MM.` / `monthReviewSeen can't be in the future.`
       preferencesBody: [
         'notifyTaskReminders',
         'notifyFocusFinished',
         'notifyDailySummary',
         'notifyWeeklyRecap',
         'timeZone',
+        'monthReviewSeen',
       ],
       passwordBody: ['currentPassword', 'newPassword'],
       passwordChanged: ['passwordChangedAt', 'otherSessionsEnded'],

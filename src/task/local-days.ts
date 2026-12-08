@@ -85,3 +85,43 @@ export function toLocalDate(input: string, tz: string): CalendarDate {
   if (/^\d{4}-\d{2}-\d{2}$/.test(input)) return input;
   return localDate(new Date(input), tz);
 }
+
+/**
+ * RD-5a: the longest run of consecutive dates in `dates` (any order, may
+ * repeat). The caller passes one month's active days, so a run that crosses
+ * the month edge counts only its days inside the month.
+ */
+export function longestRun(dates: CalendarDate[]): number {
+  const DAY = 86_400_000;
+  const days = [
+    ...new Set(
+      dates.map((date) => {
+        const [y, mo, d] = date.split('-').map(Number);
+        return Date.UTC(y, mo - 1, d) / DAY;
+      }),
+    ),
+  ].sort((a, b) => a - b);
+  let longest = 0;
+  let run = 0;
+  for (let i = 0; i < days.length; i++) {
+    run = i > 0 && days[i] === days[i - 1] + 1 ? run + 1 : 1;
+    if (run > longest) longest = run;
+  }
+  return longest;
+}
+
+/**
+ * RD-5a: the review's "out of N days": the days in the month, or for the
+ * current month the days so far, today included. `today` is the local date.
+ */
+export function reviewDays(month: Month, today: CalendarDate): number {
+  if (month.key === today.slice(0, 7)) return Number(today.slice(8, 10));
+  return daysInMonth(month.y, month.mo);
+}
+
+/** RD-5a: the month before. */
+export function previousMonth(month: Month): Month {
+  const y = month.mo === 1 ? month.y - 1 : month.y;
+  const mo = month.mo === 1 ? 12 : month.mo - 1;
+  return { key: `${y}-${String(mo).padStart(2, '0')}`, y, mo };
+}

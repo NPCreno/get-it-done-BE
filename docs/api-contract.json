@@ -114,7 +114,8 @@
     "accountDelete": "/users/me/delete",
     "tasksStreak": "/tasks/streak/:user_id",
     "tasksToday": "/tasks/today/:user_id",
-    "tasksMonth": "/tasks/month/:user_id"
+    "tasksMonth": "/tasks/month/:user_id",
+    "reviewMonth": "/review/month/:user_id"
   },
   "dashboard": {
     "monthPattern": "^\\d{4}-(0[1-9]|1[0-2])$",
@@ -130,12 +131,19 @@
         "date",
         "doneToday",
         "doneCount",
-        "plannedCount"
+        "plannedCount",
+        "leftToday"
       ],
       "todayTask": [
         "task_id",
         "title",
         "completedAt"
+      ],
+      "todayLeft": [
+        "task_id",
+        "title",
+        "due_date",
+        "recurring"
       ],
       "month": [
         "month",
@@ -147,6 +155,36 @@
       "monthDay": [
         "date",
         "count"
+      ]
+    }
+  },
+  "review": {
+    "fields": {
+      "month": [
+        "month",
+        "daysInMonth",
+        "days",
+        "total",
+        "activeDays",
+        "bestDay",
+        "longestRun",
+        "previous",
+        "projects",
+        "awards"
+      ],
+      "previous": [
+        "month",
+        "total"
+      ],
+      "project": [
+        "project_id",
+        "name",
+        "count"
+      ],
+      "award": [
+        "key",
+        "label",
+        "earnedAt"
       ]
     }
   },
@@ -436,14 +474,16 @@
         "notifyWeeklyRecap",
         "timeZone",
         "passwordChangedAt",
-        "createdAt"
+        "createdAt",
+        "monthReviewSeen"
       ],
       "preferencesBody": [
         "notifyTaskReminders",
         "notifyFocusFinished",
         "notifyDailySummary",
         "notifyWeeklyRecap",
-        "timeZone"
+        "timeZone",
+        "monthReviewSeen"
       ],
       "passwordBody": [
         "currentPassword",
