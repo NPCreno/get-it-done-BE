@@ -1,0 +1,18 @@
+{
+  "status": "success",
+  "data": {
+    "month": "2026-12",
+    "days": [
+      {
+        "date": "2026-12-08",
+        "count": 1
+      }
+    ],
+    "total": 1,
+    "activeDays": 1,
+    "bestDay": {
+      "date": "2026-12-08",
+      "count": 1
+    }
+  }
+}

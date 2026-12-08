@@ -12,6 +12,9 @@ import { signupAndLogin, TestUser } from './int-auth';
 import { queryDb } from './int-db';
 import { TaskStatsService } from '../src/task/task-stats.service';
 import { UserEntity } from '../src/user/models/user.entity';
+import { TaskDayService } from '../src/task/task-day.service';
+import { TaskStreakService } from '../src/task/task-streak.service';
+import { parseMonth } from '../src/task/local-days';
 
 const q = (sql: string, params: unknown[] = []) =>
   queryDb(BASE_URL, API_TEST_DB, sql, params);
@@ -52,8 +55,9 @@ describe('SQL counts (REF-13)', () => {
     opts: { project?: string; updated?: string; deleted?: string } = {},
   ) =>
     q(
-      `INSERT INTO task_instance_entity (task_id, user_id, project_id, title, priority, status, due_date, "createdAt", "updatedAt", "deletedAt")
-       VALUES ($1,$2,$3,$1,'Low',$4,$5,'2030-01-01',$6,$7)`,
+      // R6a: completion time is completedAt (the R3a backfill: updatedAt as UTC).
+      `INSERT INTO task_instance_entity (task_id, user_id, project_id, title, priority, status, due_date, "createdAt", "updatedAt", "deletedAt", "completedAt")
+       VALUES ($1,$2,$3,$1,'Low',$4,$5,'2030-01-01',$6,$7,($8::timestamp AT TIME ZONE 'UTC'))`,
       [
         id,
         user,
@@ -62,6 +66,7 @@ describe('SQL counts (REF-13)', () => {
         due,
         opts.updated ?? '2030-01-02',
         opts.deleted ?? null,
+        status === 'Complete' ? (opts.updated ?? '2030-01-02') : null,
       ],
     );
 
@@ -270,5 +275,77 @@ describe('SQL counts (REF-13)', () => {
       { title: 'Untitled Project', value: 0, fill: '#808080' },
     ]);
     // Excluded: Gamma (deleted mid-month), Late (after month end), Old, B's.
+  });
+  describe('R6a: local-day analytics are SQL aggregates', () => {
+    // Pinned: July 2030, so June is a past month.
+    const NOW = new Date('2030-07-01T12:00:00.000Z');
+    let day: TaskDayService;
+    let streak: TaskStreakService;
+    beforeAll(() => {
+      day = app.get(TaskDayService);
+      streak = app.get(TaskStreakService);
+      jest.spyOn(day, 'now').mockReturnValue(NOW);
+      jest.spyOn(streak, 'now').mockReturnValue(NOW);
+    });
+
+    it('Q4: month is 1 query with tz, 2 without (stored zone)', async () => {
+      const withTz = await counted(() =>
+        day.month(A.user_id, parseMonth('2030-06'), 'UTC'),
+      );
+      expect(withTz.calls).toHaveLength(1);
+      // t13 (exact month start), t4, t14 (exact end); deleted t9/t15 not.
+      expect(withTz.out).toEqual({
+        month: '2030-06',
+        days: [
+          { date: '2030-06-01', count: 1 },
+          { date: '2030-06-10', count: 1 },
+          { date: '2030-06-30', count: 1 },
+        ],
+        total: 3,
+        activeDays: 3,
+        bestDay: { date: '2030-06-01', count: 1 },
+      });
+      const stored = await counted(() =>
+        day.month(A.user_id, parseMonth('2030-06')),
+      );
+      expect(stored.calls).toHaveLength(2);
+      expect(stored.out).toEqual(withTz.out);
+    });
+
+    it('Q5: today is 1 query with tz, 2 without', async () => {
+      expect(
+        (await counted(() => day.today(A.user_id, 'UTC'))).calls,
+      ).toHaveLength(1);
+      expect((await counted(() => day.today(A.user_id))).calls).toHaveLength(2);
+    });
+
+    it('Q6: streak is 2 queries with tz (days, award), 3 without', async () => {
+      expect(
+        (await counted(() => streak.getStreakCount(A.user_id, 'UTC'))).calls,
+      ).toHaveLength(2);
+      expect(
+        (await counted(() => streak.getStreakCount(A.user_id))).calls,
+      ).toHaveLength(3);
+    });
+
+    it('Q7: trend and heat map are 2 queries each (user, grouped counts)', async () => {
+      const trend = await counted(() =>
+        svc.getTaskCompletionTrend(A.user_id, '2030-06-01', '2030-06-30'),
+      );
+      expect(trend.calls).toHaveLength(2);
+      expect(trend.out.data).toHaveLength(30);
+      expect(
+        trend.out.data!.filter((d) => d.completed > 0).map((d) => d.date),
+      ).toEqual(['2030-06-01', '2030-06-10', '2030-06-30']);
+      const heat = await counted(() =>
+        svc.getCalendarHeatmap(A.user_id, MONTH, YEAR),
+      );
+      expect(heat.calls).toHaveLength(2);
+      expect(heat.out.data!.filter((d) => d.value > 0)).toEqual([
+        { date: '2030-06-01', value: 1 },
+        { date: '2030-06-10', value: 1 },
+        { date: '2030-06-30', value: 1 },
+      ]);
+    });
   });
 });

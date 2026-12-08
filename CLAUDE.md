@@ -41,7 +41,7 @@ Render, a free Node web service (not Docker), auto-deploys `master`. Build: `npm
 - `src/auth/rate-limit/` — SEC-09: `@RateLimit(group)` + one `AuthThrottlerGuard`, named throttlers in `rate-limits.ts`, `clientKey()`, `identifierKey()`, `normalizeIp()`
 - `src/user/user.controller.ts`, `user.service.ts` — login, signup, user CRUD
 - `src/task/task-access.service.ts`, `task-scope.ts`, `task-assign.service.ts`, `task-events.ts` — FEAT-09a shared tasks (access, shared SQL, assignment, events)
-- `src/task/task.service.ts` — task create/update/delete (`TaskService`); `task-query.service.ts` list reads; `subtask.service.ts` subtask writes; `task-status.service.ts` status transitions (award-once transaction, `task.completed` emit); `task-stats.service.ts` dashboard, trend, distribution, heatmap (SQL counts); `task-streak.service.ts` streak; `task-recurrence.service.ts` recurring deletes; `task-ids.ts` id generators (all through `newId`). Each under about 400 lines (`service-size.spec.ts`)
+- `src/task/task.service.ts` — task create/update/delete (`TaskService`); `task-query.service.ts` list reads; `subtask.service.ts` subtask writes; `task-status.service.ts` status transitions (award-once transaction, `task.completed` emit); `task-stats.service.ts` dashboard, trend, distribution, heatmap (SQL counts); `task-streak.service.ts` streak; R6a `task-day.service.ts` today and month, `local-days.ts` (month rules, `localDaySql`, `bestDayOf`), `planned-day.ts` (the "planned that day" rule shared with the daily summary), `user-zone.ts` (`zoneFor`); `task-recurrence.service.ts` recurring deletes; `task-ids.ts` id generators (all through `newId`). Each under about 400 lines (`service-size.spec.ts`)
 - `src/task/taskGenerator.service.ts` — `TaskGeneratorService`: `run()` (hourly cron, also started at boot without being awaited) and `generateForTemplate(id)` (a recurring create); `src/task/recurrence-dates.ts` — the pure date rules (see Recurring tasks)
 - `src/notifications/notifications.service.ts` — `@OnEvent('task.completed')` listener
 - `src/chat/chat-access.service.ts` — `assertCanChat` (owner or member, project not deleted; a stranger gets the missing-project 404); `chat-members.service.ts`, `chat-messages.service.ts`, `chat-rooms.service.ts` (in-memory rooms), `chat.gateway.ts`; `chat-unread.service.ts` (unread counts, mark-read, `chat.unread.changed` emit)
@@ -94,8 +94,16 @@ Render, a free Node web service (not Docker), auto-deploys `master`. Build: `npm
 - Notification rows expose `actionTarget`; the list takes `filter=all|unread` and orders by `createdAt` then id
 - Migration `1764000000000-R4NotificationPreferences`: the user columns, four enum values (stay on down), `dedupeKey` and its index
 
+## Dashboard local days (R6a, roadmap Phase 4)
+- Completion time is `completedAt`, never `updatedAt` (an edit after completion never moves the day). Streak, completion-trend, task-distribution, calendar-heatmap, `today` and `month` take an optional `tz` (`OptionalTimeZonePipe`: an unknown name is 400); absent = the user's stored `users.timeZone` (`zoneFor`/`userZone`), then UTC. The award listener (`getStreakInfo`) and MCP `get_dashboard` use the stored zone
+- Rows are filtered with local-day bounds as UTC instants and grouped in SQL with `to_char("completedAt" AT TIME ZONE $tz, 'YYYY-MM-DD')` (`localDaySql`), so the zone name is sent to Postgres here (validated first). Counts are over `myTasks()`, status Complete
+- Streak: one `DISTINCT` local-day query, then `computeStreak(days, today)` (`count`, run `start`, `longest`); the route adds `isLongest`, `newMilestoneToday` (a `streak:%` row in `user_awards` created today, local) and `nextMilestone` (`STREAK_MILESTONES` from `notification.rules.json`: 1, 3, 7; null after 7). Award keys use the local run start
+- `GET today/:user_id?tz=`: `{date, doneToday: [{task_id, title, completedAt}] newest first, doneCount, plannedCount}`; planned = due today (local) or done today, counted once (`planned-day.ts`, the same rule as the daily summary). `GET month/:user_id?month=YYYY-MM&tz=`: `{month, days: [{date, count}] (count > 0 only), total, activeDays, bestDay | null}` (tie = earliest); bad format 400 `month must be YYYY-MM.`, later than the local month 400 `month can't be in the future.`. task-distribution and heat map: 400 `Invalid month or year` for a non-numeric month or year
+- Trend `startDate`/`endDate`: a bare `yyyy-mm-dd` is that local date, an instant the local date it falls on. The trend has no creation counts (its shape is `{date, day, completed}`)
+- Tests pin the clock with `jest.spyOn(TaskDayService/TaskStreakService, 'now')` (`test/dashboard-days.int-spec.ts`)
+
 ## Project progress and focus (R3a)
-- `completedAt` follows the status on every write (`src/task/task-completion.ts`): `TaskStatusService.updateTaskStatus` (status route, MCP `set_task_status`), `TaskService.updateOne` (PATCH body: kept while it stays Complete), `TaskService.create` (created Complete). Recurring instances start Pending (null). The streak, trend and heat map still read `updatedAt`; roadmap Phase 4 switches them
+- `completedAt` follows the status on every write (`src/task/task-completion.ts`): `TaskStatusService.updateTaskStatus` (status route, MCP `set_task_status`), `TaskService.updateOne` (PATCH body: kept while it stays Complete), `TaskService.create` (created Complete). Recurring instances start Pending (null)
 - Project status: `PATCH /api/projects/:project_id {status}`, owner only (a live member gets 403 `OWNER_ONLY`, anyone else the old 401), never null. `getAll/:user_id` strips `status` and `finishedAt` (its shape is unchanged)
 - `GET /api/projects/overview?tz=` and `GET /api/projects/:project_id/summary?tz=` (`ProjectOverviewService`, 2 queries each; shapes in `API_CONTRACT.projects.fields` and `FEATURE_MAP.md`). Focus totals are always the viewer's own sessions, also on a shared project. A summary for a stranger, a missing or a deleted project is 404 `Project not found`
 - `tz` (`src/common/local-time.ts`): an IANA name (or an alias Intl still resolves), default UTC, anything else 400 `tz must be an IANA time zone name, like Asia/Manila.`. The local Monday week and calendar month are computed as UTC instants and passed to SQL as bounds
@@ -189,14 +197,14 @@ Optional `MCP_ALLOWED_ORIGINS` (FEAT-07a): comma-separated origins allowed to ca
 OAuth issuer (FEAT-07c): Render's automatic `RENDER_EXTERNAL_URL` (no setting to add), else optional `PUBLIC_API_URL` (an origin only, else boot fails), else `http://localhost:<PORT>`. Production with neither only warns.
 `NODE_ENV`, `FRONTEND_URL_ALLOW_LOCAL`, `MCP_ALLOWED_ORIGINS`, `PUBLIC_API_URL` (`RENDER_EXTERNAL_URL` from Render), `DATABASE_URL`, `DATABASE_SYNCHRONIZE`, `JWT_SECRET`, `JWT_ACCESS_EXPIRATION`, `JWT_REFRESH_SECRET`, `JWT_REFRESH_EXPIRATION`, `JWT_REFRESH_EXPIRATION_SHORT`, `REFRESH_REUSE_GRACE_SECONDS`, `INTERNAL_API_SECRET`, `FRONTEND_URL`, `PORT`
 
-## API endpoints (62)
+## API endpoints (64)
 - `GET /` — health check (1)
 - `/api/auth` — `POST refresh`, `POST logout` (2)
 - `/api/user` — create, loginEmail, loginUsername, get/:id, getAll, delete :id, :id/hard, update/:user_id (8)
 - `/api/projects` — getAll, getAll/:user_id, :project_id (get, patch, delete), create, :project_id/hard, R3a `overview` and `:project_id/summary` (9)
 - `/api/focus-sessions` — R3a `POST` (1)
 - `/api/users/me` — R4a `GET preferences`, `PATCH preferences`, `POST password`, `POST delete` (4)
-- `/api/tasks` — 19 endpoints (FEAT-09a adds `PATCH :task_id/assignee`), see `FEATURE_MAP.md`
+- `/api/tasks` — 21 endpoints (FEAT-09a adds `PATCH :task_id/assignee`, R6a `GET today/:user_id` and `GET month/:user_id`), see `FEATURE_MAP.md`
 - `/api/chat` — `projects/:project_id/members` (GET, POST `{username}`, DELETE `:user_id`), `shared-projects` (GET), `projects/:project_id/messages` (GET `limit`/`cursor`, POST `{body}`, DELETE `:id`), FEAT-08a `unread` (GET, `{items: [{project_id, unread_count}], total}`, counts capped at 100) and `projects/:project_id/read` (PUT `{message_id}`, never moves back) (9). Responses `{status:'success', data}`; shapes and socket frames in `API_CONTRACT.chat` and `FEATURE_MAP.md`. WebSocket `/api/chat/ws` (not counted): Origin = `FRONTEND_URL`, first frame `{type:'auth', token}` within 5 s, close 4401 on bad auth or token expiry, `join`/`leave`, server frames `{type, data}`. Rooms are in memory (one instance)
 - `/api/tokens` (FEAT-07a) — `GET` (list), `POST {name, expires_in_days}` (201, the only response with the secret), `DELETE :id` (revoke) (3). Responses `{status:'success', data}`; shapes in `API_CONTRACT.tokens.fields`
 - `/mcp` (not counted, not under `/api`) — the MCP endpoint, personal access tokens or OAuth access tokens

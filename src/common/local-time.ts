@@ -48,6 +48,25 @@ export class TimeZonePipe implements PipeTransform<unknown, string> {
   }
 }
 
+/**
+ * R6a: `@Query('tz', OptionalTimeZonePipe) tz?: string`. Absent ->
+ * undefined, so the caller falls back to the user's stored zone
+ * (`userZone(users.timeZone)`), then UTC; anything else must be valid (400).
+ */
+export class OptionalTimeZonePipe
+  implements PipeTransform<unknown, string | undefined>
+{
+  transform(value: unknown): string | undefined {
+    if (value === undefined || value === '') return undefined;
+    return parseTz(value);
+  }
+}
+
+/** A stored zone (users.timeZone) that is unset or no longer valid -> UTC. */
+export function userZone(tz: string | null | undefined): string {
+  return isValidTimeZone(tz) ? tz : DEFAULT_TZ;
+}
+
 export interface WallClock {
   y: number;
   mo: number;
@@ -183,4 +202,31 @@ export function parseCalendarDate(date: CalendarDate): {
 export function localDayEnd(date: CalendarDate, tz: string): Date {
   const { y, mo, d } = parseCalendarDate(date);
   return zonedTime(y, mo, d, 23, 59, tz);
+}
+
+/** R6a: the calendar date `n` days after `date` (n may be negative). */
+export function addDays(date: CalendarDate, n: number): CalendarDate {
+  const { y, mo, d } = parseCalendarDate(date);
+  return calendarDate(y, mo, d + n);
+}
+
+/** R6a: local 00:00 of `date` and the next local 00:00 (exclusive), as instants. */
+export function dayBounds(
+  date: CalendarDate,
+  tz: string,
+): { start: Date; end: Date } {
+  const { y, mo, d } = parseCalendarDate(date);
+  return {
+    start: zonedMidnight(y, mo, d, tz),
+    end: zonedMidnight(y, mo, d + 1, tz),
+  };
+}
+
+/** R6a: "Mon": the weekday of a calendar date, in English. */
+export function weekdayShort(date: CalendarDate): string {
+  const { y, mo, d } = parseCalendarDate(date);
+  return new Date(Date.UTC(y, mo - 1, d)).toLocaleDateString('en-US', {
+    weekday: 'short',
+    timeZone: 'UTC',
+  });
 }

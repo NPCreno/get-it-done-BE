@@ -111,7 +111,44 @@
     "accountPreferences": "/users/me/preferences",
     "accountPreferencesUpdate": "/users/me/preferences",
     "accountPassword": "/users/me/password",
-    "accountDelete": "/users/me/delete"
+    "accountDelete": "/users/me/delete",
+    "tasksStreak": "/tasks/streak/:user_id",
+    "tasksToday": "/tasks/today/:user_id",
+    "tasksMonth": "/tasks/month/:user_id"
+  },
+  "dashboard": {
+    "monthPattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+    "fields": {
+      "streak": [
+        "count",
+        "longest",
+        "isLongest",
+        "newMilestoneToday",
+        "nextMilestone"
+      ],
+      "today": [
+        "date",
+        "doneToday",
+        "doneCount",
+        "plannedCount"
+      ],
+      "todayTask": [
+        "task_id",
+        "title",
+        "completedAt"
+      ],
+      "month": [
+        "month",
+        "days",
+        "total",
+        "activeDays",
+        "bestDay"
+      ],
+      "monthDay": [
+        "date",
+        "count"
+      ]
+    }
   },
   "projectColors": [
     {

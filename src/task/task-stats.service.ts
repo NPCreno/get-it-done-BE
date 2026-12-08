@@ -9,10 +9,26 @@ import { TaskCompletionTrend } from './interfaces/taskCompletionTrend';
 import { TaskDistribution } from './interfaces/taskDistribution';
 import { CalendarHeatmap } from './interfaces/calendarHeatmap';
 import { myTasks } from './task-scope';
+import {
+  addDays,
+  calendarDate,
+  dayBounds,
+  userZone,
+  weekdayShort,
+} from 'src/common/local-time';
+import {
+  daysInMonth,
+  localDaySql,
+  monthBounds,
+  toLocalDate,
+} from './local-days';
 
 /**
  * FEAT-09a (D2): every count is over "my tasks", the tasks I'm responsible for
  * (COALESCE(assignee_id, user_id) = me) that I may still see (`myTasks`).
+ * R6a: completion time is `completedAt` (never `updatedAt`), in local days:
+ * the request's `tz`, else the user's stored zone, else UTC. The dashboard
+ * counts read no completion time.
  */
 @Injectable()
 export class TaskStatsService {
@@ -101,10 +117,49 @@ export class TaskStatsService {
     }
   }
 
+  /** The user (not deleted) with the stored zone; null when missing. */
+  private userWithZone(user_id: string) {
+    return this.usersRepository.findOne({
+      where: { user_id },
+      select: { id: true, user_id: true, timeZone: true },
+    });
+  }
+
+  /**
+   * R6a: my completions per local day (`completedAt` in `tz`, else the
+   * stored zone, else UTC), grouped in SQL, over [start, end).
+   */
+  private async completionsByDay(
+    user_id: string,
+    tz: string,
+    start: Date,
+    end: Date,
+  ): Promise<Map<string, number>> {
+    const rows = await this.taskInstanceRepository
+      .createQueryBuilder('t')
+      .select(localDaySql('"t"."completedAt"', ':tz'), 'day_key')
+      .addSelect('count(*)::int', 'n')
+      .where(myTasks('t'), { uid: user_id })
+      .andWhere(`t.status = 'Complete'`)
+      .andWhere('t.completedAt >= :start AND t.completedAt < :end', {
+        start,
+        end,
+      })
+      .setParameter('tz', tz)
+      .groupBy('day_key')
+      .getRawMany<{ day_key: string; n: number }>();
+    return new Map(rows.map((r) => [r.day_key, Number(r.n)]));
+  }
+
+  /**
+   * startDate / endDate: a `yyyy-mm-dd` is that local date, an instant the
+   * local date it falls on. Both days inclusive, one point per day.
+   */
   async getTaskCompletionTrend(
     user_id: string,
     startDate: string,
     endDate: string,
+    tz?: string,
   ): Promise<{
     status: string;
     message: string;
@@ -112,81 +167,27 @@ export class TaskStatsService {
     error?: string;
   }> {
     try {
-      // Validate user exists
-      const user = await this.usersRepository.findOne({ where: { user_id } });
+      const user = await this.userWithZone(user_id);
       if (!user) {
         throw new NotFoundException(`User with ID ${user_id} not found`);
       }
-
-      // Parse dates and set proper time boundaries in local timezone
-      const start = new Date(startDate);
-      start.setHours(0, 0, 0, 0);
-
-      const end = new Date(endDate);
-      end.setHours(23, 59, 59, 999);
-
-      // Fetch my completed tasks within the date range
-      const tasks = await this.taskInstanceRepository
-        .createQueryBuilder('t')
-        .select(['t.id', 't.updatedAt'])
-        .where(myTasks('t'), { uid: user_id })
-        .andWhere(`t.status = 'Complete'`)
-        .andWhere('t.updatedAt BETWEEN :start AND :end', { start, end })
-        .orderBy('t.updatedAt', 'ASC')
-        .getMany();
-
-      // Initialize a map for all dates in the range with 0 counts
-      const dateMap = new Map<string, { completed: number; day: string }>();
-      const currentDate = new Date(start);
-
-      // Initialize all dates in range with 0 counts and day names
-      while (currentDate <= end) {
-        // Format date as YYYY-MM-DD in local time
-        const year = currentDate.getFullYear();
-        const month = String(currentDate.getMonth() + 1).padStart(2, '0');
-        const day = String(currentDate.getDate()).padStart(2, '0');
-        const dateStr = `${year}-${month}-${day}`;
-
-        // Get day name in user's locale
-        const dayOfWeek = currentDate.toLocaleDateString('en-US', {
-          weekday: 'short',
+      const zone = tz ?? userZone(user.timeZone);
+      const first = toLocalDate(startDate, zone);
+      const last = toLocalDate(endDate, zone);
+      const counts = await this.completionsByDay(
+        user_id,
+        zone,
+        dayBounds(first, zone).start,
+        dayBounds(last, zone).end,
+      );
+      const result: TaskCompletionTrend[] = [];
+      for (let d = first; d <= last; d = addDays(d, 1)) {
+        result.push({
+          date: d,
+          day: weekdayShort(d),
+          completed: counts.get(d) ?? 0,
         });
-
-        dateMap.set(dateStr, { completed: 0, day: dayOfWeek });
-
-        // Move to the next day in local time
-        currentDate.setDate(currentDate.getDate() + 1);
       }
-
-      // Count completed tasks by date
-      tasks.forEach((task) => {
-        if (task.updatedAt) {
-          // Convert task date to local date string for consistent comparison
-          const taskDate = new Date(task.updatedAt);
-          const year = taskDate.getFullYear();
-          const month = String(taskDate.getMonth() + 1).padStart(2, '0');
-          const day = String(taskDate.getDate()).padStart(2, '0');
-          const dateStr = `${year}-${month}-${day}`;
-
-          const dateData = dateMap.get(dateStr);
-          if (dateData) {
-            dateMap.set(dateStr, {
-              ...dateData,
-              completed: dateData.completed + 1,
-            });
-          }
-        }
-      });
-
-      // Convert map to array of TaskCompletionTrend
-      const result = Array.from(dateMap.entries())
-        .sort(([dateA], [dateB]) => dateA.localeCompare(dateB))
-        .map(([date, { completed, day }]) => ({
-          date,
-          day,
-          completed,
-        }));
-
       return {
         status: 'success',
         message: 'Task completion trend retrieved successfully',
@@ -201,10 +202,12 @@ export class TaskStatsService {
     }
   }
 
+  /** R6a: completed in that local month, by `completedAt`. */
   async getTaskDistribution(
     user_id: string,
     month: string,
     year: string,
+    tz?: string,
   ): Promise<{
     status: string;
     message: string;
@@ -212,30 +215,17 @@ export class TaskStatsService {
     error?: string;
   }> {
     try {
-      const user = await this.usersRepository.findOne({ where: { user_id } });
+      const user = await this.userWithZone(user_id);
       if (!user) {
         throw new NotFoundException(`User with ID ${user_id} not found`);
       }
-
-      // Create date objects for the start and end of the target month
-      const targetDate = new Date(`${year}-${month}-01`);
-      const startOfMonth = new Date(
-        targetDate.getFullYear(),
-        targetDate.getMonth(),
-        1,
-      );
-      const endOfMonth = new Date(
-        targetDate.getFullYear(),
-        targetDate.getMonth() + 1,
-        0,
-        23,
-        59,
-        59,
-      );
+      const zone = tz ?? userZone(user.timeZone);
+      const { start, end } = monthBounds(Number(year), Number(month), zone);
 
       // My completed tasks this month per project: projects I own or am a
-      // member of (not deleted, created by the month's end), labelled with
-      // the project title. Owner or member of a live project = may see them.
+      // member of (not deleted, created before the month's end), labelled
+      // with the project title. Owner or member of a live project = may see
+      // them. project createdAt is a timestamp (UTC wall time).
       const projects: {
         title: string | null;
         color: string | null;
@@ -246,15 +236,16 @@ export class TaskStatsService {
            LEFT JOIN "task_instance_entity" t
              ON t."project_id" = p."project_id" AND t."deletedAt" IS NULL
             AND t."status" = 'Complete'
-            AND t."updatedAt" BETWEEN $2 AND $3
+            AND t."completedAt" >= $2::timestamptz AND t."completedAt" < $3::timestamptz
             AND COALESCE(t."assignee_id", t."user_id") = $1
-          WHERE p."deletedAt" IS NULL AND p."createdAt" <= $3
+          WHERE p."deletedAt" IS NULL
+            AND p."createdAt" < ($3::timestamptz AT TIME ZONE 'UTC')
             AND (p."user_id" = $1 OR EXISTS (
               SELECT 1 FROM "project_members" m
                WHERE m."project_id" = p."project_id" AND m."user_id" = $1))
           GROUP BY p."id", p."title", p."color"
           ORDER BY p."id" ASC`,
-        [user_id, startOfMonth, endOfMonth],
+        [user_id, start.toISOString(), end.toISOString()],
       );
 
       const distributionData = projects.map((row) => ({
@@ -277,10 +268,12 @@ export class TaskStatsService {
     }
   }
 
+  /** R6a: every day of the local month, completions by local day of `completedAt`. */
   async getCalendarHeatmap(
     user_id: string,
     month: string,
     year: string,
+    tz?: string,
   ): Promise<{
     status: string;
     message: string;
@@ -288,72 +281,20 @@ export class TaskStatsService {
     error?: string;
   }> {
     try {
-      const user = await this.usersRepository.findOne({ where: { user_id } });
+      const user = await this.userWithZone(user_id);
       if (!user) {
         throw new NotFoundException(`User with ID ${user_id} not found`);
       }
-
-      // Create date objects for the start and end of the target month
-      const targetDate = new Date(`${year}-${month}-01`);
-      const startOfMonth = new Date(
-        targetDate.getFullYear(),
-        targetDate.getMonth(),
-        1,
-      );
-      const endOfMonth = new Date(
-        targetDate.getFullYear(),
-        targetDate.getMonth() + 1,
-        0,
-        23,
-        59,
-        59,
-      );
-
-      // Fetch all completed tasks for the user in the target month
-      const completedTasks = await this.taskInstanceRepository
-        .createQueryBuilder('task')
-        .where(myTasks('task'), { uid: user_id })
-        .andWhere('task.status = :status', { status: 'Complete' })
-        .andWhere('task.updatedAt BETWEEN :startOfMonth AND :endOfMonth', {
-          startOfMonth,
-          endOfMonth,
-        })
-        .select(['task.id', "TO_CHAR(task.updatedAt, 'YYYY-MM-DD') as date"])
-        .getRawMany();
-
-      // Group tasks by date and count them
-      const dateCounts = completedTasks.reduce(
-        (acc, task) => {
-          const date = new Date(task.date);
-          // Use local date components to avoid timezone issues
-          const year = date.getFullYear();
-          const month = String(date.getMonth() + 1).padStart(2, '0');
-          const day = String(date.getDate()).padStart(2, '0');
-          const dateStr = `${year}-${month}-${day}`;
-          acc[dateStr] = (acc[dateStr] || 0) + 1;
-          return acc;
-        },
-        {} as Record<string, number>,
-      );
-
-      // Generate all days in the month
+      const zone = tz ?? userZone(user.timeZone);
+      const y = Number(year);
+      const mo = Number(month);
+      const { start, end } = monthBounds(y, mo, zone);
+      const counts = await this.completionsByDay(user_id, zone, start, end);
       const allDays: CalendarHeatmap[] = [];
-      const currentDate = new Date(startOfMonth);
-
-      while (currentDate <= endOfMonth) {
-        const year = currentDate.getFullYear();
-        const month = String(currentDate.getMonth() + 1).padStart(2, '0');
-        const day = String(currentDate.getDate()).padStart(2, '0');
-        const dateStr = `${year}-${month}-${day}`;
-
-        allDays.push({
-          date: dateStr,
-          value: dateCounts[dateStr] || 0,
-        });
-
-        currentDate.setDate(currentDate.getDate() + 1);
+      for (let d = 1; d <= daysInMonth(y, mo); d++) {
+        const date = calendarDate(y, mo, d);
+        allDays.push({ date, value: counts.get(date) ?? 0 });
       }
-
       return {
         status: 'success',
         message: 'Calendar heatmap data retrieved successfully',
