@@ -88,7 +88,7 @@ Render, a free Node web service (not Docker), auto-deploys `master`. Build: `npm
 
 ## Notification preferences, password, account deletion (R4a)
 - The process runs in UTC: `src/utc.ts` is the first import of `main.ts` and `data-source.ts` (jest sets TZ in `test/jest-global-tz.ts`). `timestamp` columns are UTC wall time; never compare them with a JS Date without `($n::timestamptz AT TIME ZONE 'UTC')`
-- `users`: `notifyTaskReminders`, `notifyFocusFinished`, `notifyDailySummary` (default true), `notifyWeeklyRecap` (false, stored only: email needs FEAT-02), `timeZone` (IANA, null = UTC), `passwordChangedAt` (timestamptz); all `select: false`. `enableNotifications` stays but nothing reads it (a later cleanup drops it)
+- `users`: `notifyTaskReminders`, `notifyFocusFinished`, `notifyDailySummary` (default true), `notifyWeeklyRecap` (false, stored only: email needs FEAT-02), `timeZone` (IANA, null = UTC), `passwordChangedAt` (timestamptz), RD-5a `monthReviewSeen` (varchar(7) `YYYY-MM`, null = never); all `select: false`. `enableNotifications` stays but nothing reads it (a later cleanup drops it)
 - `GET/PATCH /api/users/me/preferences`, `POST /api/users/me/password` (current password; other sessions end, the caller's stays through the access token's `family` claim), `POST /api/users/me/delete` (soft delete + revoke everything + leave shared projects; purged after 30 days by an hourly cron). `PATCH /api/user/update/:id` refuses `password` (400 `Use the change-password form.`); the six-month rule is name and username only
 - Server-made notifications (`src/notifications/schedule/`): `taskDue` (09:00 local, due today and overdue), `dailySummary` (08:00), `focusFinished`, `projectProgress` (past halfway), `info` (reminders on). Each has a `dedupeKey` (unique partial index `UQ_notification_dedupe` on `(user_id, dedupeKey)`), inserted with ON CONFLICT DO NOTHING; `createdAt` is the scheduled time. The list's first page runs the catch-up (Render sleeps); an hourly cron does too while awake. Clearing soft-deletes deduped rows
 - Notification rows expose `actionTarget`; the list takes `filter=all|unread` and orders by `createdAt` then id
@@ -101,6 +101,12 @@ Render, a free Node web service (not Docker), auto-deploys `master`. Build: `npm
 - `GET today/:user_id?tz=`: `{date, doneToday: [{task_id, title, completedAt}] newest first, doneCount, plannedCount}`; planned = due today (local) or done today, counted once (`planned-day.ts`, the same rule as the daily summary). `GET month/:user_id?month=YYYY-MM&tz=`: `{month, days: [{date, count}] (count > 0 only), total, activeDays, bestDay | null}` (tie = earliest); bad format 400 `month must be YYYY-MM.`, later than the local month 400 `month can't be in the future.`. task-distribution and heat map: 400 `Invalid month or year` for a non-numeric month or year
 - Trend `startDate`/`endDate`: a bare `yyyy-mm-dd` is that local date, an instant the local date it falls on. The trend has no creation counts (its shape is `{date, day, completed}`)
 - Tests pin the clock with `jest.spyOn(TaskDayService/TaskStreakService, 'now')` (`test/dashboard-days.int-spec.ts`)
+
+## Wrap up the day and month in review (RD-5a, board 19)
+- `GET today/:user_id` adds `leftToday` `[{task_id, title, due_date, recurring}]`: `myTasks()`, not Complete, due inside today's local bounds (the planned set of `planned-day.ts`, same single query), by `due_date` then title; `recurring` = has a `templateId`
+- `ReviewController` (`api/review`, in `TaskModule`) → `MonthReviewService`: `GET month/:user_id?month=YYYY-MM&tz=` reuses `TaskDayService.month` for the month and the previous month's total, then per-project counts and the month's `user_awards` (4 queries with `tz`, 5 without). Clock = `TaskDayService.now`. Labels from the pure `awardLabel(key)` (`src/notifications/award-label.ts`); one row per label; unknown keys skipped with one warn per key type
+- `users.monthReviewSeen` (`YYYY-MM`, the user's zone; the FE shows the card when it is not the current month) through `GET/PATCH /api/users/me/preferences`: format in the DTO (`dashboard.monthPattern`), "not after the current month" in `AccountService` (the body's `timeZone`, else the stored zone; clock `AccountService.now`); null resets. Not an identity change
+- Migration `1764200000000-MonthReviewSeen`: the nullable column, no backfill, IF NOT EXISTS
 
 ## Project progress and focus (R3a)
 - `completedAt` follows the status on every write (`src/task/task-completion.ts`): `TaskStatusService.updateTaskStatus` (status route, MCP `set_task_status`), `TaskService.updateOne` (PATCH body: kept while it stays Complete), `TaskService.create` (created Complete). Recurring instances start Pending (null)
@@ -197,13 +203,14 @@ Optional `MCP_ALLOWED_ORIGINS` (FEAT-07a): comma-separated origins allowed to ca
 OAuth issuer (FEAT-07c): Render's automatic `RENDER_EXTERNAL_URL` (no setting to add), else optional `PUBLIC_API_URL` (an origin only, else boot fails), else `http://localhost:<PORT>`. Production with neither only warns.
 `NODE_ENV`, `FRONTEND_URL_ALLOW_LOCAL`, `MCP_ALLOWED_ORIGINS`, `PUBLIC_API_URL` (`RENDER_EXTERNAL_URL` from Render), `DATABASE_URL`, `DATABASE_SYNCHRONIZE`, `JWT_SECRET`, `JWT_ACCESS_EXPIRATION`, `JWT_REFRESH_SECRET`, `JWT_REFRESH_EXPIRATION`, `JWT_REFRESH_EXPIRATION_SHORT`, `REFRESH_REUSE_GRACE_SECONDS`, `INTERNAL_API_SECRET`, `FRONTEND_URL`, `PORT`
 
-## API endpoints (64)
+## API endpoints (65)
 - `GET /` — health check (1)
 - `/api/auth` — `POST refresh`, `POST logout` (2)
 - `/api/user` — create, loginEmail, loginUsername, get/:id, getAll, delete :id, :id/hard, update/:user_id (8)
 - `/api/projects` — getAll, getAll/:user_id, :project_id (get, patch, delete), create, :project_id/hard, R3a `overview` and `:project_id/summary` (9)
 - `/api/focus-sessions` — R3a `POST` (1)
-- `/api/users/me` — R4a `GET preferences`, `PATCH preferences`, `POST password`, `POST delete` (4)
+- `/api/review` — RD-5a `GET month/:user_id?month=YYYY-MM&tz=` (month in review: R6a's month view + `daysInMonth`, `longestRun`, `previous`, `projects`, `awards`) (1)
+- `/api/users/me` — R4a `GET preferences`, `PATCH preferences` (RD-5a adds `monthReviewSeen`), `POST password`, `POST delete` (4)
 - `/api/tasks` — 21 endpoints (FEAT-09a adds `PATCH :task_id/assignee`, R6a `GET today/:user_id` and `GET month/:user_id`), see `FEATURE_MAP.md`
 - `/api/chat` — `projects/:project_id/members` (GET, POST `{username}`, DELETE `:user_id`), `shared-projects` (GET), `projects/:project_id/messages` (GET `limit`/`cursor`, POST `{body}`, DELETE `:id`), FEAT-08a `unread` (GET, `{items: [{project_id, unread_count}], total}`, counts capped at 100) and `projects/:project_id/read` (PUT `{message_id}`, never moves back) (9). Responses `{status:'success', data}`; shapes and socket frames in `API_CONTRACT.chat` and `FEATURE_MAP.md`. WebSocket `/api/chat/ws` (not counted): Origin = `FRONTEND_URL`, first frame `{type:'auth', token}` within 5 s, close 4401 on bad auth or token expiry, `join`/`leave`, server frames `{type, data}`. Rooms are in memory (one instance)
 - `/api/tokens` (FEAT-07a) — `GET` (list), `POST {name, expires_in_days}` (201, the only response with the secret), `DELETE :id` (revoke) (3). Responses `{status:'success', data}`; shapes in `API_CONTRACT.tokens.fields`
