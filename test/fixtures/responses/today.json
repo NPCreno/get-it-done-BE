@@ -10,6 +10,26 @@
       }
     ],
     "doneCount": 1,
-    "plannedCount": 4
+    "plannedCount": 4,
+    "leftToday": [
+      {
+        "task_id": "task-000000002",
+        "title": "With everything",
+        "due_date": "2026-01-15T09:00:00.000Z",
+        "recurring": false
+      },
+      {
+        "task_id": "generatedTask-000000001",
+        "title": "Daily",
+        "due_date": "2026-01-15T09:00:00.000Z",
+        "recurring": true
+      },
+      {
+        "task_id": "generatedTask-000000002",
+        "title": "Task",
+        "due_date": "2026-01-15T09:00:00.000Z",
+        "recurring": true
+      }
+    ]
   }
 }

@@ -1,0 +1,13 @@
+{
+  "status": "success",
+  "data": {
+    "notifyTaskReminders": true,
+    "notifyFocusFinished": true,
+    "notifyDailySummary": true,
+    "notifyWeeklyRecap": false,
+    "timeZone": null,
+    "passwordChangedAt": null,
+    "createdAt": "2026-01-15T09:00:00.000Z",
+    "monthReviewSeen": null
+  }
+}
