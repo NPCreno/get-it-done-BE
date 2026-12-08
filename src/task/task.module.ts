@@ -10,6 +10,7 @@ import { SubTaskService } from './subtask.service';
 import { TaskStatusService } from './task-status.service';
 import { TaskStatsService } from './task-stats.service';
 import { TaskStreakService } from './task-streak.service';
+import { TaskDayService } from './task-day.service';
 import { TaskRecurrenceService } from './task-recurrence.service';
 import { UserModule } from 'src/user/user.module';
 import { ProjectEntity } from 'src/projects/models/projects.entity';
@@ -43,6 +44,7 @@ import { TaskAssignService } from './task-assign.service';
     TaskStatusService,
     TaskStatsService,
     TaskStreakService,
+    TaskDayService,
     TaskRecurrenceService,
     TaskGeneratorService,
   ],
@@ -56,6 +58,7 @@ import { TaskAssignService } from './task-assign.service';
     TaskStatusService,
     TaskStatsService,
     TaskStreakService,
+    TaskDayService,
     TaskGeneratorService,
   ],
 })

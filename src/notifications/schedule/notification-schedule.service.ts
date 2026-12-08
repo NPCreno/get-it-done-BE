@@ -5,6 +5,7 @@ import { OnEvent } from '@nestjs/event-emitter';
 import { DataSource } from 'typeorm';
 import { myTasks } from 'src/task/task-scope';
 import { TASKS_CHANGED, TasksChangedEvent } from 'src/task/task-events';
+import { doneInSql, plannedInSql } from 'src/task/planned-day';
 import { NotificationsService } from '../notifications.service';
 import type { NotificationsEntity } from '../models/notifications.entity';
 import { insertScheduled } from './notification-insert';
@@ -198,7 +199,7 @@ export class NotificationScheduleService {
     });
   }
 
-  /** Yesterday: planned = due or completed yesterday (once); done = completed. */
+  /** Yesterday: planned = due or completed yesterday (once); done = completed (shared rule, planned-day.ts). */
   private async summary(
     userId: string,
     clock: ScheduleClock,
@@ -214,11 +215,10 @@ export class NotificationScheduleService {
            FROM "task_instance_entity" t
            LEFT JOIN "project_entity" p ON p."project_id" = t."project_id"
           WHERE ${MINE}
-            AND ((t."due_date" >= ${ts('$2')} AND t."due_date" < ${ts('$3')})
-              OR (t."completedAt" >= $2::timestamptz AND t."completedAt" < $3::timestamptz)))
+            AND ${plannedInSql('t', '$2', '$3')})
        SELECT (SELECT count(*)::int FROM planned) AS "planned",
               (SELECT count(*)::int FROM planned
-                WHERE "completedAt" >= $2::timestamptz AND "completedAt" < $3::timestamptz) AS "done",
+                WHERE ${doneInSql('', '$2', '$3')}) AS "done",
               (SELECT "title" FROM planned WHERE "status" <> 'Complete'
                 ORDER BY "due_date" ASC NULLS LAST, "createdAt" ASC LIMIT 1) AS "first_open",
               (SELECT COALESCE(sum(fs."minutes"), 0)::int FROM "focus_session_entity" fs

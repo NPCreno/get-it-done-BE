@@ -1,6 +1,5 @@
 import {
-  DEFAULT_TZ,
-  isValidTimeZone,
+  userZone,
   wallClock,
   zonedMidnight,
   zonedTime,
@@ -36,10 +35,8 @@ export interface ScheduleClock {
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** A stored zone that is no longer valid falls back to UTC. */
-export function userZone(tz: string | null | undefined): string {
-  return isValidTimeZone(tz) ? tz : DEFAULT_TZ;
-}
+/** A stored zone that is unset or no longer valid falls back to UTC. */
+export { userZone };
 
 function day(y: number, mo: number, d: number, tz: string): LocalDay {
   const start = zonedMidnight(y, mo, d, tz);

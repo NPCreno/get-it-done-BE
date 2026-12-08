@@ -3,6 +3,7 @@ import * as z from 'zod/v4';
 import { NotificationOut, toNotificationOut } from '../mcp-shapes';
 import { unwrap } from '../mcp-errors';
 import { dateInput, defineTool, limitInput } from '../mcp-tool';
+import { dayBounds, localDate } from 'src/common/local-time';
 
 export const getProfile = defineTool({
   name: 'get_profile',
@@ -30,25 +31,36 @@ export const getProfile = defineTool({
   },
 });
 
-/** Today in UTC, as the dashboard's default window. */
+/** R6a: today in `tz` (the whole local day), as the dashboard's default window. */
+export function todayIn(
+  tz: string,
+  now = new Date(),
+): { from: string; to: string } {
+  const { start, end } = dayBounds(localDate(now, tz), tz);
+  return {
+    from: start.toISOString(),
+    to: new Date(end.getTime() - 1).toISOString(),
+  };
+}
+
+/** Today in UTC. */
 export function todayUtc(now = new Date()): { from: string; to: string } {
-  const day = now.toISOString().slice(0, 10);
-  return { from: `${day}T00:00:00.000Z`, to: `${day}T23:59:59.999Z` };
+  return todayIn('UTC', now);
 }
 
 export const getDashboard = defineTool({
   name: 'get_dashboard',
   title: 'Get dashboard numbers',
   description:
-    'The same numbers as the website dashboard: tasks in the window (due in it, overdue, or without a due date), how many are still to do, all completed tasks, projects, and the current streak in days. The window defaults to today (UTC).',
+    'The same numbers as the website dashboard: tasks in the window (due in it, overdue, or without a due date), how many are still to do, all completed tasks, projects, and the current streak in days. The window defaults to today in your time zone (the account setting, UTC when unset); the streak counts days in that zone.',
   input: z
     .object({
       from: dateInput
         .optional()
-        .describe('Window start (default: today 00:00 UTC).'),
+        .describe('Window start (default: today 00:00 in your time zone).'),
       to: dateInput
         .optional()
-        .describe('Window end (default: today 23:59 UTC).'),
+        .describe('Window end (default: today 23:59 in your time zone).'),
     })
     .strict(),
   output: z.object({
@@ -62,7 +74,10 @@ export const getDashboard = defineTool({
   }),
   annotations: { readOnlyHint: true, openWorldHint: false },
   run: async (a, { userId, deps }) => {
-    const today = todayUtc();
+    const today = todayIn(
+      await deps.streak.storedZone(userId),
+      deps.streak.now(),
+    );
     const from = new Date(a.from ?? today.from).toISOString();
     const to = new Date(a.to ?? today.to).toISOString();
     if (from > to) throw new BadRequestException('from must be before to');

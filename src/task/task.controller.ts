@@ -32,6 +32,20 @@ import { CreateTaskSubInstanceDto } from './dto/create-task-subInstance-dto';
 import { SetAssigneeDto } from './dto/set-assignee-dto';
 import { TaskAssignService } from './task-assign.service';
 import { TaskInstanceResponse } from './interfaces/taskInstanceResponse';
+import { TaskDayService } from './task-day.service';
+import { OptionalTimeZonePipe } from 'src/common/local-time';
+import { parseMonth } from './local-days';
+
+/** month 1-12 and a 4-digit year (task-distribution, calendar-heatmap). */
+function checkMonthYear(month: string, year: string) {
+  if (!month || !year) {
+    throw new BadRequestException('Both month and year are required');
+  }
+  const m = Number(month);
+  if (!/^\d{1,2}$/.test(month) || m < 1 || m > 12 || !/^\d{4}$/.test(year)) {
+    throw new BadRequestException('Invalid month or year');
+  }
+}
 @Controller('api/tasks')
 export class TaskController {
   constructor(
@@ -43,6 +57,7 @@ export class TaskController {
     private taskStreakService: TaskStreakService,
     private taskRecurrenceService: TaskRecurrenceService,
     private taskAssignService: TaskAssignService,
+    private taskDayService: TaskDayService,
   ) {}
 
   @UseGuards(AuthorizeGuard)
@@ -256,6 +271,7 @@ export class TaskController {
     @AuthUserId() userId: string,
     @Query('startDate') startDate: string,
     @Query('endDate') endDate: string,
+    @Query('tz', OptionalTimeZonePipe) tz?: string,
   ) {
     if (!startDate || !endDate) {
       throw new BadRequestException('Both startDate and endDate are required');
@@ -276,6 +292,7 @@ export class TaskController {
       userId,
       startDate,
       endDate,
+      tz,
     );
     return data;
   }
@@ -286,15 +303,14 @@ export class TaskController {
     @AuthUserId() userId: string,
     @Query('month') month: string,
     @Query('year') year: string,
+    @Query('tz', OptionalTimeZonePipe) tz?: string,
   ) {
-    if (!month || !year) {
-      throw new BadRequestException('Both month and year are required');
-    }
-
+    checkMonthYear(month, year);
     const data = await this.taskStatsService.getTaskDistribution(
       userId,
       month,
       year,
+      tz,
     );
     return data;
   }
@@ -305,24 +321,54 @@ export class TaskController {
     @AuthUserId() userId: string,
     @Query('month') month: string,
     @Query('year') year: string,
+    @Query('tz', OptionalTimeZonePipe) tz?: string,
   ) {
-    if (!month || !year) {
-      throw new BadRequestException('Both month and year are required');
-    }
-
+    checkMonthYear(month, year);
     const data = await this.taskStatsService.getCalendarHeatmap(
       userId,
       month,
       year,
+      tz,
     );
     return data;
   }
 
   @UseGuards(AuthorizeGuard, SelfParam('user_id'))
   @Get('streak/:user_id')
-  async getStreakCount(@AuthUserId() userId: string) {
-    const data = await this.taskStreakService.getStreakCount(userId);
+  async getStreakCount(
+    @AuthUserId() userId: string,
+    @Query('tz', OptionalTimeZonePipe) tz?: string,
+  ) {
+    const data = await this.taskStreakService.getStreakCount(userId, tz);
     return data;
+  }
+
+  /** R6a: "Today's wins" in local days (API_CONTRACT.dashboard.fields.today). */
+  @UseGuards(AuthorizeGuard, SelfParam('user_id'))
+  @Get('today/:user_id')
+  async getToday(
+    @AuthUserId() userId: string,
+    @Query('tz', OptionalTimeZonePipe) tz?: string,
+  ) {
+    return {
+      status: 'success',
+      data: await this.taskDayService.today(userId, tz),
+    };
+  }
+
+  /** R6a: one local month's completions (API_CONTRACT.dashboard.fields.month). */
+  @UseGuards(AuthorizeGuard, SelfParam('user_id'))
+  @Get('month/:user_id')
+  async getMonth(
+    @AuthUserId() userId: string,
+    @Query('month') month: unknown,
+    @Query('tz', OptionalTimeZonePipe) tz?: string,
+  ) {
+    const m = parseMonth(month);
+    return {
+      status: 'success',
+      data: await this.taskDayService.month(userId, m, tz),
+    };
   }
 
   @UseGuards(AuthorizeGuard)

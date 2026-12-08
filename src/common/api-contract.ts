@@ -105,6 +105,39 @@ export const API_CONTRACT = {
     accountPassword: '/users/me/password',
     // R4a: POST {password} -> 200 {status, data: account.fields.deleted}; then log out
     accountDelete: '/users/me/delete',
+    // R6a: GET ?tz= -> {status, message, data: dashboard.fields.streak}
+    tasksStreak: '/tasks/streak/:user_id',
+    // R6a: GET ?tz= -> {status, data: dashboard.fields.today}
+    tasksToday: '/tasks/today/:user_id',
+    // R6a: GET ?month=YYYY-MM&tz= -> {status, data: dashboard.fields.month}
+    tasksMonth: '/tasks/month/:user_id',
+  },
+  /**
+   * Dashboard (R6a, board 18). Completion time is `completedAt`; days are
+   * local: `tz` (IANA) when sent, else the user's account.timeZone, else
+   * UTC (an unknown tz is 400). Applies to streak, completion-trend,
+   * task-distribution, calendar-heatmap, today and month. Counts are over
+   * "my tasks" (responsible and accessible), status Complete.
+   */
+  dashboard: {
+    monthPattern: '^\\d{4}-(0[1-9]|1[0-2])$',
+    fields: {
+      // count unchanged; nextMilestone is null after the last threshold.
+      streak: [
+        'count',
+        'longest',
+        'isLongest',
+        'newMilestoneToday',
+        'nextMilestone',
+      ],
+      // plannedCount: due today or completed today, counted once.
+      today: ['date', 'doneToday', 'doneCount', 'plannedCount'],
+      // doneToday rows, newest completedAt first.
+      todayTask: ['task_id', 'title', 'completedAt'],
+      // days: only days with count > 0; bestDay null when nothing.
+      month: ['month', 'days', 'total', 'activeDays', 'bestDay'],
+      monthDay: ['date', 'count'],
+    },
   },
   /**
    * Project colors the website offers (label -> hex). The MCP create_project
