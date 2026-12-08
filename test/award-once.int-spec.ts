@@ -80,7 +80,7 @@ describe('award once', () => {
   const seedCompleted = async (u: TestUser, daysAgo: number) => {
     const id = await createTask(u);
     await q(
-      `UPDATE task_instance_entity SET status='Complete', "updatedAt" = now() - ($2 || ' days')::interval WHERE task_id=$1`,
+      `UPDATE task_instance_entity SET status='Complete', "updatedAt" = now() - ($2 || ' days')::interval, "completedAt" = now() - ($2 || ' days')::interval WHERE task_id=$1`,
       [id, String(daysAgo)],
     );
   };

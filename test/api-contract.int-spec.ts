@@ -633,14 +633,29 @@ describe('api contract (integration)', () => {
         .query({ month: now.getMonth() + 1, year: now.getFullYear() })
         .set(bearer(A));
       fixture('distribution', dist.body);
-      fixture(
-        'streak',
-        (
-          await request(server())
-            .get(`/api/tasks/streak/${A.user_id}`)
-            .set(bearer(A))
-        ).body,
+      const streak = await request(server())
+        .get(`/api/tasks/streak/${A.user_id}`)
+        .set(bearer(A));
+      // R6a: count unchanged, four fields added.
+      expect(Object.keys(streak.body.data).sort()).toEqual(
+        [...API_CONTRACT.dashboard.fields.streak].sort(),
       );
+      fixture('streak', streak.body);
+      const today = await request(server())
+        .get(`/api/tasks/today/${A.user_id}`)
+        .set(bearer(A));
+      expect(Object.keys(today.body.data).sort()).toEqual(
+        [...API_CONTRACT.dashboard.fields.today].sort(),
+      );
+      fixture('today', today.body);
+      const month = await request(server())
+        .get(`/api/tasks/month/${A.user_id}`)
+        .query({ month: new Date().toISOString().slice(0, 7), tz: 'UTC' })
+        .set(bearer(A));
+      expect(Object.keys(month.body.data).sort()).toEqual(
+        [...API_CONTRACT.dashboard.fields.month].sort(),
+      );
+      fixture('month', month.body);
     });
   });
 });
