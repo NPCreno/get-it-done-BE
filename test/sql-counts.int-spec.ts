@@ -15,6 +15,7 @@ import { UserEntity } from '../src/user/models/user.entity';
 import { TaskDayService } from '../src/task/task-day.service';
 import { TaskStreakService } from '../src/task/task-streak.service';
 import { parseMonth } from '../src/task/local-days';
+import { MonthReviewService } from '../src/task/month-review.service';
 
 const q = (sql: string, params: unknown[] = []) =>
   queryDb(BASE_URL, API_TEST_DB, sql, params);
@@ -326,6 +327,33 @@ describe('SQL counts (REF-13)', () => {
       expect(
         (await counted(() => streak.getStreakCount(A.user_id))).calls,
       ).toHaveLength(3);
+    });
+
+    it('Q8 (RD-5a): month review is 4 queries with tz, 5 without', async () => {
+      const review = app.get(MonthReviewService);
+      const withTz = await counted(() =>
+        review.month(A.user_id, parseMonth('2030-06'), 'UTC'),
+      );
+      // month, previous month, projects, awards
+      expect(withTz.calls).toHaveLength(4);
+      expect(withTz.out).toMatchObject({
+        month: '2030-06',
+        daysInMonth: 30,
+        total: 3,
+        longestRun: 1,
+        previous: { month: '2030-05', total: 1 }, // t2 (May 15)
+      });
+      // Every count is an aggregate: no query reads task rows one by one.
+      const projects = withTz.calls.find((c) =>
+        c.sql.includes('project_entity" p'),
+      );
+      expect(projects?.sql).toMatch(/count\(\*\)/);
+      expect(projects?.sql).toMatch(/GROUP BY/);
+      const stored = await counted(() =>
+        review.month(A.user_id, parseMonth('2030-06')),
+      );
+      expect(stored.calls).toHaveLength(5);
+      expect(stored.out).toEqual(withTz.out);
     });
 
     it('Q7: trend and heat map are 2 queries each (user, grouped counts)', async () => {

@@ -20,6 +20,8 @@ import { TaskSubInstanceEntity } from './models/taskSubInstance.entity';
 import { ChatModule } from 'src/chat/chat.module';
 import { TaskAccessService } from './task-access.service';
 import { TaskAssignService } from './task-assign.service';
+import { MonthReviewService } from './month-review.service';
+import { ReviewController } from './review.controller';
 
 @Module({
   imports: [
@@ -47,8 +49,9 @@ import { TaskAssignService } from './task-assign.service';
     TaskDayService,
     TaskRecurrenceService,
     TaskGeneratorService,
+    MonthReviewService,
   ],
-  controllers: [TaskController],
+  controllers: [TaskController, ReviewController],
   exports: [
     TaskAccessService,
     TaskAssignService,

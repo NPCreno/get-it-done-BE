@@ -3,6 +3,9 @@ import {
   assertNotFuture,
   bestDayOf,
   daysInMonth,
+  longestRun,
+  previousMonth,
+  reviewDays,
   MONTH_FUTURE,
   MONTH_INVALID,
   monthBounds,
@@ -102,5 +105,65 @@ describe('planned-day SQL (shared with the daily summary)', () => {
     expect(doneInSql('', '$2', '$3')).toContain(
       `"completedAt" < $3::timestamptz`,
     );
+  });
+});
+
+describe('longestRun (RD-5a)', () => {
+  it('empty is 0; one day is 1', () => {
+    expect(longestRun([])).toBe(0);
+    expect(longestRun(['2026-11-05'])).toBe(1);
+  });
+
+  it('gaps split runs; order and repeats do not matter', () => {
+    expect(
+      longestRun([
+        '2026-11-10',
+        '2026-11-01',
+        '2026-11-02',
+        '2026-11-03',
+        '2026-11-09',
+        '2026-11-11',
+        '2026-11-12',
+        '2026-11-02',
+      ]),
+    ).toBe(4);
+    expect(longestRun(['2026-11-01', '2026-11-03', '2026-11-05'])).toBe(1);
+  });
+
+  it('a run crossing the month edge counts only its days in the month', () => {
+    // Oct 28 - Nov 3 is one run of 7; the review passes November's days.
+    const november = ['2026-11-01', '2026-11-02', '2026-11-03', '2026-11-20'];
+    expect(longestRun(november)).toBe(3);
+    // Across Feb 28 -> Mar 1 (and a leap day) the run continues.
+    expect(longestRun(['2028-02-28', '2028-02-29', '2028-03-01'])).toBe(3);
+    expect(longestRun(['2026-02-28', '2026-03-01'])).toBe(2);
+  });
+});
+
+describe('reviewDays and previousMonth (RD-5a)', () => {
+  it('a past month has all its days (leap February)', () => {
+    expect(reviewDays(parseMonth('2028-02'), '2028-03-05')).toBe(29);
+    expect(reviewDays(parseMonth('2026-02'), '2026-12-08')).toBe(28);
+    expect(reviewDays(parseMonth('2026-11'), '2026-12-01')).toBe(30);
+    expect(reviewDays(parseMonth('2026-01'), '2026-12-08')).toBe(31);
+  });
+
+  it('the current month counts the days so far, today included', () => {
+    expect(reviewDays(parseMonth('2026-12'), '2026-12-08')).toBe(8);
+    expect(reviewDays(parseMonth('2026-12'), '2026-12-01')).toBe(1);
+    expect(reviewDays(parseMonth('2028-02'), '2028-02-29')).toBe(29);
+  });
+
+  it('the month before, across the year', () => {
+    expect(previousMonth(parseMonth('2026-11'))).toEqual({
+      key: '2026-10',
+      y: 2026,
+      mo: 10,
+    });
+    expect(previousMonth(parseMonth('2026-01'))).toEqual({
+      key: '2025-12',
+      y: 2025,
+      mo: 12,
+    });
   });
 });

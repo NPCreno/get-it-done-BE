@@ -79,6 +79,13 @@ export class UserEntity {
   @Column({ type: 'timestamptz', nullable: true, select: false })
   passwordChangedAt!: Date | null;
 
+  /**
+   * RD-5a: the month (YYYY-MM, user's zone) the "month in review" card was
+   * last opened or dismissed; null = never.
+   */
+  @Column({ type: 'varchar', length: 7, nullable: true, select: false })
+  monthReviewSeen!: string | null;
+
   //role & permissions
   @Column()
   tier!: string;

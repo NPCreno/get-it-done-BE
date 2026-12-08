@@ -203,6 +203,15 @@ describe('R6a dashboard local days (integration)', () => {
           doneCount: 3,
           // pD (due), pE (due and done: once), pF (done, due last week), pB.
           plannedCount: 4,
+          // RD-5a: due today (Manila 15:59) and still open.
+          leftToday: [
+            {
+              task_id: 'pD',
+              title: 'pD',
+              due_date: '2030-12-10T07:59:00.000Z',
+              recurring: false,
+            },
+          ],
         },
       });
       expect(sorted(p.body.data)).toEqual([...D.today].sort());
@@ -223,6 +232,7 @@ describe('R6a dashboard local days (integration)', () => {
         doneToday: [],
         doneCount: 0,
         plannedCount: 0,
+        leftToday: [],
       });
     });
 

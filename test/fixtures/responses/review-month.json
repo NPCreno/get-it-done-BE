@@ -1,0 +1,43 @@
+{
+  "status": "success",
+  "data": {
+    "month": "2026-12",
+    "daysInMonth": 8,
+    "days": [
+      {
+        "date": "2026-12-08",
+        "count": 1
+      }
+    ],
+    "total": 1,
+    "activeDays": 1,
+    "bestDay": {
+      "date": "2026-12-08",
+      "count": 1
+    },
+    "longestRun": 1,
+    "previous": {
+      "month": "2026-11",
+      "total": 0
+    },
+    "projects": [
+      {
+        "project_id": "PRJ-000000001",
+        "name": "Fixture project",
+        "count": 1
+      }
+    ],
+    "awards": [
+      {
+        "key": "achievement:eq:1",
+        "label": "First task done",
+        "earnedAt": "2026-01-15T09:00:00.000Z"
+      },
+      {
+        "key": "streak:eq:1:2026-12-08",
+        "label": "1-day streak",
+        "earnedAt": "2026-01-15T09:00:00.000Z"
+      }
+    ]
+  }
+}

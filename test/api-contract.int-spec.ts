@@ -656,6 +656,22 @@ describe('api contract (integration)', () => {
         [...API_CONTRACT.dashboard.fields.month].sort(),
       );
       fixture('month', month.body);
+      // RD-5a: the month in review and the account preferences.
+      const review = await request(server())
+        .get(`/api/review/month/${A.user_id}`)
+        .query({ month: new Date().toISOString().slice(0, 7), tz: 'UTC' })
+        .set(bearer(A));
+      expect(Object.keys(review.body.data).sort()).toEqual(
+        [...API_CONTRACT.review.fields.month].sort(),
+      );
+      fixture('review-month', review.body);
+      const preferences = await request(server())
+        .get('/api/users/me/preferences')
+        .set(bearer(A));
+      expect(Object.keys(preferences.body.data)).toEqual([
+        ...API_CONTRACT.account.fields.preferences,
+      ]);
+      fixture('preferences', preferences.body);
     });
   });
 });

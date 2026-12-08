@@ -17,6 +17,9 @@ const { limits, patterns } = API_CONTRACT;
 
 export const TIME_ZONE_INVALID =
   'timeZone must be an IANA time zone name, like Asia/Manila.';
+export const MONTH_REVIEW_SEEN_INVALID = 'monthReviewSeen must be YYYY-MM.';
+export const MONTH_REVIEW_SEEN_FUTURE =
+  "monthReviewSeen can't be in the future.";
 
 /** R3a's tz rule (an IANA name or an alias Intl resolves). */
 function IsTimeZone(options?: ValidationOptions): PropertyDecorator {
@@ -57,6 +60,16 @@ export class UpdatePreferencesDto {
   @IsOptional()
   @IsTimeZone({ message: TIME_ZONE_INVALID })
   timeZone?: string | null;
+
+  /**
+   * RD-5a: YYYY-MM, or null (never seen). Not after the current month in the
+   * user's zone (AccountService: 400 MONTH_REVIEW_SEEN_FUTURE).
+   */
+  @IsOptional()
+  @Matches(new RegExp(API_CONTRACT.dashboard.monthPattern), {
+    message: MONTH_REVIEW_SEEN_INVALID,
+  })
+  monthReviewSeen?: string | null;
 }
 
 /** POST /api/users/me/password (R4a). newPassword follows the signup rules. */

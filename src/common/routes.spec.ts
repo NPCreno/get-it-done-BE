@@ -9,6 +9,7 @@ import { OAuthApiController } from '../oauth/oauth-api.controller';
 import { ProjectsController } from '../projects/projects.controller';
 import { FocusController } from '../focus/focus.controller';
 import { AccountController } from '../user/account.controller';
+import { ReviewController } from '../task/review.controller';
 import { API_CONTRACT } from './api-contract';
 
 /**
@@ -33,7 +34,8 @@ type Ctl =
   | typeof OAuthApiController
   | typeof ProjectsController
   | typeof FocusController
-  | typeof AccountController;
+  | typeof AccountController
+  | typeof ReviewController;
 
 function routeOf(controller: Ctl, method: string) {
   const handler = Object.getOwnPropertyDescriptor(controller.prototype, method)
@@ -96,6 +98,7 @@ describe('API_CONTRACT.routes', () => {
     ['tasksStreak', TaskController, 'getStreakCount', RequestMethod.GET],
     ['tasksToday', TaskController, 'getToday', RequestMethod.GET],
     ['tasksMonth', TaskController, 'getMonth', RequestMethod.GET],
+    ['reviewMonth', ReviewController, 'getMonth', RequestMethod.GET],
     ['projectUpdate', ProjectsController, 'update', RequestMethod.PATCH],
     ['projectsOverview', ProjectsController, 'overview', RequestMethod.GET],
     ['projectSummary', ProjectsController, 'summary', RequestMethod.GET],

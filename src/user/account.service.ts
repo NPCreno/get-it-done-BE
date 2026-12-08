@@ -18,8 +18,10 @@ import {
 import {
   ChangePasswordDto,
   DeleteAccountDto,
+  MONTH_REVIEW_SEEN_FUTURE,
   UpdatePreferencesDto,
 } from './dto/account.dto';
+import { localDate } from 'src/common/local-time';
 import {
   dedupeKeys,
   remindersOnNotification,
@@ -41,6 +43,8 @@ export interface PreferencesDto {
   /** ISO; null = never changed through the change-password form. */
   passwordChangedAt: string | null;
   createdAt: string;
+  /** RD-5a: YYYY-MM the month review was last seen; null = never. */
+  monthReviewSeen: string | null;
 }
 
 interface PrefRow {
@@ -51,6 +55,7 @@ interface PrefRow {
   timeZone: string | null;
   passwordChangedAt: Date | null;
   createdAt: Date;
+  monthReviewSeen: string | null;
 }
 
 export const CURRENT_PASSWORD_WRONG = "Your current password isn't right.";
@@ -59,7 +64,7 @@ export const PASSWORD_WRONG = "That password isn't right.";
 export const PURGE_AFTER_DAYS = 30;
 
 const PREF_COLUMNS = `"notifyTaskReminders", "notifyFocusFinished", "notifyDailySummary",
-  "notifyWeeklyRecap", "timeZone", "passwordChangedAt", "createdAt"`;
+  "notifyWeeklyRecap", "timeZone", "passwordChangedAt", "createdAt", "monthReviewSeen"`;
 
 const iso = (d: Date | null) => (d ? new Date(d).toISOString() : null);
 
@@ -71,6 +76,7 @@ const toDto = (r: PrefRow): PreferencesDto => ({
   timeZone: r.timeZone,
   passwordChangedAt: iso(r.passwordChangedAt),
   createdAt: new Date(r.createdAt).toISOString(),
+  monthReviewSeen: r.monthReviewSeen,
 });
 
 /** First rows of an UPDATE ... RETURNING (pg: [rows, affected]). */
@@ -94,6 +100,11 @@ export class AccountService {
     private readonly events: EventEmitter2,
   ) {}
 
+  /** The clock (int tests pin it with jest.spyOn). */
+  now(): Date {
+    return new Date();
+  }
+
   async getPreferences(userId: string): Promise<PreferencesDto> {
     const rows: PrefRow[] = await this.dataSource.query(
       `SELECT ${PREF_COLUMNS} FROM "users"
@@ -112,7 +123,7 @@ export class AccountService {
   async updatePreferences(
     userId: string,
     dto: UpdatePreferencesDto,
-    now = new Date(),
+    now = this.now(),
   ): Promise<PreferencesDto> {
     const sets: string[] = [];
     const params: unknown[] = [userId];
@@ -129,6 +140,8 @@ export class AccountService {
     if (dto.notifyWeeklyRecap !== undefined)
       set('notifyWeeklyRecap', dto.notifyWeeklyRecap);
     if (dto.timeZone !== undefined) set('timeZone', dto.timeZone);
+    if (dto.monthReviewSeen !== undefined)
+      set('monthReviewSeen', dto.monthReviewSeen);
 
     const result = await this.dataSource.transaction(async (m) => {
       // Lock the row: the old switch value decides the "Reminders are on" row.
@@ -139,6 +152,15 @@ export class AccountService {
       );
       if (before.length === 0) throw new NotFoundException('User not found');
       if (sets.length === 0) return { row: before[0], inserted: [] };
+      // RD-5a: not after the current month in the user's zone (the one this
+      // body sets, else the stored one).
+      if (typeof dto.monthReviewSeen === 'string') {
+        const zone = userZone(
+          dto.timeZone !== undefined ? dto.timeZone : before[0].timeZone,
+        );
+        if (dto.monthReviewSeen > localDate(now, zone).slice(0, 7))
+          throw new BadRequestException(MONTH_REVIEW_SEEN_FUTURE);
+      }
       const after = updatedRows<PrefRow>(
         await m.query(
           `UPDATE "users" SET ${sets.join(', ')}
