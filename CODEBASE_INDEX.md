@@ -21,7 +21,7 @@ One line per source file. Paths are relative to the repo root.
 - `../migrations/1762800000000-AuthTokenRotation.ts` — hand-written migration for the new token columns
 - `../migrations/1763000000000-AwardOnce.ts` — lifetime counter, `user_awards` ledger, award backfill from notifications
 - `../migrations/1763400000000-TemplateAndTokenForeignKeys.ts` — REF-14c: `FK_task_template_user`, `FK_task_template_project`, `FK_auth_token_user` (all CASCADE); `test/template-token-fks.int-spec.ts`
-- `streak.ts` — pure `computeStreak` (count and run start); `test/award-once*.int-spec.ts`, `test/jest-global-tz.ts` (TZ=UTC for jest)
+- `streak.ts` — pure `computeStreak` (count, run start, R6a `longest` over local dates), `STREAK_MILESTONES`, `nextMilestone`, `isLongestRun`; `test/award-once*.int-spec.ts`, `test/jest-global-tz.ts` (TZ=UTC for jest)
 - `client-ip.ts` — `getClientIp(req)` for audit records
 - `rate-limit/` — `ip.ts`, `client-key.ts`, `identifier-key.ts`, `rate-limits.ts` (throttler table), `rate-limit.decorator.ts`, `auth-throttler.guard.ts`, `rate-limit-config.module.ts` (SEC-09); `login-attempts.service.ts` (per-account login lockout) and `login-locked.filter.ts` (its 429 + `Retry-After`) (BUG-08)
 - `../user/identifier.ts` — shared email-like test and `normalizeEmail` (trim + lower-case, BUG-01) used by signup, login lookup and rate limiting
@@ -55,7 +55,7 @@ One line per source file. Paths are relative to the repo root.
 - `dto/create-focus-session.dto.ts` — bounds (`focusWindowOk`, after start, fits span); `focus-dto.spec.ts`
 
 ## task (`src/task/`)
-- `task.module.ts`, `task.controller.ts` — wiring and routes; services: `task.service.ts` (task writes), `task-query.service.ts`, `subtask.service.ts`, `task-status.service.ts`, `task-stats.service.ts`, `task-streak.service.ts`, `task-recurrence.service.ts`; `task-ids.ts`, `service-size.spec.ts`; R3a `task-completion.ts` (`completedAtOnCreate`, `completedAtSetSql`: `completedAt` follows the status) and `task-completion.spec.ts`
+- `task.module.ts`, `task.controller.ts` — wiring and routes; services: `task.service.ts` (task writes), `task-query.service.ts`, `subtask.service.ts`, `task-status.service.ts`, `task-stats.service.ts`, `task-streak.service.ts`, `task-recurrence.service.ts`; R6a `task-day.service.ts` (today, month), `local-days.ts` (+ `local-days.spec.ts`), `planned-day.ts` (planned/done SQL shared with the daily summary), `user-zone.ts` (`zoneFor`); `task-ids.ts`, `service-size.spec.ts`; R3a `task-completion.ts` (`completedAtOnCreate`, `completedAtSetSql`: `completedAt` follows the status) and `task-completion.spec.ts`
 - `taskGenerator.service.ts` — `TaskGeneratorService`: hourly `run()` (also at boot, not awaited) and `generateForTemplate(id)`; BUG-09a `recurrence-dates.ts` (pure window and rules) and `recurrence-dates.spec.ts`; `../migrations/1764100000000-RecurringOccurrences.ts` (`occurrenceDate`, `UQ_task_template_occurrence`, nullable `identityChangedAt`); `../../test/recurring-dates.int-spec.ts`, `recurring-occurrences-migration.int-spec.ts`
 - FEAT-09a shared tasks: `task-access.service.ts` — `TaskAccessService` (`assertCanUseTask`, `assertCanUseProject` via `ChatAccessService`, `assertAssignable`, `assertCanDelete`), pure `decideTaskAccess`, `rethrowAccess` and the fixed messages; `task-scope.ts` — the shared SQL `responsibleSql`/`responsibleIs`/`accessibleTo`/`myTasks`; `task-assign.service.ts` — `TaskAssignService` (`setAssignee`, `notifyAssignment`, after-commit `tasksChanged` / `notificationCreated`); `task-events.ts` — `TASKS_CHANGED`, `NOTIFICATION_CREATED`, pure `tasksEventRecipients`, `assignmentMessage`; `dto/set-assignee-dto.ts`; `task-access.spec.ts`; `../migrations/1763600000000-SharedTasks.ts`; `../../test/shared-tasks.int-spec.ts`, `shared-tasks-migration.int-spec.ts`
 - `models/taskInstance.entity.ts`, `taskSubInstance.entity.ts`, `taskTemplate.entity.ts` — task entities
@@ -118,13 +118,13 @@ One line per source file. Paths are relative to the repo root.
 ## common (`src/common/`)
 - `api-contract.ts` — canonical contract constants
 - `is-after-or-equal.ts` — class-validator `IsAfterOrEqual`
-- `local-time.ts` — R3a: `parseTz`/`TimeZonePipe` (IANA `tz`, default UTC, 400 otherwise), `localPeriods` (local Monday week and month as UTC instants), `zonedMidnight`; `local-time.spec.ts`
+- `local-time.ts` — R3a: `parseTz`/`TimeZonePipe` (IANA `tz`, default UTC, 400 otherwise), `localPeriods` (local Monday week and month as UTC instants), `zonedMidnight`; R6a `OptionalTimeZonePipe`, `userZone`, `addDays`, `dayBounds`, `weekdayShort`; `local-time.spec.ts`
 - `ids.ts` — REF-14b `newId(prefix)`: `<prefix>-<uuid v4>` for every business id (user, PRJ, task, generatedTask, TMP, subTask, notif); `ids.spec.ts`
 - `api-contract.spec.ts`, `body-dtos.spec.ts` — unit specs
 - `../app.setup.ts` — `configureApp()` (helmet, CORS, global ValidationPipe, `WsAdapter`)
 - `../auth/token-user.ts` — `toTokenUser()` allowlist; `../auth/decorators/auth-user-id.decorator.ts` — `@AuthUserId()`; `../auth/decorators/current-user.decorator.ts` — `@CurrentUser()`; `../auth/guards/self-param.guard.ts` — `SelfParam()` (the one id comparison); `../auth/guards/admin-only.guard.ts`; `../common/controller-identity.spec.ts` — scans controllers
 - `../auth/rehash-passwords.ts`, `../migrations/1762900000000-HashPlaintextPasswords.ts`, `../../scripts/rehash-plaintext-passwords.ts`, `../../scripts/export-contract.ts`
-- `../../test/` — `int-env.ts`, `int-db.ts`, `int-app.ts`, `int-auth.ts`, `authorization.int-spec.ts`, `api-contract.int-spec.ts`, `password-migration.int-spec.ts`, `catchup-migration.int-spec.ts`, `login-email-case.int-spec.ts` (BUG-01), `signup.int-spec.ts` (BUG-07 duplicate signup 409), `uuid-ids.int-spec.ts` (REF-14b), `fixtures/responses/`
+- `../../test/` — `int-env.ts`, `int-db.ts`, `int-app.ts`, `int-auth.ts`, `authorization.int-spec.ts`, `api-contract.int-spec.ts`, `password-migration.int-spec.ts`, `catchup-migration.int-spec.ts`, `login-email-case.int-spec.ts` (BUG-01), `signup.int-spec.ts` (BUG-07 duplicate signup 409), `uuid-ids.int-spec.ts` (REF-14b), `dashboard-days.int-spec.ts` (R6a local days, pinned clock), `fixtures/responses/`
 
 ## Root config
 - `package.json`, `tsconfig.json`, `nest-cli.json`, `codegraph.json`

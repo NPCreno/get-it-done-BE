@@ -33,12 +33,17 @@ Endpoint → implementing chain. All routes are under `/api`. "Guarded" means `A
 - `POST /api/focus-sessions {clientId, startedAt, endedAt, minutes, taskId?}` → `{status: 'success', data: {id, clientId, minutes, taskId, projectId, endedAt}}`, 201 when stored, 200 with the stored row when `clientId` was seen before (per user; the first answer wins). `startedAt`/`endedAt` ISO with a zone, `endedAt` after `startedAt`, at most 5 min ahead and 7 days back; `minutes` 1-180 and at most the span + 1. `taskId` must be a task the caller can use (`TaskAccessService.assertCanUseTask`, 404 `Task not found` otherwise); `projectId` is the task's. No rate-limit group (none fits; the plan adds no rule). Totals anywhere are the viewer's own sessions only
 
 ## Tasks (all guarded) → `TaskController` → `TaskService` (writes), `TaskQueryService`, `SubTaskService`, `TaskStatusService`, `TaskStatsService`, `TaskStreakService`, `TaskRecurrenceService`
-- R3a `completedAt` (timestamptz, nullable) on every task row: set when the task becomes Complete, kept while it stays Complete, cleared otherwise. Writers: `TaskStatusService.updateTaskStatus` (status route, MCP `set_task_status`), `TaskService.updateOne` (PATCH body), `TaskService.create` (created Complete). The streak, trend and heat map still read `updatedAt`
+- R3a `completedAt` (timestamptz, nullable) on every task row: set when the task becomes Complete, kept while it stays Complete, cleared otherwise. Writers: `TaskStatusService.updateTaskStatus` (status route, MCP `set_task_status`), `TaskService.updateOne` (PATCH body), `TaskService.create` (created Complete). R6a: the streak, trend, distribution and heat map read `completedAt` in local days
 - Create: `POST create`, `POST bulk-create`, `POST createSubTask`, `POST bulk-create-subtasks`
 - Read: `GET getTasksByUser/:user_id`, `GET getTasksByProj/:project_id`
 - Update: `PATCH :task_id`, `PATCH update-task-status/:task_id/status/:status`, `PATCH update-subtask-status/:taskSubInstance_id/status/:status` (status checked by `StatusValidationPipe`)
 - Delete: `DELETE :task_id`, `DELETE :task_id/hard`, `DELETE /subTask/:subTask_id`, `DELETE deleteRecurringTasks/:taskTemplate_id`
-- Analytics: `GET getDashboardData/:user_id`, `GET completion-trend/:user_id`, `GET task-distribution/:user_id`, `GET calendar-heatmap/:user_id`, `GET streak/:user_id`
+- Analytics: `GET getDashboardData/:user_id`, `GET completion-trend/:user_id`, `GET task-distribution/:user_id`, `GET calendar-heatmap/:user_id`, `GET streak/:user_id`, R6a `GET today/:user_id`, `GET month/:user_id`
+- R6a (board 18, roadmap Phase 4): completion time is `completedAt`; days are local (`tz`, else `users.timeZone`, else UTC; unknown `tz` 400) on streak, trend, distribution, heat map, today and month. `getDashboardData` reads no completion time (unchanged)
+  - `GET streak/:user_id?tz=` → `{status, message, data: {count, longest, isLongest, newMilestoneToday, nextMilestone}}`. `longest` = the longest run ever (>= count); `isLongest` = count > 0 and count >= longest; `newMilestoneToday` = a streak award (`user_awards` `streak:%`) created today, local; `nextMilestone` = the next streak threshold (1, 3, 7) above count, null after 7
+  - `GET today/:user_id?tz=` → `{status, data: {date, doneToday: [{task_id, title, completedAt}], doneCount, plannedCount}}`. `doneToday`: completed today (local), newest first, all of them; `plannedCount`: due today (local) or completed today, counted once (the daily summary's rule)
+  - `GET month/:user_id?month=YYYY-MM&tz=` → `{status, data: {month, days: [{date, count}], total, activeDays, bestDay}}`. `days` only where count > 0; `bestDay` the highest count, the earliest date on a tie, null when empty. 400 `month must be YYYY-MM.` (missing or bad), 400 `month can't be in the future.` (after the current local month)
+  - Same guard as the other analytics routes (`AuthorizeGuard` + `SelfParam('user_id')`: another user's id is 401)
 - Assign (FEAT-09a): `PATCH :task_id/assignee {assignee_id: string | null}` → `TaskAssignService.setAssignee` → `{status: 'success', data: <getTasksByUser row>}`
 
 ## Shared tasks (FEAT-09a) → `TaskAccessService` (one access check), `task-scope.ts` (shared SQL)
@@ -117,7 +122,7 @@ Auth: personal access token (`Bearer gid_pat_…`) or OAuth access token (`Beare
 | Tool | Hint | Services |
 |---|---|---|
 | `get_profile` | read-only | `UserService.findOne` |
-| `get_dashboard` (`from?`, `to?`, default today UTC) | read-only | `TaskStatsService.getDashboardData`, `TaskStreakService.getStreakCount` |
+| `get_dashboard` (`from?`, `to?`, default today in the stored zone, R6a) | read-only | `TaskStatsService.getDashboardData`, `TaskStreakService.getStreakCount` |
 | `list_notifications` (`unread_only?`, `limit?`) | read-only | `NotificationsService.list` |
 | `mark_notification_read` | idempotent | `NotificationsService.markRead` |
 | `list_tasks` (`status?`, `project_id?`, `due_from?`, `due_to?`, `search?`, `include_completed?`, `limit?`) | read-only | `TaskQueryService.listOwnTasks` (FEAT-09a: responsible + accessible; with `project_id` every task of that project), `subtaskCounts` |
