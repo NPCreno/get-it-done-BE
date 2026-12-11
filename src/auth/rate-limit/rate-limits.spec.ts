@@ -33,7 +33,7 @@ describe('throttler config (U4)', () => {
     for (const d of THROTTLER_DEFS) {
       if (d.name === 'bff-noip-1m') {
         expect([...d.groups].sort()).toEqual(
-          ['login', 'logout', 'refresh', 'signup'].sort(),
+          ['login', 'logout', 'refresh', 'signup', 'recover'].sort(),
         );
       } else {
         expect(d.groups).toHaveLength(1);
@@ -72,6 +72,7 @@ describe('throttler config (U4)', () => {
       'oauth-token-global-1m',
     ]);
     expect(running('oauthAuthorize')).toEqual(['oauth-authorize-user-1m']);
+    expect(running('recover')).toEqual(['recover-client-15m']);
   });
 
   it('login throttlers are backstops: new limits, no identifier or per-socket limit (BUG-08)', () => {

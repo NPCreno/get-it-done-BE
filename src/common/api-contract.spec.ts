@@ -12,6 +12,7 @@ import { CreateFocusSessionDto } from '../focus/dto/create-focus-session.dto';
 import { CreateUserDto } from '../user/dto/create-user-dto';
 import { UpdateUserDto } from '../user/dto/update-user-dto';
 import { ChangePasswordDto } from '../user/dto/account.dto';
+import { RecoverDto } from '../user/dto/recovery.dto';
 import { AddMemberDto } from '../chat/dto/add-member.dto';
 import { SendMessageDto } from '../chat/dto/send-message.dto';
 import { ListMessagesQueryDto } from '../chat/dto/list-messages-query.dto';
@@ -103,6 +104,7 @@ describe('API contract', () => {
     for (const [cls, prop] of [
       [CreateUserDto, 'password'],
       [ChangePasswordDto, 'newPassword'],
+      [RecoverDto, 'newPassword'],
     ] as const) {
       expect(constraint(cls, prop, 'minLength')).toBe(L.passwordMin);
       expect(constraint(cls, prop, 'maxLength')).toBe(L.passwordMax);
@@ -153,6 +155,34 @@ describe('API contract', () => {
     );
     expect(constraint(CreateFocusSessionDto, 'minutes', 'max')).toBe(
       API_CONTRACT.focus.minutesMax,
+    );
+  });
+
+  it('recovery codes: the numbers, messages and RecoverDto limits (FEAT-12a)', () => {
+    const R = API_CONTRACT.recovery;
+    expect(R.codesPerSet).toBe(10);
+    expect(R.codeLength).toBe(16);
+    expect(R.messages).toEqual({
+      recoverFailed: "That username or email and recovery code don't match.",
+      recoverLocked: 'Too many tries. Wait 15 minutes and try again.',
+    });
+    expect(R.fields).toEqual({
+      status: ['total', 'remaining', 'createdAt'],
+      createBody: ['currentPassword'],
+      created: ['codes', 'createdAt'],
+      recoverBody: ['identifier', 'code', 'newPassword'],
+      recovered: ['remaining'],
+    });
+    expect(constraint(RecoverDto, 'code', 'maxLength')).toBe(R.codeInputMax);
+    expect(constraint(RecoverDto, 'identifier', 'maxLength')).toBe(
+      R.identifierMax,
+    );
+    expect(R.codeInputMax).toBeGreaterThanOrEqual(19);
+    const props = getMetadataStorage()
+      .getTargetValidationMetadatas(RecoverDto, '', false, false)
+      .map((m) => m.propertyName);
+    expect([...new Set(props)].sort()).toEqual(
+      [...R.fields.recoverBody].sort(),
     );
   });
 
