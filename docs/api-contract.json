@@ -112,6 +112,9 @@
     "accountPreferencesUpdate": "/users/me/preferences",
     "accountPassword": "/users/me/password",
     "accountDelete": "/users/me/delete",
+    "accountRecoveryCodes": "/users/me/recovery-codes",
+    "accountRecoveryCodesCreate": "/users/me/recovery-codes",
+    "authRecover": "/auth/recover",
     "tasksStreak": "/tasks/streak/:user_id",
     "tasksToday": "/tasks/today/:user_id",
     "tasksMonth": "/tasks/month/:user_id",
@@ -499,6 +502,38 @@
       "deleted": [
         "deletedAt",
         "purgeAfter"
+      ]
+    }
+  },
+  "recovery": {
+    "codesPerSet": 10,
+    "codeLength": 16,
+    "codeInputMax": 32,
+    "identifierMax": 200,
+    "messages": {
+      "recoverFailed": "That username or email and recovery code don't match.",
+      "recoverLocked": "Too many tries. Wait 15 minutes and try again."
+    },
+    "fields": {
+      "status": [
+        "total",
+        "remaining",
+        "createdAt"
+      ],
+      "createBody": [
+        "currentPassword"
+      ],
+      "created": [
+        "codes",
+        "createdAt"
+      ],
+      "recoverBody": [
+        "identifier",
+        "code",
+        "newPassword"
+      ],
+      "recovered": [
+        "remaining"
       ]
     }
   },

@@ -1,0 +1,186 @@
+/**
+ * FEAT-12a RecoveryCodes migration on production's shape (every migration
+ * through MonthReviewSeen): the schema the current entities describe minus
+ * the recovery_codes table, with the earlier migrations recorded as run.
+ * Exactly one migration runs, a second run does nothing, synchronize finds
+ * no drift, no user row changes, the FK cascades, and up -> down -> up
+ * works. Uses its own DB.
+ */
+import { BASE_URL } from './int-env';
+import { readdirSync } from 'fs';
+import { join } from 'path';
+import { DataSource, MigrationInterface } from 'typeorm';
+import { resetDatabase } from './int-db';
+import { RecoveryCodes1764300000000 } from '../src/migrations/1764300000000-RecoveryCodes';
+
+const DB = 'getitdone_test_recovery_codes_migration';
+const URL = `${BASE_URL}/${DB}`;
+const ENTITIES = [join(__dirname, '../src/**/*.entity.ts')];
+const MIGRATIONS_DIR = join(__dirname, '../src/migrations');
+const NAME = 'RecoveryCodes1764300000000';
+const HASH = 'a'.repeat(64);
+
+function allMigrations(): (new () => MigrationInterface)[] {
+  return readdirSync(MIGRATIONS_DIR)
+    .filter((f) => f.endsWith('.ts') && !f.endsWith('.d.ts'))
+    .sort()
+    .map((f) => {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const mod = require(join(MIGRATIONS_DIR, f)) as Record<string, unknown>;
+      return Object.values(mod).find(
+        (v) => typeof v === 'function',
+      ) as new () => MigrationInterface;
+    });
+}
+
+describe('RecoveryCodes migration (FEAT-12a)', () => {
+  let ds: DataSource;
+  const all = allMigrations();
+  const migrations = all.slice(
+    0,
+    all.findIndex((M) => new M().name === NAME) + 1,
+  );
+  const drift = async () =>
+    (await ds.driver.createSchemaBuilder().log()).upQueries.map((q) => q.query);
+  const tableExists = async () =>
+    (
+      await ds.query(
+        `SELECT count(*)::int AS n FROM information_schema.tables
+          WHERE table_name = 'recovery_codes'`,
+      )
+    )[0].n === 1;
+
+  beforeEach(async () => {
+    await resetDatabase(BASE_URL, DB);
+    const sync = new DataSource({
+      type: 'postgres',
+      url: URL,
+      entities: ENTITIES,
+      synchronize: true,
+    });
+    await sync.initialize();
+    await sync.destroy();
+
+    ds = new DataSource({
+      type: 'postgres',
+      url: URL,
+      entities: ENTITIES,
+      migrations,
+      migrationsTransactionMode: 'all',
+    });
+    await ds.initialize();
+    // Production today: no recovery_codes table.
+    await ds.query('DROP TABLE "recovery_codes"');
+    await ds.query(`CREATE TABLE "migrations" (
+      "id" SERIAL PRIMARY KEY, "timestamp" bigint NOT NULL, "name" varchar NOT NULL)`);
+    for (const M of migrations.filter((m) => new m().name !== NAME)) {
+      const name = new M().name as string;
+      await ds.query(
+        `INSERT INTO "migrations" ("timestamp", "name") VALUES ($1, $2)`,
+        [name.match(/(\d{13})$/)![1], name],
+      );
+    }
+    await ds.query(`INSERT INTO users (fullname, user_id, username, email, password, tier)
+      VALUES ('U', 'U', 'u', 'u@example.com', 'x', 'free'),
+             ('V', 'V', 'v', 'v@example.com', 'x', 'free')`);
+  });
+  afterEach(async () => {
+    if (ds?.isInitialized) await ds.destroy();
+  });
+
+  it('RM1 exactly one migration runs; a second run does nothing; no drift', async () => {
+    expect(new migrations[migrations.length - 1]().name).toBe(NAME);
+    expect(await drift()).not.toEqual([]);
+    const ran = await ds.runMigrations();
+    expect(ran.map((m) => m.name)).toEqual([NAME]);
+    expect(await ds.runMigrations()).toEqual([]);
+    expect(await drift()).toEqual([]);
+  });
+
+  it('RM2 columns, defaults, index; cascades with the user; users unchanged', async () => {
+    await ds.runMigrations();
+    expect(
+      await ds.query(
+        `SELECT column_name, data_type, character_maximum_length, is_nullable, column_default
+           FROM information_schema.columns
+          WHERE table_name = 'recovery_codes' ORDER BY ordinal_position`,
+      ),
+    ).toEqual([
+      {
+        column_name: 'id',
+        data_type: 'uuid',
+        character_maximum_length: null,
+        is_nullable: 'NO',
+        column_default: 'gen_random_uuid()',
+      },
+      {
+        column_name: 'user_id',
+        data_type: 'character varying',
+        character_maximum_length: null,
+        is_nullable: 'NO',
+        column_default: null,
+      },
+      {
+        column_name: 'codeHash',
+        data_type: 'character',
+        character_maximum_length: 64,
+        is_nullable: 'NO',
+        column_default: null,
+      },
+      {
+        column_name: 'usedAt',
+        data_type: 'timestamp with time zone',
+        character_maximum_length: null,
+        is_nullable: 'YES',
+        column_default: null,
+      },
+      {
+        column_name: 'createdAt',
+        data_type: 'timestamp with time zone',
+        character_maximum_length: null,
+        is_nullable: 'NO',
+        column_default: 'now()',
+      },
+    ]);
+    expect(
+      (
+        await ds.query(
+          `SELECT indexdef FROM pg_indexes WHERE indexname = 'IDX_recovery_code_user_hash'`,
+        )
+      )[0].indexdef,
+    ).toContain('(user_id, "codeHash")');
+    await ds.query(
+      `INSERT INTO recovery_codes (user_id, "codeHash") VALUES ('U', $1), ('V', $1)`,
+      [HASH],
+    );
+    await ds.query(`DELETE FROM users WHERE user_id = 'U'`);
+    expect(
+      await ds.query(`SELECT user_id FROM recovery_codes ORDER BY user_id`),
+    ).toEqual([{ user_id: 'V' }]);
+    expect((await ds.query(`SELECT count(*)::int AS n FROM users`))[0].n).toBe(
+      1,
+    );
+  });
+
+  it('RM3 up -> down -> up; up() twice is safe', async () => {
+    await ds.runMigrations();
+    await ds.undoLastMigration();
+    expect(await tableExists()).toBe(false);
+    expect((await ds.runMigrations()).map((m) => m.name)).toEqual([NAME]);
+    expect(await tableExists()).toBe(true);
+    await ds.query(
+      `INSERT INTO recovery_codes (user_id, "codeHash") VALUES ('V', $1)`,
+      [HASH],
+    );
+    const runner = ds.createQueryRunner();
+    try {
+      await new RecoveryCodes1764300000000().up(runner);
+    } finally {
+      await runner.release();
+    }
+    expect(
+      (await ds.query(`SELECT count(*)::int AS n FROM recovery_codes`))[0].n,
+    ).toBe(1);
+    expect(await drift()).toEqual([]);
+  });
+});

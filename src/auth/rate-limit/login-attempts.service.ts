@@ -15,12 +15,12 @@ export function lockoutMessage(retryAfterSeconds: number): string {
 
 /** 429 for a locked account. LoginLockedFilter adds the Retry-After header. */
 export class LoginLockedException extends HttpException {
-  constructor(readonly retryAfterSeconds: number) {
+  constructor(
+    readonly retryAfterSeconds: number,
+    message: string = lockoutMessage(retryAfterSeconds),
+  ) {
     super(
-      {
-        statusCode: HttpStatus.TOO_MANY_REQUESTS,
-        message: lockoutMessage(retryAfterSeconds),
-      },
+      { statusCode: HttpStatus.TOO_MANY_REQUESTS, message },
       HttpStatus.TOO_MANY_REQUESTS,
     );
   }
@@ -49,12 +49,20 @@ export class LoginAttemptsService {
   private readonly log = new Logger('rate-limit');
   private readonly entries = new Map<string, Entry>();
 
+  /** The one log line of a refused attempt (never the key). */
+  protected readonly lockLogLine: string = 'login lockout';
+
+  /** The 429 for a locked key. */
+  protected lockedError(seconds: number): LoginLockedException {
+    return new LoginLockedException(seconds);
+  }
+
   /** Throws LoginLockedException when the key is locked. */
   assertNotLocked(key: string): void {
     const seconds = this.lockedForSeconds(key);
     if (seconds > 0) {
-      this.log.warn('login lockout');
-      throw new LoginLockedException(seconds);
+      this.log.warn(this.lockLogLine);
+      throw this.lockedError(seconds);
     }
   }
 

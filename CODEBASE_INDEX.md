@@ -23,7 +23,7 @@ One line per source file. Paths are relative to the repo root.
 - `../migrations/1763400000000-TemplateAndTokenForeignKeys.ts` — REF-14c: `FK_task_template_user`, `FK_task_template_project`, `FK_auth_token_user` (all CASCADE); `test/template-token-fks.int-spec.ts`
 - `streak.ts` — pure `computeStreak` (count, run start, R6a `longest` over local dates), `STREAK_MILESTONES`, `nextMilestone`, `isLongestRun`; `test/award-once*.int-spec.ts`, `test/jest-global-tz.ts` (TZ=UTC for jest)
 - `client-ip.ts` — `getClientIp(req)` for audit records
-- `rate-limit/` — `ip.ts`, `client-key.ts`, `identifier-key.ts`, `rate-limits.ts` (throttler table), `rate-limit.decorator.ts`, `auth-throttler.guard.ts`, `rate-limit-config.module.ts` (SEC-09); `login-attempts.service.ts` (per-account login lockout) and `login-locked.filter.ts` (its 429 + `Retry-After`) (BUG-08)
+- `rate-limit/` — `ip.ts`, `client-key.ts`, `identifier-key.ts`, `rate-limits.ts` (throttler table), `rate-limit.decorator.ts`, `auth-throttler.guard.ts`, `rate-limit-config.module.ts` (SEC-09); `login-attempts.service.ts` (per-account login lockout) and `login-locked.filter.ts` (its 429 + `Retry-After`) (BUG-08); FEAT-12a `recover-attempts.service.ts` (`RecoverAttemptsService`: the same lockout, its own counters and message)
 - `../user/identifier.ts` — shared email-like test and `normalizeEmail` (trim + lower-case, BUG-01) used by signup, login lookup and rate limiting
 - `guards/authorize.guard.ts` — Bearer JWT guard
 - `verify-access-token.ts` — `verifyAccessToken()`, the access-token check shared by `AuthorizeGuard` and the chat gateway
@@ -41,6 +41,7 @@ One line per source file. Paths are relative to the repo root.
 - RD-1a: `../migrations/1763800000000-AppTheme.ts` (nullable `appTheme`); `../../test/app-theme.int-spec.ts`, `app-theme-migration.int-spec.ts`
 - RD-3a: `user.service.ts` `LoginResponseData` (token pair + `appearance`); `../../test/login-appearance.int-spec.ts`
 - R4a: `account.controller.ts` (`/api/users/me/preferences|password|delete`), `account.service.ts` (`AccountService`), `account-maintenance.service.ts` (hourly 30-day purge), `dto/account.dto.ts`; `../auth/decorators/token-family.decorator.ts`; `../migrations/1764000000000-R4NotificationPreferences.ts`; `../../test/account.int-spec.ts`, `r4-migration.int-spec.ts`
+- FEAT-12a recovery codes: `recovery-codes.service.ts` (`RecoveryCodesService`: status, create, recover), `recovery.controller.ts` (`RecoveryController`, public `POST api/auth/recover`), `account.controller.ts` (`GET`/`POST api/users/me/recovery-codes`), `dto/recovery.dto.ts`, `models/recovery-code.entity.ts` (`RecoveryCodeEntity`, table `recovery_codes`); `../auth/recovery-code.ts` (generate, format, normalize, SHA-256; `recovery-code.spec.ts`); `../migrations/1764300000000-RecoveryCodes.ts`; `../../test/recovery-codes.int-spec.ts`, `recovery-codes-migration.int-spec.ts`
 - RD-5a: `monthReviewSeen` (entity, `UpdatePreferencesDto`, `AccountService` future check, `AccountService.now`); `../migrations/1764200000000-MonthReviewSeen.ts`; `../../test/month-review-seen-migration.int-spec.ts`
 
 ## projects (`src/projects/`)

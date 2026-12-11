@@ -105,6 +105,14 @@ export const API_CONTRACT = {
     accountPassword: '/users/me/password',
     // R4a: POST {password} -> 200 {status, data: account.fields.deleted}; then log out
     accountDelete: '/users/me/delete',
+    // FEAT-12a: GET -> {status, data: recovery.fields.status}; never codes
+    accountRecoveryCodes: '/users/me/recovery-codes',
+    // FEAT-12a: POST recovery.fields.createBody -> 201 {status, data: recovery.fields.created}
+    accountRecoveryCodesCreate: '/users/me/recovery-codes',
+    // FEAT-12a: public, called only by the FE server route with the attested
+    // client IP (like signup). POST recovery.fields.recoverBody ->
+    // 200 {status, data: recovery.fields.recovered}
+    authRecover: '/auth/recover',
     // R6a: GET ?tz= -> {status, message, data: dashboard.fields.streak}
     tasksStreak: '/tasks/streak/:user_id',
     // R6a: GET ?tz= -> {status, data: dashboard.fields.today}; RD-5a adds leftToday
@@ -451,6 +459,40 @@ export const API_CONTRACT = {
       passwordChanged: ['passwordChangedAt', 'otherSessionsEnded'],
       deleteBody: ['password'],
       deleted: ['deletedAt', 'purgeAfter'],
+    },
+  },
+  /**
+   * Recovery codes (FEAT-12a): reset a forgotten password without email.
+   * A set is codesPerSet one-time codes, shown once (the create response is
+   * the only time codes leave the server). A code is codeLength characters
+   * of Crockford base32, shown as XXXX-XXXX-XXXX-XXXX; the server ignores
+   * case, spaces and dashes and reads O as 0 and I/L as 1. Creating a set
+   * needs the current password (400 "Your current password isn't right.",
+   * 429 after 10 password checks in 15 minutes) and ends the old set.
+   * Recover: `identifier` is a username or an email (one with `@` is an
+   * email), trimmed; `newPassword` follows the signup rules. Every failure
+   * (unknown or deleted account, wrong, used or no code) is 400
+   * messages.recoverFailed; 5 failures in 15 minutes for one identifier lock
+   * it for 15 minutes (429 messages.recoverLocked + Retry-After), and 10
+   * requests in 15 minutes per client are 429 too. A success uses the code,
+   * sets the password, ends every session and adds a notification.
+   */
+  recovery: {
+    codesPerSet: 10,
+    codeLength: 16,
+    codeInputMax: 32,
+    identifierMax: 200,
+    messages: {
+      recoverFailed: "That username or email and recovery code don't match.",
+      recoverLocked: 'Too many tries. Wait 15 minutes and try again.',
+    },
+    fields: {
+      // createdAt: ISO of the current set, null when there is none
+      status: ['total', 'remaining', 'createdAt'],
+      createBody: ['currentPassword'],
+      created: ['codes', 'createdAt'],
+      recoverBody: ['identifier', 'code', 'newPassword'],
+      recovered: ['remaining'],
     },
   },
   /**
