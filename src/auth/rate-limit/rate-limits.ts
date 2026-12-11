@@ -211,9 +211,28 @@ export const THROTTLER_DEFS: ThrottlerDef[] = [
     limit: 10,
     ttl: 15 * MIN,
   },
+  // FEAT-12a: password recovery (public, through the BFF like signup). Per
+  // attested client 10 per 15 minutes; unattested callers share one bucket.
+  // The main limit is the per-identifier lockout (RecoverAttemptsService).
+  {
+    name: 'recover-client-15m',
+    groups: ['recover'],
+    tracker: 'client',
+    runsFor: 'attested',
+    limit: 10,
+    ttl: 15 * MIN,
+  },
+  {
+    name: 'recover-unattested-15m',
+    groups: ['recover'],
+    tracker: 'unattested',
+    runsFor: 'unattested',
+    limit: 10,
+    ttl: 15 * MIN,
+  },
   {
     name: 'bff-noip-1m',
-    groups: ['login', 'refresh', 'logout', 'signup'],
+    groups: ['login', 'refresh', 'logout', 'signup', 'recover'],
     tracker: 'bff-noip',
     runsFor: 'noip',
     limit: 300,

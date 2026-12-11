@@ -80,7 +80,7 @@ const toDto = (r: PrefRow): PreferencesDto => ({
 });
 
 /** First rows of an UPDATE ... RETURNING (pg: [rows, affected]). */
-function updatedRows<T>(result: unknown): T[] {
+export function updatedRows<T>(result: unknown): T[] {
   const r = result as unknown[];
   return (Array.isArray(r[0]) ? r[0] : r) as T[];
 }

@@ -13,6 +13,11 @@ import { TokenFamily } from 'src/auth/decorators/token-family.decorator';
 import { RateLimit } from 'src/auth/rate-limit/rate-limit.decorator';
 import { AccountService, PreferencesDto } from './account.service';
 import {
+  RecoveryCodesService,
+  RecoveryCodesStatus,
+} from './recovery-codes.service';
+import { CreateRecoveryCodesDto } from './dto/recovery.dto';
+import {
   ChangePasswordDto,
   DeleteAccountDto,
   UpdatePreferencesDto,
@@ -25,7 +30,10 @@ import {
 @Controller('api/users/me')
 @UseGuards(AuthorizeGuard)
 export class AccountController {
-  constructor(private readonly account: AccountService) {}
+  constructor(
+    private readonly account: AccountService,
+    private readonly recovery: RecoveryCodesService,
+  ) {}
 
   @Get('preferences')
   async getPreferences(
@@ -72,6 +80,30 @@ export class AccountController {
     return {
       status: 'success' as const,
       data: await this.account.deleteSelf(userId, dto),
+    };
+  }
+
+  /** FEAT-12a: counts only, never codes. */
+  @Get('recovery-codes')
+  async recoveryCodes(
+    @AuthUserId() userId: string,
+  ): Promise<{ status: 'success'; data: RecoveryCodesStatus }> {
+    return {
+      status: 'success',
+      data: await this.recovery.status(userId),
+    };
+  }
+
+  /** FEAT-12a: a new set (the old one stops working); the only time codes are sent. */
+  @RateLimit('accountPassword')
+  @Post('recovery-codes')
+  async createRecoveryCodes(
+    @AuthUserId() userId: string,
+    @Body() dto: CreateRecoveryCodesDto,
+  ) {
+    return {
+      status: 'success' as const,
+      data: await this.recovery.create(userId, dto),
     };
   }
 }
