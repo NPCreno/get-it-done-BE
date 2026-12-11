@@ -100,6 +100,11 @@ PostgreSQL through TypeORM (production: Neon). `synchronize` is on only when `DA
 - A template is expanded into instances for a rolling 31-day window of local calendar dates in the owner's `user.timeZone` (UTC when unset), each due 23:59 local. The date rules are pure (`src/task/recurrence-dates.ts`, on R3a's `local-time.ts`); `TaskGeneratorService` does the I/O.
 - `task_instance_entity.occurrenceDate` with the unique partial index `UQ_task_template_occurrence` makes generation idempotent: inserts use `ON CONFLICT DO NOTHING`, so the hourly cron, the boot run (not awaited, so a Render wake is not delayed) and a recurring create (its own template only) can overlap. Because Render sleeps, the window (not the cron) is what keeps month ends covered.
 
+## Password recovery codes (FEAT-12a)
+- No email provider yet, so a forgotten password is reset with one-time recovery codes the user created while signed in. 80 random bits (Crockford base32) need no slow hash: `recovery_codes."codeHash"` is SHA-256 of the normalized code, so a recover attempt is one cheap lookup. bcrypt runs only on success (the new password).
+- `POST /api/auth/recover` is public and reached through the FE BFF with the attested client IP, so the `recover` throttler is per client; the main brake is a per-identifier lockout (`RecoverAttemptsService`, a `LoginAttemptsService` subclass with its own in-memory counters, one instance like the other limiters). Every failure is the same 400 after the same queries, so the answer says nothing about whether an account exists.
+- A recover ends every refresh session (no family is kept) in the same transaction as the password change. Email reset (FEAT-02) is a later, separate path.
+
 ## Notification preferences and server-made notifications (R4a)
 - The process runs in UTC (`src/utc.ts`, first import of `main.ts` and `data-source.ts`): `timestamp` columns hold UTC wall time and `pg` reads them with the process zone.
 - `users` gains three switches (default on), `notifyWeeklyRecap` (stored only), `timeZone` and `passwordChangedAt`, all `select: false` so older responses keep their shape; `AccountService` reads them with SQL.
