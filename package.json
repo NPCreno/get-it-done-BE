@@ -24,6 +24,8 @@
     "db:dump": "bash scripts/db-dump.sh",
     "db:restore": "bash scripts/db-restore.sh",
     "db:pull": "bash scripts/db-pull.sh",
+    "db:sync": "bash scripts/db-sync.sh",
+    "db:sync:dump": "bash scripts/db-sync.sh --dump",
     "test": "jest",
     "test:int": "jest --config test/jest-int.json --runInBand",
     "test:watch": "jest --watch",

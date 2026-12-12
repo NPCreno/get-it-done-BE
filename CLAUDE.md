@@ -153,13 +153,28 @@ Business ids (`user_id`, `project_id`, `task_id`, `taskTemplate_id`, `taskSubIns
 - Migrations are hand-written (`src/migrations/`); prod's schema is not what `migration:generate` assumes, so do not use it. They run on every Render start through `npm run start:render` (compiled, `node node_modules/typeorm/cli.js migration:run -d dist/data-source.js`); locally `npm run migration:run`, `migration:revert` and `migration:show` do the same after `nest build` (OPS-05: ts-node could not resolve the `src/...` paths). `src/data-source.ts` serves the TypeORM CLI. All pending migrations share one transaction
 
 ## Local database
-Postgres 17 runs in Docker (`docker-compose.dev.yml`, database only; the app runs natively with `pnpm start:dev`). It listens on `127.0.0.1:5433` because 5432 is often taken by a native Postgres. Defaults: user `postgres`, password `dev`, database `getitdone` (override with `POSTGRES_*` in `.env`).
-- `pnpm db:up` / `pnpm db:down` — start / stop the container
-- `pnpm db:logs`, `pnpm db:psql` — logs, psql shell
-- `pnpm db:dump` — back up the local DB to `db_dumps/local_<timestamp>.dump`
-- `pnpm db:restore [file]` — replace the local DB with a dump (newest in `db_dumps/` by default)
-- `pnpm db:pull [label]` — read-only `pg_dump` of the database in `SOURCE_DATABASE_URL` (set in gitignored `scripts/.env.dump`), for example Neon
-- The scripts are bash: run them from Git Bash or WSL. Dumps hold real data and are gitignored; delete them when done. Never point `DATABASE_SYNCHRONIZE=true` at a shared database
+Two Docker setups, both Postgres 17 on `127.0.0.1:${POSTGRES_PORT:-5433}` (5432 is often taken by a native Postgres). Run only one at a time: they share the port. Settings come from `.env` (`POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT`); copy `.env.example` to `.env` first.
+- Full stack, `docker-compose.yml`: Postgres (volume `pgdata17`) plus the backend container on `127.0.0.1:8000`. `docker compose up -d --build`; `docker compose down` to stop. `POSTGRES_PASSWORD` is required. The backend reaches the database by service name (`postgres:5432`); compose sets that `DATABASE_URL` itself
+- Database only, `docker-compose.dev.yml`: the app runs natively with `npm run start:dev`. Password defaults to `dev`
+- `npm run db:up` / `npm run db:down` — start / stop the database-only container
+- `npm run db:logs`, `npm run db:psql` — logs, psql shell (database-only setup)
+
+Loading data:
+- `npm run db:sync` — full stack: pull a fresh dump from Neon, restore it, restart the backend. The usual way to get real data locally
+- `npm run db:sync:dump [-- file]` — full stack: restore the newest dump in `db_dumps/` (or that file) without touching Neon
+- `npm run db:pull [label]` — read-only `pg_dump` of `SOURCE_DATABASE_URL` into `db_dumps/<label>_<timestamp>.dump`
+- `npm run db:restore [file]` / `npm run db:dump` — replace / back up the local database. They target `docker-compose.dev.yml` unless `DB_COMPOSE_FILE=docker-compose.yml` is set (`db:sync` sets it)
+
+The Neon source:
+- `SOURCE_DATABASE_URL` lives in `scripts/.env.dump` (gitignored; template in `scripts/.env.dump.example`), or in the environment. Use Neon's direct host, not `-pooler`, with `sslmode=require`
+- The file is read as plain text, never sourced: Neon URLs contain `&` (`channel_binding=require`). Keep it that way when editing `scripts/db-pull.sh`
+- Neon is only read (`pg_dump`). Restores replace the local database. Never point a restore or `DATABASE_SYNCHRONIZE=true` at a shared database
+
+Notes:
+- The scripts are bash: macOS and Linux as is, Windows through WSL or Git Bash. `.gitattributes` keeps `*.sh` on LF
+- Dumps hold real data and are gitignored and dockerignored; delete them when done
+- After restoring a dump older than the code, restart the backend so synchronize (local) or `npm run migration:run` brings the schema up to date
+- Local JWT secrets differ from production: restored users sign in again with their passwords
 
 ## API contract and validation
 - `src/common/api-contract.ts` is the canonical contract (enums, limits, patterns). DTO decorators import it. `pnpm contract:export` writes `docs/api-contract.json`, which the FE vendors (`contract:sync` in the FE repo). Changed the contract: export, then sync

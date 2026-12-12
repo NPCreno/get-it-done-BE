@@ -2,7 +2,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-if [ -f scripts/.env.dump ]; then set -a; . scripts/.env.dump; set +a; fi
+# Read the value as plain text, not shell code: Neon URLs contain "&", which the
+# shell would treat as "run in the background" if the file were sourced.
+if [ -z "${SOURCE_DATABASE_URL:-}" ] && [ -f scripts/.env.dump ]; then
+  SOURCE_DATABASE_URL="$(sed -n 's/^SOURCE_DATABASE_URL=//p' scripts/.env.dump | tail -n 1 | tr -d '\r')"
+  SOURCE_DATABASE_URL="${SOURCE_DATABASE_URL#[\"\']}"
+  SOURCE_DATABASE_URL="${SOURCE_DATABASE_URL%[\"\']}"
+fi
 : "${SOURCE_DATABASE_URL:?Set SOURCE_DATABASE_URL (env or scripts/.env.dump)}"
 
 LABEL="${1:-neon}"
