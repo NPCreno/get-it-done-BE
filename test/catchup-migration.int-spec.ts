@@ -70,6 +70,8 @@ async function seedProductionShape(
   await ds.query(
     'DROP TABLE "oauth_tokens", "oauth_codes", "oauth_grants", "oauth_clients"',
   );
+  // FEAT-01a password_reset_tokens postdates production (PasswordResetTokens).
+  await ds.query('DROP TABLE "password_reset_tokens"');
   // REF-14c: production has no foreign keys on templates and token rows.
   await ds.query(`ALTER TABLE "task_template_entity"
     DROP CONSTRAINT "FK_task_template_user",

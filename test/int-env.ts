@@ -12,6 +12,10 @@ process.env.FRONTEND_URL = 'http://localhost:3000';
 delete process.env.RENDER_EXTERNAL_URL;
 process.env.PUBLIC_API_URL = 'http://localhost:8000';
 delete process.env.JWT_REFRESH_EXPIRATION;
+// FEAT-02a: never send real mail from tests. Empty (not deleted) so a local
+// .env with BREVO_API_KEY cannot fill them in again (dotenv keeps set keys).
+process.env.BREVO_API_KEY = '';
+process.env.MAIL_FROM = '';
 delete process.env.JWT_REFRESH_EXPIRATION_SHORT;
 
 export const BASE_URL =

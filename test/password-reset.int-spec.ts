@@ -75,7 +75,7 @@ describe('password reset (FEAT-01a)', () => {
     expect(res.status).toBe(200);
     expect(typeof res.body.data.passwordChangedAt).toBe('string');
 
-    expect((await login(u.username, 'newpass99')).status).toBe(200);
+    expect((await login(u.username, 'newpass99')).status).toBe(201);
     expect((await login(u.username, u.password)).status).toBe(401);
     const refreshed = await request(server())
       .post('/api/auth/refresh')
