@@ -65,3 +65,8 @@ __tests__/
 
 # Yarn Integrity file
 .yarn-integrity
+
+# Database dumps and source credentials (may hold real data; never bake into the image)
+db_dumps/
+*.dump
+scripts/.env.dump
