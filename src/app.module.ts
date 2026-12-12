@@ -16,9 +16,11 @@ import { TokensModule } from './tokens/tokens.module';
 import { McpModule } from './mcp/mcp.module';
 import { OAuthModule } from './oauth/oauth.module';
 import { FocusModule } from './focus/focus.module';
+import { MailModule } from './mail/mail.module';
 @Module({
   imports: [
     RateLimitModule,
+    MailModule,
     ScheduleModule.forRoot(),
     ConfigModule.forRoot({ isGlobal: true }),
     TypeOrmModule.forRoot({

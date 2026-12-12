@@ -176,6 +176,24 @@ Notes:
 - After restoring a dump older than the code, restart the backend so synchronize (local) or `npm run migration:run` brings the schema up to date
 - Local JWT secrets differ from production: restored users sign in again with their passwords
 
+## Email (FEAT-02a, `src/mail/`)
+- Callers inject the abstract `Mailer` (global `MailModule`) and call `send({ to, subject, text, html })`. Always pass both bodies
+- `BrevoMailer` when `BREVO_API_KEY` and `MAIL_FROM` are both set: plain `fetch` to `POST https://api.brevo.com/v3/smtp/email` (`api-key` header), 10 s timeout, any 2xx is success. No SDK
+- `LogMailer` otherwise (local, tests): nothing is sent; outside tests the plain-text body is logged so local reset links can be followed. Tests read `LogMailer.sent`
+- Failures are `MailSendError` (`reason: http | timeout | network`, `status`). Its message never holds the recipient, the key or the response body. Never log an address, token or link from production code
+- Templates: `src/mail/templates/letter/*.html` + `.txt`, the "Letter" design from the Get It Done transactional-emails canvas, used byte for byte. Change them in the design, then copy them in unchanged; never hand-edit the Outlook (`<!--[if mso]>`) or `gd-*` dark-mode parts. `renderTemplate(name, values)` fills plain `{{name}}` placeholders (HTML values escaped, text not) and throws on a missing value or a leftover `{{`. `nest-cli.json` copies them into `dist` (assets). Brevo gets finished `htmlContent` + `textContent`, never Brevo `params`
+- Sender: `Get It Done <getitdone.tasks@gmail.com>`, verified in Brevo (free plan, 300 emails a day). No own domain yet, so mail can land in spam; user-facing copy should say to check spam
+- Brevo keys: only an API v3 key (`xkeysib-`) works here; SMTP keys and the MCP key are rejected at boot
+
+## Password reset (FEAT-01a, `src/user/password-reset/`)
+- Lives in `UserModule` on purpose: it clears the login lockout, and `LoginAttemptsService` is in memory per provider, so it must be the same instance login uses
+- Links: `gid_prt_<prefix>_<secret>` (built like a PAT: 10-character prefix in clear, sha256 of the secret stored), table `password_reset_tokens` (migration `1764300000000-PasswordResetTokens`). 30 minutes, single use; a new link marks older unused ones used. The email links to `FRONTEND_URL/reset-password#token=...`: the token is in the fragment, so it never reaches a server log or a Referer
+- `forgot`: the same 202 body for any email; the reset email is sent in the background (never awaited), so neither the body nor the timing depends on the account or on Brevo. Deleted accounts get nothing. More than 3 links an hour for one account send nothing (same answer)
+- `reset`: one 400 message for unknown, malformed, tampered, used, replaced or expired links. Sets the password (bcrypt 12, signup rules) and `passwordChangedAt`, marks the account's links used, ends every login session (`revokeOtherSessions` with no family), clears the login lockout for the email and username, and sends a "password changed" email. Personal access tokens and OAuth grants stay
+- Rate limits: groups `passwordForgot` (5/h and 20/day per attested IP, 20/h unattested site-wide) and `passwordReset` (10/h per attested IP, 30/h unattested), plus the shared `bff-noip-1m`
+- Hourly cron deletes links expired more than a day ago. Log user ids and prefixes only, never an address, token, hash or link
+- Emails: `password-reset.emails.ts` fills the designed templates (subjects live there); `changedAt` is formatted in the user's `timeZone` ("13 Dec 2026, 3:04 pm", UTC with a label when unset)
+
 ## API contract and validation
 - `src/common/api-contract.ts` is the canonical contract (enums, limits, patterns). DTO decorators import it. `pnpm contract:export` writes `docs/api-contract.json`, which the FE vendors (`contract:sync` in the FE repo). Changed the contract: export, then sync
 - `API_CONTRACT.routes` holds paths the FE calls; `routes.spec.ts` ties them to the controller; changing one means export, then sync.
@@ -214,13 +232,15 @@ Notes:
 
 ## Environment
 Validated at boot by `src/config/env.validation.ts` (`validateEnv`, called in `main.ts` before `AppModule` is loaded; any error prints the variable names and rules, never values, and exits 1). The migration CLI (`data-source.ts`) checks `DATABASE_URL` with the same `checkDatabaseUrl`. Required: `DATABASE_URL`, `JWT_SECRET`, `JWT_REFRESH_SECRET`, `JWT_ACCESS_EXPIRATION`. Expiries need a unit (`15m`, `3600s`; a bare number is milliseconds to jsonwebtoken). Strict: `DATABASE_SYNCHRONIZE` is exactly `true`/`false`; `PORT` 1-65535; `REFRESH_REUSE_GRACE_SECONDS` 0-3600. `NODE_ENV` is `development|test|production` (default `development` locally, but required when `RENDER` (set by Render on every service), `RAILWAY_ENVIRONMENT_NAME` or `RAILWAY_PROJECT_ID` is present). Production-only: `FRONTEND_URL` required, an origin only and not local (`FRONTEND_URL_ALLOW_LOCAL=true` opts out for a smoke test), and `DATABASE_SYNCHRONIZE=true` is an error; secrets under 32 characters or equal only warn. `AppEnv` is a diagnostic view; readers keep their own reads and defaults. A good boot logs `[Env] configuration valid (NODE_ENV=...)`.
+Mail (FEAT-02a): `BREVO_API_KEY` (an API v3 key, `xkeysib-...`) and `MAIL_FROM` (an email address) are required in production; locally both may be unset (nothing is sent), but a key without `MAIL_FROM` is an error. Optional `MAIL_FROM_NAME` (default `Get It Done`, one line, at most 70 characters).
 Optional `MCP_ALLOWED_ORIGINS` (FEAT-07a): comma-separated origins allowed to call `/mcp` from a browser; each must be an origin only, else boot fails.
 OAuth issuer (FEAT-07c): Render's automatic `RENDER_EXTERNAL_URL` (no setting to add), else optional `PUBLIC_API_URL` (an origin only, else boot fails), else `http://localhost:<PORT>`. Production with neither only warns.
-`NODE_ENV`, `FRONTEND_URL_ALLOW_LOCAL`, `MCP_ALLOWED_ORIGINS`, `PUBLIC_API_URL` (`RENDER_EXTERNAL_URL` from Render), `DATABASE_URL`, `DATABASE_SYNCHRONIZE`, `JWT_SECRET`, `JWT_ACCESS_EXPIRATION`, `JWT_REFRESH_SECRET`, `JWT_REFRESH_EXPIRATION`, `JWT_REFRESH_EXPIRATION_SHORT`, `REFRESH_REUSE_GRACE_SECONDS`, `INTERNAL_API_SECRET`, `FRONTEND_URL`, `PORT`
+`NODE_ENV`, `FRONTEND_URL_ALLOW_LOCAL`, `MCP_ALLOWED_ORIGINS`, `PUBLIC_API_URL` (`RENDER_EXTERNAL_URL` from Render), `DATABASE_URL`, `DATABASE_SYNCHRONIZE`, `JWT_SECRET`, `JWT_ACCESS_EXPIRATION`, `JWT_REFRESH_SECRET`, `JWT_REFRESH_EXPIRATION`, `JWT_REFRESH_EXPIRATION_SHORT`, `REFRESH_REUSE_GRACE_SECONDS`, `INTERNAL_API_SECRET`, `FRONTEND_URL`, `PORT`, `BREVO_API_KEY`, `MAIL_FROM`, `MAIL_FROM_NAME`
 
-## API endpoints (65)
+## API endpoints (67)
 - `GET /` — health check (1)
 - `/api/auth` — `POST refresh`, `POST logout` (2)
+- `/api/auth/password` (FEAT-01a, no sign-in, through the FE BFF) — `POST forgot {email}` (always 202, same body), `POST reset {token, newPassword}` (200 `{passwordChangedAt}`, 400 for any bad link) (2)
 - `/api/user` — create, loginEmail, loginUsername, get/:id, getAll, delete :id, :id/hard, update/:user_id (8)
 - `/api/projects` — getAll, getAll/:user_id, :project_id (get, patch, delete), create, :project_id/hard, R3a `overview` and `:project_id/summary` (9)
 - `/api/focus-sessions` — R3a `POST` (1)
@@ -233,7 +253,7 @@ OAuth issuer (FEAT-07c): Render's automatic `RENDER_EXTERNAL_URL` (no setting to
 - `/api/oauth` (FEAT-07c) — `GET authorize/check` (always 200, `data` a union on `outcome`: `ok` / `redirect` + `redirect_to` / `fatal`), `POST authorize` (consent decision: 200 `{redirect_to}` for allow, deny and redirectable problems; 400 `fatal: true` otherwise), `GET grants`, `DELETE grants/:id` (4). Website JWT. Shapes in `API_CONTRACT.oauth.fields` and `FEATURE_MAP.md`
 - Not counted, not under `/api` (FEAT-07c, CORS `*`): `GET /.well-known/oauth-protected-resource/mcp`, `GET /.well-known/oauth-protected-resource`, `GET /.well-known/oauth-authorization-server`, `POST /oauth/register`, `POST /oauth/token`, `POST /oauth/revoke`
 - `/api/notifications` — `GET` (list: `limit`, opaque `cursor`; `{items, unread_count, next_cursor}`), `PATCH read-all`, `PATCH :notif_id/read` (idempotent; unknown or foreign id is 404), `GET sse` (typed `notification` events with `id:`, 25 s `ping`, ends at token `exp`), `DELETE clear/:user_id` (5). The list is the source of truth; the stream only signals. FEAT-09a adds `event: tasks` (data `{project_id}`) when a task in a shared project changed, and `assignment` notifications. FEAT-08a adds `event: chat` (data `{project_id}`) when the user's chat unread counts changed; refetch `GET /api/chat/unread`. Frames without a notification id (`ping`, `chat`) get Nest's own counter as `id:`, so `Last-Event-ID` is not a notification id and nothing reads it. `metadata` and `actionTarget` are never exposed
-- Everything except `GET /`, `refresh`, `create`, `loginEmail`, `loginUsername`, the two notification routes, `/mcp`, `/.well-known/*` and `/oauth/*` uses `AuthorizeGuard` (`/mcp` uses `requireBearerAuth` with personal access tokens or OAuth access tokens)
+- Everything except `GET /`, `refresh`, `create`, `password/forgot`, `password/reset`, `loginEmail`, `loginUsername`, the two notification routes, `/mcp`, `/.well-known/*` and `/oauth/*` uses `AuthorizeGuard` (`/mcp` uses `requireBearerAuth` with personal access tokens or OAuth access tokens)
 
 ## Commands
 - `pnpm start:dev` — dev server with watch

@@ -33,7 +33,14 @@ describe('throttler config (U4)', () => {
     for (const d of THROTTLER_DEFS) {
       if (d.name === 'bff-noip-1m') {
         expect([...d.groups].sort()).toEqual(
-          ['login', 'logout', 'refresh', 'signup'].sort(),
+          [
+            'login',
+            'logout',
+            'refresh',
+            'signup',
+            'passwordForgot',
+            'passwordReset',
+          ].sort(),
         );
       } else {
         expect(d.groups).toHaveLength(1);

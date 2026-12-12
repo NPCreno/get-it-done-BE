@@ -23,6 +23,8 @@ const prod = (): NodeJS.ProcessEnv => ({
   NODE_ENV: 'production',
   DATABASE_SYNCHRONIZE: 'false',
   FRONTEND_URL: 'https://get-it-done.vercel.app',
+  BREVO_API_KEY: 'xkeysib-0123456789abcdef-test',
+  MAIL_FROM: 'sender@example.com',
 });
 const errorsFor = (over: Record<string, string | undefined>, from = base()) =>
   validateEnv({ ...from, ...over }).errors;
@@ -278,6 +280,53 @@ describe('validateEnv', () => {
       JWT_REFRESH_EXPIRATION: '7d',
       JWT_REFRESH_EXPIRATION_SHORT: '1d',
       REFRESH_REUSE_GRACE_SECONDS: 30,
+    });
+  });
+
+  describe('E20 mail (FEAT-02a)', () => {
+    it('local without mail settings is valid and logs only', () => {
+      const r = validateEnv(base());
+      expect(r.errors).toEqual([]);
+      expect(r.env.MAIL_PROVIDER).toBe('log');
+    });
+
+    it('production requires BREVO_API_KEY and MAIL_FROM', () => {
+      expect(errorsFor({ BREVO_API_KEY: undefined }, prod())).toEqual([
+        'BREVO_API_KEY: required when NODE_ENV=production',
+      ]);
+      expect(errorsFor({ MAIL_FROM: undefined }, prod())).toEqual([
+        'MAIL_FROM: required when NODE_ENV=production',
+      ]);
+      expect(validateEnv(prod()).env.MAIL_PROVIDER).toBe('brevo');
+    });
+
+    it('a key without a sender is an error locally too', () => {
+      expect(errorsFor({ BREVO_API_KEY: 'xkeysib-abc' })).toEqual([
+        'MAIL_FROM: required when BREVO_API_KEY is set',
+      ]);
+    });
+
+    it.each(['xsmtpsib-abc', 'eyJhcGlfa2V5Ijoi', 'not a key'])(
+      'rejects a non-REST key without echoing it (%s)',
+      (key) => {
+        const errors = errorsFor({
+          BREVO_API_KEY: key,
+          MAIL_FROM: 'a@example.com',
+        });
+        expect(errors).toEqual([
+          'BREVO_API_KEY: must be a Brevo API v3 key (starts with xkeysib-)',
+        ]);
+        expect(errors.join(' ')).not.toContain(key);
+      },
+    );
+
+    it('MAIL_FROM must be an address; MAIL_FROM_NAME one short line', () => {
+      expect(errorsFor({ MAIL_FROM: 'nope' })).toEqual([
+        'MAIL_FROM: must be an email address (a verified Brevo sender)',
+      ]);
+      expect(errorsFor({ MAIL_FROM_NAME: 'a\nb' })).toHaveLength(1);
+      expect(errorsFor({ MAIL_FROM_NAME: 'x'.repeat(71) })).toHaveLength(1);
+      expect(validateEnv(base()).env.MAIL_FROM_NAME).toBe('Get It Done');
     });
   });
 });

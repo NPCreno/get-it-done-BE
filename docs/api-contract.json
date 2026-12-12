@@ -112,6 +112,8 @@
     "accountPreferencesUpdate": "/users/me/preferences",
     "accountPassword": "/users/me/password",
     "accountDelete": "/users/me/delete",
+    "passwordForgot": "/auth/password/forgot",
+    "passwordReset": "/auth/password/reset",
     "tasksStreak": "/tasks/streak/:user_id",
     "tasksToday": "/tasks/today/:user_id",
     "tasksMonth": "/tasks/month/:user_id",

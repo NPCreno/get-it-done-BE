@@ -105,6 +105,10 @@ export const API_CONTRACT = {
     accountPassword: '/users/me/password',
     // R4a: POST {password} -> 200 {status, data: account.fields.deleted}; then log out
     accountDelete: '/users/me/delete',
+    // FEAT-01a, no sign-in, through the FE BFF: POST {email} -> 202 {status, message}, the same body for any email
+    passwordForgot: '/auth/password/forgot',
+    // FEAT-01a: POST {token, newPassword} -> 200 {status, data: {passwordChangedAt}}; 400 for any bad link
+    passwordReset: '/auth/password/reset',
     // R6a: GET ?tz= -> {status, message, data: dashboard.fields.streak}
     tasksStreak: '/tasks/streak/:user_id',
     // R6a: GET ?tz= -> {status, data: dashboard.fields.today}; RD-5a adds leftToday

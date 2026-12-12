@@ -24,6 +24,10 @@ export interface AppEnv {
   INTERNAL_API_SECRET?: string;
   /** FEAT-07a: browser origins allowed on /mcp (empty: none). */
   MCP_ALLOWED_ORIGINS: string[];
+  /** FEAT-02a: 'brevo' when BREVO_API_KEY and MAIL_FROM are set, else 'log' (nothing sent). */
+  MAIL_PROVIDER: 'brevo' | 'log';
+  MAIL_FROM?: string;
+  MAIL_FROM_NAME: string;
 }
 
 export interface EnvResult {
@@ -33,6 +37,10 @@ export interface EnvResult {
 }
 
 const NODE_ENVS = ['development', 'test', 'production'] as const;
+/** Brevo API v3 keys; an SMTP key (xsmtpsib-) or an MCP key does not work with the REST API. */
+const BREVO_KEY = /^xkeysib-[A-Za-z0-9-]+$/;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_FROM_NAME = 70;
 const MIN_SECRET_LENGTH = 32;
 
 /** Shared by validateEnv and the migration CLI. Returns the rule that failed, never the value. */
@@ -250,6 +258,26 @@ export function validateEnv(raw: NodeJS.ProcessEnv): EnvResult {
   const mcpOrigins = parseAllowedOrigins(raw.MCP_ALLOWED_ORIGINS);
   if (mcpOrigins.error) err('MCP_ALLOWED_ORIGINS', mcpOrigins.error);
 
+  // FEAT-02a: mail. Without a key nothing is sent (LogMailer); production must send.
+  const mailKey = raw.BREVO_API_KEY || '';
+  const mailFrom = raw.MAIL_FROM || '';
+  const mailFromName = raw.MAIL_FROM_NAME ?? '';
+  if (mailKey && !BREVO_KEY.test(mailKey))
+    err('BREVO_API_KEY', 'must be a Brevo API v3 key (starts with xkeysib-)');
+  if (mailFrom && !EMAIL.test(mailFrom))
+    err('MAIL_FROM', 'must be an email address (a verified Brevo sender)');
+  if (mailFromName.length > MAX_FROM_NAME || /[\r\n]/.test(mailFromName))
+    err('MAIL_FROM_NAME', `one line of at most ${MAX_FROM_NAME} characters`);
+  if (isProd && !mailKey)
+    err('BREVO_API_KEY', 'required when NODE_ENV=production');
+  if (!mailFrom && (isProd || mailKey))
+    err(
+      'MAIL_FROM',
+      isProd
+        ? 'required when NODE_ENV=production'
+        : 'required when BREVO_API_KEY is set',
+    );
+
   return {
     env: {
       NODE_ENV: nodeEnv,
@@ -265,6 +293,9 @@ export function validateEnv(raw: NodeJS.ProcessEnv): EnvResult {
       REFRESH_REUSE_GRACE_SECONDS: grace,
       INTERNAL_API_SECRET: raw.INTERNAL_API_SECRET || undefined,
       MCP_ALLOWED_ORIGINS: mcpOrigins.origins,
+      MAIL_PROVIDER: mailKey && mailFrom ? 'brevo' : 'log',
+      MAIL_FROM: mailFrom || undefined,
+      MAIL_FROM_NAME: mailFromName || 'Get It Done',
     },
     errors,
     warnings,
