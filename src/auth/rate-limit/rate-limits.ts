@@ -230,9 +230,53 @@ export const THROTTLER_DEFS: ThrottlerDef[] = [
     limit: 10,
     ttl: 15 * MIN,
   },
+  // FEAT-02a: password reset by email (public, through the BFF like
+  // recover). Per attested client; unattested callers share one bucket. The
+  // request also has a per-account cap (3 links an hour, in the service);
+  // the confirm needs no lockout (a 256-bit token cannot be guessed).
+  {
+    name: 'reset-request-client-15m',
+    groups: ['resetRequest'],
+    tracker: 'client',
+    runsFor: 'attested',
+    limit: 5,
+    ttl: 15 * MIN,
+  },
+  {
+    name: 'reset-request-unattested-15m',
+    groups: ['resetRequest'],
+    tracker: 'unattested',
+    runsFor: 'unattested',
+    limit: 5,
+    ttl: 15 * MIN,
+  },
+  {
+    name: 'reset-confirm-client-15m',
+    groups: ['resetConfirm'],
+    tracker: 'client',
+    runsFor: 'attested',
+    limit: 10,
+    ttl: 15 * MIN,
+  },
+  {
+    name: 'reset-confirm-unattested-15m',
+    groups: ['resetConfirm'],
+    tracker: 'unattested',
+    runsFor: 'unattested',
+    limit: 10,
+    ttl: 15 * MIN,
+  },
   {
     name: 'bff-noip-1m',
-    groups: ['login', 'refresh', 'logout', 'signup', 'recover'],
+    groups: [
+      'login',
+      'refresh',
+      'logout',
+      'signup',
+      'recover',
+      'resetRequest',
+      'resetConfirm',
+    ],
     tracker: 'bff-noip',
     runsFor: 'noip',
     limit: 300,

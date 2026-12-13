@@ -113,6 +113,17 @@ export const API_CONTRACT = {
     // client IP (like signup). POST recovery.fields.recoverBody ->
     // 200 {status, data: recovery.fields.recovered}
     authRecover: '/auth/recover',
+    // FEAT-02a: public. GET -> {status, data: passwordReset.fields.status}
+    authPasswordReset: '/auth/password-reset',
+    // FEAT-02a: public, called only by the FE server route with the attested
+    // client IP. POST passwordReset.fields.requestBody -> always 202
+    // {status, message: passwordReset.messages.requested}; 503
+    // messages.unavailable when email is off
+    authPasswordResetRequest: '/auth/password-reset/request',
+    // FEAT-02a: public, through the FE server route. POST
+    // passwordReset.fields.confirmBody -> 200 {status, data: {}}; every
+    // failure 400 messages.confirmFailed
+    authPasswordResetConfirm: '/auth/password-reset/confirm',
     // R6a: GET ?tz= -> {status, message, data: dashboard.fields.streak}
     tasksStreak: '/tasks/streak/:user_id',
     // R6a: GET ?tz= -> {status, data: dashboard.fields.today}; RD-5a adds leftToday
@@ -493,6 +504,38 @@ export const API_CONTRACT = {
       created: ['codes', 'createdAt'],
       recoverBody: ['identifier', 'code', 'newPassword'],
       recovered: ['remaining'],
+    },
+  },
+  /**
+   * Password reset by email (FEAT-02a), sent through Brevo. GET
+   * routes.authPasswordReset says whether it is on (`emailEnabled`). A
+   * request always answers 202 messages.requested (unknown or deleted
+   * account, the per-account cap of requestsPerHour, a send failure), and
+   * 503 messages.unavailable only when email is off; 5 per 15 minutes per
+   * client. The link is FRONTEND_URL + linkPath + '#token=<token>' (the
+   * fragment never reaches a server); it works once, within linkMinutes,
+   * and a newer link makes the older ones fail. Confirm: `token` is
+   * base64url (at most tokenMax), `newPassword` follows the signup rules;
+   * every failure is 400 messages.confirmFailed; 10 per 15 minutes per
+   * client. A success sets the password, ends every session and adds a
+   * notification.
+   */
+  passwordReset: {
+    linkMinutes: 30,
+    requestsPerHour: 3,
+    tokenMax: 64,
+    emailMax: 200,
+    linkPath: '/reset-password',
+    messages: {
+      requested: 'If an account uses that email, a reset link is on its way.',
+      unavailable: "Email reset isn't available right now.",
+      confirmFailed:
+        'This reset link is invalid or has expired. Ask for a new one.',
+    },
+    fields: {
+      status: ['emailEnabled'],
+      requestBody: ['email'],
+      confirmBody: ['token', 'newPassword'],
     },
   },
   /**

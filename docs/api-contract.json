@@ -115,6 +115,9 @@
     "accountRecoveryCodes": "/users/me/recovery-codes",
     "accountRecoveryCodesCreate": "/users/me/recovery-codes",
     "authRecover": "/auth/recover",
+    "authPasswordReset": "/auth/password-reset",
+    "authPasswordResetRequest": "/auth/password-reset/request",
+    "authPasswordResetConfirm": "/auth/password-reset/confirm",
     "tasksStreak": "/tasks/streak/:user_id",
     "tasksToday": "/tasks/today/:user_id",
     "tasksMonth": "/tasks/month/:user_id",
@@ -534,6 +537,30 @@
       ],
       "recovered": [
         "remaining"
+      ]
+    }
+  },
+  "passwordReset": {
+    "linkMinutes": 30,
+    "requestsPerHour": 3,
+    "tokenMax": 64,
+    "emailMax": 200,
+    "linkPath": "/reset-password",
+    "messages": {
+      "requested": "If an account uses that email, a reset link is on its way.",
+      "unavailable": "Email reset isn't available right now.",
+      "confirmFailed": "This reset link is invalid or has expired. Ask for a new one."
+    },
+    "fields": {
+      "status": [
+        "emailEnabled"
+      ],
+      "requestBody": [
+        "email"
+      ],
+      "confirmBody": [
+        "token",
+        "newPassword"
       ]
     }
   },

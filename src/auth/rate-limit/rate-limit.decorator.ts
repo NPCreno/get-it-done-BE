@@ -15,7 +15,9 @@ export type RateLimitGroup =
   | 'oauthToken'
   | 'oauthAuthorize'
   | 'accountPassword'
-  | 'recover';
+  | 'recover'
+  | 'resetRequest'
+  | 'resetConfirm';
 
 /** The only way a route is rate limited: there is no global guard. */
 export const RateLimit = (group: RateLimitGroup) =>
