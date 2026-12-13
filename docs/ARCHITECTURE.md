@@ -103,7 +103,13 @@ PostgreSQL through TypeORM (production: Neon). `synchronize` is on only when `DA
 ## Password recovery codes (FEAT-12a)
 - No email provider yet, so a forgotten password is reset with one-time recovery codes the user created while signed in. 80 random bits (Crockford base32) need no slow hash: `recovery_codes."codeHash"` is SHA-256 of the normalized code, so a recover attempt is one cheap lookup. bcrypt runs only on success (the new password).
 - `POST /api/auth/recover` is public and reached through the FE BFF with the attested client IP, so the `recover` throttler is per client; the main brake is a per-identifier lockout (`RecoverAttemptsService`, a `LoginAttemptsService` subclass with its own in-memory counters, one instance like the other limiters). Every failure is the same 400 after the same queries, so the answer says nothing about whether an account exists.
-- A recover ends every refresh session (no family is kept) in the same transaction as the password change. Email reset (FEAT-02) is a later, separate path.
+- A recover ends every refresh session (no family is kept) in the same transaction as the password change. Email reset (FEAT-02a) is the second path; both share `applyPasswordReset` (`src/user/password-reset-steps.ts`).
+
+## Password reset by email (FEAT-02a)
+- Email goes through Brevo's HTTP API (`src/mail/`, one `fetch` POST, 10 s timeout). No SMTP and no mail library: an earlier leaked SMTP setup is why. The API key is only in the Render environment; email is on only when `BREVO_API_KEY` and `MAIL_FROM_EMAIL` are both set (`GET /api/auth/password-reset` tells the FE).
+- The token is 256 random bits (base64url); `password_reset_tokens."tokenHash"` is its SHA-256 (unique), so confirm is one indexed lookup and needs no lockout. The link carries it in the `#` fragment, which browsers never send to a server, so it stays out of Vercel logs and `Referer`.
+- The request answers 202 before it looks anything up: the lookup, the per-account cap (3 an hour, the user row locked), the new link and the send run after the response (`setImmediate`), so neither the answer nor its time says whether an account exists. A newer link (or a reset) moves the older links' `expiresAt` to now instead of deleting them, so they fail and the cap still counts them; rows go 7 days after expiry (`AuthMaintenanceService`).
+- Rate limits `resetRequest` and `resetConfirm` are per attested client (through the FE BFF, like signup and recover).
 
 ## Notification preferences and server-made notifications (R4a)
 - The process runs in UTC (`src/utc.ts`, first import of `main.ts` and `data-source.ts`): `timestamp` columns hold UTC wall time and `pg` reads them with the process zone.
