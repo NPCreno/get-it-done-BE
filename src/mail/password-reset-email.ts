@@ -1,10 +1,15 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { API_CONTRACT } from 'src/common/api-contract';
 
 /**
- * FEAT-02a: the password-reset email. Plain HTML (no images, no tracking
- * pixel, inline styles only) and the same words as text. The name is
- * escaped for HTML; the link is ours (FRONTEND_URL + a base64url token),
- * escaped too for safety.
+ * FEAT-02a: the password-reset email. FEAT-02b: the HTML and text parts are
+ * the "Letter" design's final files (the Get It Done transactional emails
+ * canvas, emails/letter/), kept unchanged in `templates/` and copied to
+ * dist by nest-cli.json's assets. They are filled with a plain
+ * find-and-replace of `{{name}}` placeholders: every value HTML-escaped in
+ * the HTML part, raw in the text part. No images, no tracking pixel, no web
+ * fonts; the files carry their own Outlook and dark-mode workarounds.
  */
 export const RESET_EMAIL_SUBJECT = 'Reset your Get It Done password';
 
@@ -13,6 +18,12 @@ export interface EmailContent {
   htmlContent: string;
   textContent: string;
 }
+
+const TEMPLATES = join(__dirname, 'templates');
+
+/** Read once at load, so a missing file fails the boot, not a send. */
+const RESET_HTML = readFileSync(join(TEMPLATES, 'reset-password.html'), 'utf8');
+const RESET_TEXT = readFileSync(join(TEMPLATES, 'reset-password.txt'), 'utf8');
 
 const HTML_ESCAPES: Record<string, string> = {
   '&': '&amp;',
@@ -35,41 +46,36 @@ export function firstName(fullname: string | null | undefined): string {
   return clean === '' ? 'there' : clean;
 }
 
+/**
+ * Replaces every `{{key}}` with its value (a function replacement, so a `$`
+ * in a value is never read as a pattern). Throws if a placeholder is left,
+ * which only a changed template file can cause.
+ */
+export function fillTemplate(
+  template: string,
+  values: Record<string, string>,
+): string {
+  const filled = template.replace(/\{\{(\w+)\}\}/g, (whole, key: string) =>
+    Object.prototype.hasOwnProperty.call(values, key) ? values[key] : whole,
+  );
+  if (filled.includes('{{')) {
+    throw new Error('email template has an unfilled placeholder');
+  }
+  return filled;
+}
+
 export function passwordResetEmail(name: string, link: string): EmailContent {
-  const minutes = API_CONTRACT.passwordReset.linkMinutes;
-  const greeting = `Hi ${firstName(name)},`;
-  const asked =
-    'Someone asked to reset the password for your Get It Done account.';
-  const once = `The link works once and expires in ${minutes} minutes.`;
-  const ignore = "Didn't ask? Ignore this email. Your password stays the same.";
-  const href = escapeHtml(link);
-
-  const htmlContent = `<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="utf-8"><title>${escapeHtml(RESET_EMAIL_SUBJECT)}</title></head>
-<body style="margin:0;padding:24px;background:#ffffff;color:#1f2933;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5">
-<p>${escapeHtml(greeting)}</p>
-<p>${escapeHtml(asked)}</p>
-<p style="margin:24px 0"><a href="${href}" style="display:inline-block;padding:12px 20px;background:#1f6feb;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:bold">Set a new password</a></p>
-<p>Or copy this link into your browser:<br><a href="${href}" style="color:#1f6feb;word-break:break-all">${href}</a></p>
-<p>${escapeHtml(once)}</p>
-<p>${escapeHtml(ignore)}</p>
-</body>
-</html>`;
-
-  const textContent = [
-    greeting,
-    '',
-    asked,
-    '',
-    'Set a new password:',
-    link,
-    '',
-    once,
-    '',
-    ignore,
-    '',
-  ].join('\n');
-
-  return { subject: RESET_EMAIL_SUBJECT, htmlContent, textContent };
+  const values = {
+    firstName: firstName(name),
+    resetUrl: link,
+    expiresInMinutes: String(API_CONTRACT.passwordReset.linkMinutes),
+  };
+  const escaped = Object.fromEntries(
+    Object.entries(values).map(([k, v]) => [k, escapeHtml(v)]),
+  );
+  return {
+    subject: RESET_EMAIL_SUBJECT,
+    htmlContent: fillTemplate(RESET_HTML, escaped),
+    textContent: fillTemplate(RESET_TEXT, values),
+  };
 }
