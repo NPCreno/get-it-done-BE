@@ -30,6 +30,7 @@ import type { NotificationsEntity } from 'src/notifications/models/notifications
 import { CURRENT_PASSWORD_WRONG, updatedRows } from './account.service';
 import { normalizeEmail } from './identifier';
 import { CreateRecoveryCodesDto, RecoverDto } from './dto/recovery.dto';
+import { applyPasswordReset } from './password-reset-steps';
 
 /** API_CONTRACT.recovery.fields.status */
 export interface RecoveryCodesStatus {
@@ -243,22 +244,19 @@ export class RecoveryCodesService {
     );
     if (userId === null || used.length === 0) throw new RecoverFailed();
 
-    const hash: string = await bcrypt.hash(newPassword, 12);
-    await m.query(
-      `UPDATE "users" SET "password" = $2, "passwordChangedAt" = now()
-        WHERE "user_id" = $1`,
-      [userId, hash],
-    );
-    await this.auth.revokeOtherSessions(m, userId, undefined);
     const left: { n: number }[] = await m.query(
       `SELECT count(*)::int AS "n" FROM "recovery_codes"
         WHERE "user_id" = $1 AND "usedAt" IS NULL`,
       [userId],
     );
     const remaining = left[0].n;
-    const inserted = await insertScheduled(m, userId, [
+    const inserted = await applyPasswordReset(
+      m,
+      this.auth,
+      userId,
+      newPassword,
       passwordRecoveredNotification(used[0].id, remaining, this.now()),
-    ]);
+    );
     return { userId, remaining, inserted };
   }
 

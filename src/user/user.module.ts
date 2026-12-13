@@ -12,11 +12,20 @@ import { RecoveryCodeEntity } from './models/recovery-code.entity';
 import { RecoveryCodesService } from './recovery-codes.service';
 import { RecoveryController } from './recovery.controller';
 import { RecoverAttemptsService } from 'src/auth/rate-limit/recover-attempts.service';
+import { MailModule } from 'src/mail/mail.module';
+import { PasswordResetTokenEntity } from './models/password-reset-token.entity';
+import { PasswordResetService } from './password-reset.service';
+import { PasswordResetController } from './password-reset.controller';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([UserEntity, RecoveryCodeEntity]),
+    TypeOrmModule.forFeature([
+      UserEntity,
+      RecoveryCodeEntity,
+      PasswordResetTokenEntity,
+    ]),
     AuthModule,
+    MailModule,
   ],
   providers: [
     UserService,
@@ -25,8 +34,14 @@ import { RecoverAttemptsService } from 'src/auth/rate-limit/recover-attempts.ser
     AccountMaintenanceService,
     RecoverAttemptsService,
     RecoveryCodesService,
+    PasswordResetService,
   ],
-  controllers: [UserController, AccountController, RecoveryController],
+  controllers: [
+    UserController,
+    AccountController,
+    RecoveryController,
+    PasswordResetController,
+  ],
   exports: [UserService],
 })
 export class UserModule {}

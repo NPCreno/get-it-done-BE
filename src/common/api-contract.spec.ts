@@ -13,6 +13,10 @@ import { CreateUserDto } from '../user/dto/create-user-dto';
 import { UpdateUserDto } from '../user/dto/update-user-dto';
 import { ChangePasswordDto } from '../user/dto/account.dto';
 import { RecoverDto } from '../user/dto/recovery.dto';
+import {
+  PasswordResetConfirmDto,
+  PasswordResetRequestDto,
+} from '../user/dto/password-reset.dto';
 import { AddMemberDto } from '../chat/dto/add-member.dto';
 import { SendMessageDto } from '../chat/dto/send-message.dto';
 import { ListMessagesQueryDto } from '../chat/dto/list-messages-query.dto';
@@ -105,6 +109,7 @@ describe('API contract', () => {
       [CreateUserDto, 'password'],
       [ChangePasswordDto, 'newPassword'],
       [RecoverDto, 'newPassword'],
+      [PasswordResetConfirmDto, 'newPassword'],
     ] as const) {
       expect(constraint(cls, prop, 'minLength')).toBe(L.passwordMin);
       expect(constraint(cls, prop, 'maxLength')).toBe(L.passwordMax);
@@ -183,6 +188,50 @@ describe('API contract', () => {
       .map((m) => m.propertyName);
     expect([...new Set(props)].sort()).toEqual(
       [...R.fields.recoverBody].sort(),
+    );
+  });
+
+  it('password reset: the numbers, messages and DTO limits (FEAT-02a)', () => {
+    const P = API_CONTRACT.passwordReset;
+    expect(P.linkMinutes).toBe(30);
+    expect(P.requestsPerHour).toBe(3);
+    expect(P.linkPath).toBe('/reset-password');
+    expect(P.messages).toEqual({
+      requested: 'If an account uses that email, a reset link is on its way.',
+      unavailable: "Email reset isn't available right now.",
+      confirmFailed:
+        'This reset link is invalid or has expired. Ask for a new one.',
+    });
+    expect(P.fields).toEqual({
+      status: ['emailEnabled'],
+      requestBody: ['email'],
+      confirmBody: ['token', 'newPassword'],
+    });
+    expect(API_CONTRACT.routes.authPasswordReset).toBe('/auth/password-reset');
+    expect(API_CONTRACT.routes.authPasswordResetRequest).toBe(
+      '/auth/password-reset/request',
+    );
+    expect(API_CONTRACT.routes.authPasswordResetConfirm).toBe(
+      '/auth/password-reset/confirm',
+    );
+    expect(constraint(PasswordResetConfirmDto, 'token', 'maxLength')).toBe(
+      P.tokenMax,
+    );
+    expect(constraint(PasswordResetRequestDto, 'email', 'maxLength')).toBe(
+      P.emailMax,
+    );
+    // A 256-bit base64url token (43 characters) fits.
+    expect(P.tokenMax).toBeGreaterThanOrEqual(43);
+    const props = (cls: new () => object) => [
+      ...new Set(
+        getMetadataStorage()
+          .getTargetValidationMetadatas(cls, '', false, false)
+          .map((m) => m.propertyName),
+      ),
+    ];
+    expect(props(PasswordResetRequestDto)).toEqual([...P.fields.requestBody]);
+    expect(props(PasswordResetConfirmDto).sort()).toEqual(
+      [...P.fields.confirmBody].sort(),
     );
   });
 

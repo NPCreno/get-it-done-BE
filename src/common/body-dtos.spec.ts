@@ -18,6 +18,7 @@ import { OAuthPublicController } from '../oauth/oauth-public.controller';
 import { FocusController } from '../focus/focus.controller';
 import { AccountController } from '../user/account.controller';
 import { RecoveryController } from '../user/recovery.controller';
+import { PasswordResetController } from '../user/password-reset.controller';
 
 /**
  * Rule: every @Body() is a fully decorated class, or an explicitly documented
@@ -67,6 +68,7 @@ const controllers = [
   FocusController,
   AccountController,
   RecoveryController,
+  PasswordResetController,
 ];
 
 describe('@Body() DTOs', () => {
@@ -112,6 +114,8 @@ describe('@Body() DTOs', () => {
       'DeleteAccountDto',
       'CreateRecoveryCodesDto',
       'RecoverDto',
+      'PasswordResetRequestDto',
+      'PasswordResetConfirmDto',
     ]) {
       expect(names).toContain(n);
     }

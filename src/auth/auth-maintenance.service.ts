@@ -1,9 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { InjectRepository } from '@nestjs/typeorm';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { ConfigService } from '@nestjs/config';
-import { IsNull, LessThan, Not, Repository } from 'typeorm';
+import { DataSource, IsNull, LessThan, Not, Repository } from 'typeorm';
 import { AuthTokenEntity } from './models/auth.entity';
+
+/** FEAT-02a: reset links are deleted this long after they expired. */
+export const RESET_TOKEN_KEEP_DAYS = 7;
 
 @Injectable()
 export class AuthMaintenanceService {
@@ -13,9 +16,14 @@ export class AuthMaintenanceService {
     @InjectRepository(AuthTokenEntity)
     private readonly repo: Repository<AuthTokenEntity>,
     private readonly config: ConfigService,
+    @InjectDataSource() private readonly dataSource: DataSource,
   ) {}
 
-  /** Drops replay ciphertext past the grace window and deletes long-expired rows. */
+  /**
+   * Drops replay ciphertext past the grace window, deletes long-expired
+   * refresh rows, and (FEAT-02a) deletes password-reset links that expired
+   * more than RESET_TOKEN_KEEP_DAYS ago.
+   */
   @Cron(CronExpression.EVERY_HOUR)
   async cleanup(): Promise<void> {
     try {
@@ -36,5 +44,21 @@ export class AuthMaintenanceService {
     } catch (error: any) {
       this.logger.warn(`Auth token cleanup failed: ${error?.message}`);
     }
+    try {
+      const removed = await this.cleanupResetTokens();
+      if (removed) this.logger.log(`Deleted ${removed} expired reset links`);
+    } catch (error: any) {
+      this.logger.warn(`Reset link cleanup failed: ${error?.message}`);
+    }
+  }
+
+  /** Returns how many rows were deleted. `now` is injectable for tests. */
+  async cleanupResetTokens(now = new Date()): Promise<number> {
+    const cutoff = new Date(now.getTime() - RESET_TOKEN_KEEP_DAYS * 86_400_000);
+    const [, affected]: [unknown, number] = await this.dataSource.query(
+      `DELETE FROM "password_reset_tokens" WHERE "expiresAt" < $1`,
+      [cutoff.toISOString()],
+    );
+    return affected;
   }
 }

@@ -24,6 +24,10 @@ export interface AppEnv {
   INTERNAL_API_SECRET?: string;
   /** FEAT-07a: browser origins allowed on /mcp (empty: none). */
   MCP_ALLOWED_ORIGINS: string[];
+  /** FEAT-02a: password reset by email is on (BREVO_API_KEY and MAIL_FROM_EMAIL set). */
+  MAIL_ENABLED: boolean;
+  /** FEAT-02a: BREVO_SANDBOX=true, Brevo checks requests and sends nothing. */
+  BREVO_SANDBOX: boolean;
 }
 
 export interface EnvResult {
@@ -34,6 +38,8 @@ export interface EnvResult {
 
 const NODE_ENVS = ['development', 'test', 'production'] as const;
 const MIN_SECRET_LENGTH = 32;
+const SIMPLE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAIL_FROM_NAME_MAX = 70;
 
 /** Shared by validateEnv and the migration CLI. Returns the rule that failed, never the value. */
 export function checkDatabaseUrl(value: string | undefined): string | null {
@@ -250,6 +256,31 @@ export function validateEnv(raw: NodeJS.ProcessEnv): EnvResult {
   const mcpOrigins = parseAllowedOrigins(raw.MCP_ALLOWED_ORIGINS);
   if (mcpOrigins.error) err('MCP_ALLOWED_ORIGINS', mcpOrigins.error);
 
+  // FEAT-02a: email through Brevo, all optional. Never a value in a message.
+  const brevoKey = raw.BREVO_API_KEY?.trim() ?? '';
+  const mailFrom = raw.MAIL_FROM_EMAIL?.trim() ?? '';
+  if (mailFrom !== '' && !SIMPLE_EMAIL.test(mailFrom))
+    err('MAIL_FROM_EMAIL', 'must be an email address');
+  if (brevoKey !== '' && mailFrom === '')
+    warnings.push(
+      'BREVO_API_KEY is set but MAIL_FROM_EMAIL is not: password reset by email is off',
+    );
+  if (brevoKey === '' && mailFrom !== '')
+    warnings.push(
+      'MAIL_FROM_EMAIL is set but BREVO_API_KEY is not: password reset by email is off',
+    );
+  if (
+    raw.MAIL_FROM_NAME !== undefined &&
+    raw.MAIL_FROM_NAME.length > MAIL_FROM_NAME_MAX
+  )
+    err('MAIL_FROM_NAME', `must be at most ${MAIL_FROM_NAME_MAX} characters`);
+  let brevoSandbox = false;
+  if (raw.BREVO_SANDBOX !== undefined && raw.BREVO_SANDBOX !== '') {
+    if (raw.BREVO_SANDBOX === 'true') brevoSandbox = true;
+    else if (raw.BREVO_SANDBOX !== 'false')
+      err('BREVO_SANDBOX', 'must be exactly "true" or "false"');
+  }
+
   return {
     env: {
       NODE_ENV: nodeEnv,
@@ -265,6 +296,9 @@ export function validateEnv(raw: NodeJS.ProcessEnv): EnvResult {
       REFRESH_REUSE_GRACE_SECONDS: grace,
       INTERNAL_API_SECRET: raw.INTERNAL_API_SECRET || undefined,
       MCP_ALLOWED_ORIGINS: mcpOrigins.origins,
+      MAIL_ENABLED:
+        brevoKey !== '' && mailFrom !== '' && SIMPLE_EMAIL.test(mailFrom),
+      BREVO_SANDBOX: brevoSandbox,
     },
     errors,
     warnings,
