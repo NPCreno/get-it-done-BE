@@ -23,7 +23,7 @@ Render, a free Node web service (not Docker), auto-deploys `master`. Build: `npm
 ## Modules
 - `auth` — access and refresh token generation, refresh rotation and revocation; FEAT-12a `recovery-code.ts` and `RecoverAttemptsService`
 - `user` — signup, login, profile CRUD; R4a `/api/users/me` (preferences, password change, self-delete) and the 30-day purge; FEAT-12a recovery codes (`RecoveryCodesService`, `RecoveryController` for `POST /api/auth/recover`); FEAT-02a email reset (`PasswordResetService`, `PasswordResetController` for `/api/auth/password-reset`), `applyPasswordReset` shared by both
-- `mail` — FEAT-02a `MailService`: transactional email through Brevo's HTTP API (one `fetch`, no SMTP)
+- `mail` — FEAT-02a `MailService`: transactional email through Brevo's HTTP API (one `fetch`, no SMTP); FEAT-02b the reset email's HTML and text are the Letter design's files in `src/mail/templates/` (never edit them by hand; a test pins their sha256; `nest-cli.json` assets copy them to dist)
 - `projects` — project CRUD scoped to the owning user; R3a status (`active|finished|archived`), the projects overview and the project summary (`ProjectOverviewService`)
 - `focus` — R3a focus sessions (`POST /api/focus-sessions`, idempotent on `clientId`)
 - `task` — tasks, subtasks, recurring templates and instances, dashboard analytics
