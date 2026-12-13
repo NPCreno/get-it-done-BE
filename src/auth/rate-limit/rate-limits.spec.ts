@@ -33,7 +33,15 @@ describe('throttler config (U4)', () => {
     for (const d of THROTTLER_DEFS) {
       if (d.name === 'bff-noip-1m') {
         expect([...d.groups].sort()).toEqual(
-          ['login', 'logout', 'refresh', 'signup', 'recover'].sort(),
+          [
+            'login',
+            'logout',
+            'refresh',
+            'signup',
+            'recover',
+            'resetRequest',
+            'resetConfirm',
+          ].sort(),
         );
       } else {
         expect(d.groups).toHaveLength(1);
@@ -73,6 +81,8 @@ describe('throttler config (U4)', () => {
     ]);
     expect(running('oauthAuthorize')).toEqual(['oauth-authorize-user-1m']);
     expect(running('recover')).toEqual(['recover-client-15m']);
+    expect(running('resetRequest')).toEqual(['reset-request-client-15m']);
+    expect(running('resetConfirm')).toEqual(['reset-confirm-client-15m']);
   });
 
   it('login throttlers are backstops: new limits, no identifier or per-socket limit (BUG-08)', () => {
@@ -137,6 +147,21 @@ describe('throttler config (U4)', () => {
       (i) => i.name === 'token-create-user-1h',
     )!;
     expect([create.limit, create.ttl]).toEqual([10, 3_600_000]);
+  });
+
+  it('password reset limits: 5 and 10 per 15 minutes, per client (FEAT-02a)', () => {
+    const defs = THROTTLER_DEFS.filter(
+      (d) =>
+        d.groups.includes('resetRequest') || d.groups.includes('resetConfirm'),
+    ).filter((d) => d.name !== 'bff-noip-1m');
+    expect(
+      defs.map((d) => [d.name, d.runsFor, d.tracker, d.limit, d.ttl]),
+    ).toEqual([
+      ['reset-request-client-15m', 'attested', 'client', 5, 900_000],
+      ['reset-request-unattested-15m', 'unattested', 'unattested', 5, 900_000],
+      ['reset-confirm-client-15m', 'attested', 'client', 10, 900_000],
+      ['reset-confirm-unattested-15m', 'unattested', 'unattested', 10, 900_000],
+    ]);
   });
 
   it('generateKey ignores the handler and separates names', () => {

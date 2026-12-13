@@ -11,6 +11,7 @@ import { FocusController } from '../focus/focus.controller';
 import { AccountController } from '../user/account.controller';
 import { ReviewController } from '../task/review.controller';
 import { RecoveryController } from '../user/recovery.controller';
+import { PasswordResetController } from '../user/password-reset.controller';
 import { API_CONTRACT } from './api-contract';
 
 /**
@@ -37,7 +38,8 @@ type Ctl =
   | typeof FocusController
   | typeof AccountController
   | typeof ReviewController
-  | typeof RecoveryController;
+  | typeof RecoveryController
+  | typeof PasswordResetController;
 
 function routeOf(controller: Ctl, method: string) {
   const handler = Object.getOwnPropertyDescriptor(controller.prototype, method)
@@ -137,6 +139,19 @@ describe('API_CONTRACT.routes', () => {
       RequestMethod.POST,
     ],
     ['authRecover', RecoveryController, 'recover', RequestMethod.POST],
+    ['authPasswordReset', PasswordResetController, 'status', RequestMethod.GET],
+    [
+      'authPasswordResetRequest',
+      PasswordResetController,
+      'request',
+      RequestMethod.POST,
+    ],
+    [
+      'authPasswordResetConfirm',
+      PasswordResetController,
+      'confirm',
+      RequestMethod.POST,
+    ],
   ];
 
   it('lists exactly the contract routes', () => {

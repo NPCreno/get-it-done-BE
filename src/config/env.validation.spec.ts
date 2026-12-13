@@ -261,6 +261,61 @@ describe('validateEnv', () => {
     expect(onRender.some((w) => w.includes('RENDER_EXTERNAL_URL'))).toBe(false);
   });
 
+  it('E18 email (FEAT-02a): all optional, on with key and sender, never a value in a message', () => {
+    const KEY = 'xkeysib-TEST-SENTINEL-0000';
+    expect(validateEnv(base()).env.MAIL_ENABLED).toBe(false);
+    const on = validateEnv({
+      ...base(),
+      BREVO_API_KEY: KEY,
+      MAIL_FROM_EMAIL: 'sender@example.com',
+      MAIL_FROM_NAME: 'Get It Done',
+    });
+    expect(on.errors).toEqual([]);
+    expect(on.warnings).toEqual([]);
+    expect(on.env.MAIL_ENABLED).toBe(true);
+    expect(on.env.BREVO_SANDBOX).toBe(false);
+
+    const noFrom = validateEnv({ ...base(), BREVO_API_KEY: KEY });
+    expect(noFrom.errors).toEqual([]);
+    expect(noFrom.env.MAIL_ENABLED).toBe(false);
+    expect(noFrom.warnings).toEqual([
+      'BREVO_API_KEY is set but MAIL_FROM_EMAIL is not: password reset by email is off',
+    ]);
+    expect(
+      validateEnv({ ...base(), MAIL_FROM_EMAIL: 'sender@example.com' })
+        .warnings,
+    ).toEqual([
+      'MAIL_FROM_EMAIL is set but BREVO_API_KEY is not: password reset by email is off',
+    ]);
+    // Empty values (.env.example) are "not set".
+    const empty = validateEnv({
+      ...base(),
+      BREVO_API_KEY: '',
+      MAIL_FROM_EMAIL: '',
+      MAIL_FROM_NAME: '',
+      BREVO_SANDBOX: '',
+    });
+    expect(empty.errors).toEqual([]);
+    expect(empty.warnings).toEqual([]);
+
+    const bad = errorsFor({
+      BREVO_API_KEY: KEY,
+      MAIL_FROM_EMAIL: 'not-an-email',
+      MAIL_FROM_NAME: 'x'.repeat(71),
+      BREVO_SANDBOX: 'yes',
+    });
+    expect(bad).toEqual([
+      'MAIL_FROM_EMAIL: must be an email address',
+      'MAIL_FROM_NAME: must be at most 70 characters',
+      'BREVO_SANDBOX: must be exactly "true" or "false"',
+    ]);
+    for (const text of [...bad, ...noFrom.warnings])
+      expect(text).not.toContain(KEY);
+    expect(
+      validateEnv({ ...base(), BREVO_SANDBOX: 'true' }).env.BREVO_SANDBOX,
+    ).toBe(true);
+  });
+
   it('E15 the AppEnv view mirrors the runtime defaults', () => {
     const only: NodeJS.ProcessEnv = {
       DATABASE_URL: base().DATABASE_URL,
