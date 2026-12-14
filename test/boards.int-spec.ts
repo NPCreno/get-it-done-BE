@@ -12,6 +12,8 @@ import { bearer, signupAndLogin, TestUser } from './int-auth';
 import { queryDb } from './int-db';
 import { addMember, createProject } from './chat-fixtures';
 import { API_CONTRACT } from '../src/common/api-contract';
+import { TaskService } from '../src/task/task.service';
+import { MAX_KEY_LENGTH } from '../src/task/task-position.service';
 
 const q = <T = any>(sql: string, params: unknown[] = []) =>
   queryDb<T>(BASE_URL, API_TEST_DB, sql, params);
@@ -267,5 +269,151 @@ describe('boards (FEAT-15a)', () => {
       .set(bearer(M))
       .send({ dashboardMode: 'grid' });
     expect(bad.status).toBe(400);
+  });
+  it('BD6 a repeating occurrence reorders on its board but never leaves it', async () => {
+    const res = await request(server())
+      .post('/api/tasks/create')
+      .set(bearer(O))
+      .send({
+        title: 'Daily standup',
+        priority: 'Low',
+        status: 'Pending',
+        isRecurring: true,
+        repeat_every: 'Day',
+        start_date: new Date().toISOString(),
+        project_id: P,
+      });
+    expect(res.body.status).toBe('success');
+    const [occ] = await q<{ task_id: string }>(
+      `SELECT "task_id" FROM task_instance_entity
+        WHERE "templateId" = $1 AND "deletedAt" IS NULL LIMIT 1`,
+      [res.body.data.id],
+    );
+    expect((await move(O, occ.task_id, { projectId: P })).status).toBe(200);
+    const out = await move(O, occ.task_id, { projectId: P2 });
+    expect([out.status, out.body.message]).toEqual([
+      400,
+      B.messages.recurringStaysOnBoard,
+    ]);
+    await expect(
+      app.get(TaskService).setProject(occ.task_id, P2, O.user_id),
+    ).rejects.toThrow(B.messages.recurringStaysOnBoard);
+  });
+
+  it('BD7 a project change outside the board clears the old key; reorders still work', async () => {
+    const t = await createTask(O, { project_id: P, title: 'via mcp' });
+    expect((await move(O, t, { projectId: P })).status).toBe(200);
+    const target = await createTask(O, { project_id: P2, title: 'p2 card' });
+    expect((await move(O, target, { projectId: P2 })).status).toBe(200);
+    await app.get(TaskService).setProject(t, P2, O.user_id);
+    const [row] = await q<{ position: string | null }>(
+      `SELECT "position" FROM task_instance_entity WHERE task_id = $1`,
+      [t],
+    );
+    expect(row.position).toBeNull();
+    expect((await order(O, P2))[0]).toBe(t);
+    // give the moved card the same key as a neighbour: the board respaces
+    await q(
+      `UPDATE task_instance_entity SET "position" =
+         (SELECT "position" FROM task_instance_entity WHERE task_id = $2)
+        WHERE task_id = $1`,
+      [t, target],
+    );
+    const ids = await order(O, P2);
+    const res = await move(O, ids[ids.length - 1], {
+      projectId: P2,
+      afterId: t,
+    });
+    expect(res.status).toBe(200);
+  });
+
+  it('BD8 a Complete neighbour puts an open card at the bottom of the open cards', async () => {
+    const P3 = await createProject(app, O, 'Board C');
+    const a = await createTask(O, { project_id: P3, title: 'task a' });
+    const b = await createTask(O, { project_id: P3, title: 'task b' });
+    const c = await createTask(O, { project_id: P3, title: 'task c' });
+    expect(await order(O, P3)).toEqual([c, b, a]);
+    expect((await move(O, a, { projectId: P3 })).status).toBe(200); // a c b
+    // c is Complete; its key sits between a and b
+    await q(
+      `UPDATE task_instance_entity SET status = 'Complete' WHERE task_id = $1`,
+      [c],
+    );
+    expect(await order(O, P3)).toEqual([a, b, c]);
+    // drop a "before the first Complete card": bottom of the open cards
+    expect((await move(O, a, { projectId: P3, afterId: c })).status).toBe(200);
+    expect(await order(O, P3)).toEqual([b, a, c]);
+  });
+
+  it('BD9 a narrowing slot respaces the board instead of storing a long key', async () => {
+    const P4 = await createProject(app, O, 'Board D');
+    const ids: string[] = [];
+    for (const t of ['task a', 'task b', 'task c'])
+      ids.push(await createTask(O, { project_id: P4, title: t }));
+    const [a, b, c] = ids;
+    // a = '1', b = '1' + many '0's + '1' (a valid key just above a), c = 'z'
+    await q(
+      `UPDATE task_instance_entity SET "position" = CASE task_id
+          WHEN $1 THEN '1' WHEN $2 THEN $4 WHEN $3 THEN 'z' END
+        WHERE task_id = ANY(ARRAY[$1, $2, $3])`,
+      [a, b, c, '1' + '0'.repeat(MAX_KEY_LENGTH) + '1'],
+    );
+    expect(await order(O, P4)).toEqual([a, b, c]);
+    const res = await move(O, c, { projectId: P4, beforeId: a });
+    expect(res.status).toBe(200);
+    expect(await order(O, P4)).toEqual([a, c, b]);
+    const keys = await q<{ position: string }>(
+      `SELECT "position" FROM task_instance_entity WHERE project_id = $1`,
+      [P4],
+    );
+    expect(keys.every((k) => k.position.length <= MAX_KEY_LENGTH)).toBe(true);
+  });
+
+  it('BD10 opposite moves between unkeyed boards both land; a deleted task is 404', async () => {
+    const X = await createProject(app, O, 'Board X');
+    const Y = await createProject(app, O, 'Board Y');
+    const xs = [];
+    const ys = [];
+    for (let i = 0; i < 4; i++) {
+      xs.push(await createTask(O, { project_id: X, title: `x${i}` }));
+      ys.push(await createTask(O, { project_id: Y, title: `y${i}` }));
+    }
+    const [r1, r2] = await Promise.all([
+      move(O, xs[0], { projectId: Y }),
+      move(O, ys[0], { projectId: X }),
+    ]);
+    expect([r1.status, r2.status]).toEqual([200, 200]);
+    expect(await order(O, X)).toContain(ys[0]);
+    expect(await order(O, Y)).toContain(xs[0]);
+
+    await q(
+      `UPDATE task_instance_entity SET "deletedAt" = now() WHERE task_id = $1`,
+      [xs[1]],
+    );
+    const gone = await move(O, xs[1], { projectId: X });
+    expect(gone.status).toBe(404);
+  });
+
+  it('BD11 filter search: no NUL or broken surrogate; cut by character', async () => {
+    const base = {
+      filters: { status: [], priority: [], due: [], assignee: 'anyone' },
+      sort: 'manual',
+    };
+    for (const bad of ['a\u0000b', 'a\ud800', '\udc00b'])
+      expect(
+        (
+          await putFilters(M, P, {
+            ...base,
+            filters: { ...base.filters, q: bad },
+          })
+        ).status,
+      ).toBe(400);
+    const emoji = '\u{1F600}'.repeat(B.queryMax);
+    const ok = await putFilters(M, P, {
+      ...base,
+      filters: { ...base.filters, q: emoji },
+    });
+    expect(ok.status).toBe(200);
+    expect(ok.body.data.filters.q).toBe(emoji);
   });
 });

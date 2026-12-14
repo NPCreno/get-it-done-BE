@@ -19,5 +19,6 @@ RUN npm run build
 # Expose the port on which the app will run
 EXPOSE 8000
 
-# Start the server using the production build
-CMD ["npm", "run", "start:prod"]
+# Apply pending migrations first (as Render does), then start the
+# production build, so a rebuilt image never runs on an older schema.
+CMD ["npm", "run", "start:render"]

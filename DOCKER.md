@@ -78,6 +78,13 @@ View database logs:
 docker-compose logs -f postgres
 ```
 
+### Migrations
+
+The backend container runs `npm run start:render`: it applies pending migrations (`migration:run`), then starts the app. A rebuilt image on an existing database upgrades the schema before it serves requests. If a migration fails the container exits and Compose restarts it; check `docker-compose logs backend`. To apply migrations by hand without starting the app:
+```bash
+docker-compose run --rm backend node node_modules/typeorm/cli.js migration:run -d dist/data-source.js
+```
+
 ## Environment Variables
 
 Create a `.env` file based on `.env.example`. Required variables:

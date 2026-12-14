@@ -1,14 +1,22 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
+  NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { API_CONTRACT } from 'src/common/api-contract';
 import { MoveTaskDto } from './dto/move-task-dto';
-import { keyBetween, spreadKeys } from './position-key';
-import { MOVE_FORBIDDEN, TaskAccessService } from './task-access.service';
+import { lockBoards } from './board-lock';
+import { isPositionKey, keyBetween, spreadKeys } from './position-key';
+import {
+  MOVE_FORBIDDEN,
+  RECURRING_STAYS_ON_BOARD,
+  TASK_NOT_FOUND,
+  TaskAccessService,
+} from './task-access.service';
 import { TaskAssignService } from './task-assign.service';
 
 export const NEIGHBOUR_NOT_ON_BOARD =
@@ -25,39 +33,98 @@ export interface MovedTask {
 interface BoardRow {
   task_id: string;
   position: string | null;
+  status: string;
 }
 
+export interface KeyedRow {
+  task_id: string;
+  position: string;
+}
+
+/** Past this length a midpoint is not stored: the board is respaced instead. */
+export const MAX_KEY_LENGTH = 32;
+
+const BOARD_CHANGED = 'The task changed boards while moving. Try again.';
+
+/** Tries when the task changes boards while the locks are being taken. */
+const MOVE_TRIES = 3;
+
+const isDone = (status: string) => status === 'Complete';
+
 /**
- * Where the moved task lands among the other tasks of the board (in board
- * order, without the moved task): right after `beforeId`, else right before
- * `afterId`, else at the top (`beforeId` wins when both are sent). Returns
- * the neighbour keys, or null when a sent id is not on the board. Pure.
+ * Where the moved task lands among the other tasks of its group (open or
+ * Complete, each in board order, without the moved task): right after
+ * `beforeId`, else right before `afterId`, else at the top (`beforeId` wins
+ * when both are sent). A neighbour from the other group (`others`) is past
+ * the group's edge, so the task goes to that edge: the bottom for an open
+ * task (Complete shows below), the top for a Complete one. Returns the
+ * neighbour keys, or null when a sent id is not on the board. Pure.
  */
 export function landingSlot(
-  board: { task_id: string; position: string }[],
+  group: KeyedRow[],
   beforeId?: string,
   afterId?: string,
+  others: ReadonlySet<string> = new Set(),
+  edge: 'top' | 'bottom' = 'bottom',
 ): { lo: string | null; hi: string | null } | null {
-  const at = (id: string) => board.findIndex((r) => r.task_id === id);
-  if (afterId !== undefined && at(afterId) < 0) return null;
+  const at = (id: string) => group.findIndex((r) => r.task_id === id);
+  const known = (id: string) => at(id) >= 0 || others.has(id);
+  if (beforeId !== undefined && !known(beforeId)) return null;
+  if (afterId !== undefined && !known(afterId)) return null;
+  const top = { lo: null, hi: group[0]?.position ?? null };
+  const bottom = { lo: group[group.length - 1]?.position ?? null, hi: null };
+  const sent = beforeId ?? afterId;
+  if (sent !== undefined && others.has(sent))
+    return edge === 'top' ? top : bottom;
   if (beforeId !== undefined) {
     const i = at(beforeId);
-    if (i < 0) return null;
-    return { lo: board[i].position, hi: board[i + 1]?.position ?? null };
+    return { lo: group[i].position, hi: group[i + 1]?.position ?? null };
   }
   if (afterId !== undefined) {
     const i = at(afterId);
-    return { lo: board[i - 1]?.position ?? null, hi: board[i].position };
+    return { lo: group[i - 1]?.position ?? null, hi: group[i].position };
   }
-  return { lo: null, hi: board[0]?.position ?? null };
+  return top;
+}
+
+/** Every key valid and strictly increasing (no ties, nothing out of order). */
+export function keysHealthy(rows: { position: string | null }[]): boolean {
+  return rows.every(
+    (r, i) =>
+      isPositionKey(r.position) &&
+      (i === 0 || (rows[i - 1].position as string) < r.position),
+  );
+}
+
+interface LockedRow {
+  project_id: string | null;
+  status: string;
+  templateId: number | null;
+}
+
+class BoardChanged extends Error {}
+
+/** Runs `fn` again (up to MOVE_TRIES) when the task changed boards mid-lock. */
+async function retryOnBoardChange<T>(fn: () => Promise<T>): Promise<T> {
+  for (let tries = 1; ; tries++) {
+    try {
+      return await fn();
+    } catch (e) {
+      if (!(e instanceof BoardChanged)) throw e;
+      if (tries >= MOVE_TRIES) throw new ConflictException(BOARD_CHANGED);
+    }
+  }
 }
 
 /**
  * FEAT-15a: manual order on a board and moving between boards. One
- * transaction, serialised per target board by an advisory lock, so two drags
- * on the same board never get the same key. The first reorder of a board
- * gives every task a key in today's order (nulls first, newest first); after
- * that a move writes one row. Renumbering leaves updatedAt alone.
+ * transaction that takes the board locks of the source and the target in a
+ * fixed order (board-lock.ts), then the task's row, then checks access on
+ * what it locked: the task can't change boards, be deleted or be assigned
+ * mid-move. The first reorder of a board (or a board whose keys are missing,
+ * tied or too long) gives every task a key in today's order (nulls first,
+ * newest first); after that a move writes one row. Renumbering leaves
+ * updatedAt alone.
  */
 @Injectable()
 export class TaskPositionService {
@@ -72,24 +139,125 @@ export class TaskPositionService {
     dto: MoveTaskDto,
     userId: string,
   ): Promise<MovedTask> {
-    const target = dto.projectId;
-    if (dto.beforeId === taskId || dto.afterId === taskId)
-      throw new BadRequestException(NEIGHBOUR_NOT_ON_BOARD);
-    const { moved, from } = await this.dataSource.transaction(async (m) => {
-      await m.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
-        `board:${target}`,
-      ]);
-      const task = await this.access.assertCanUseTask(taskId, userId, {
-        manager: m,
+    const { moved, from } = await retryOnBoardChange(() =>
+      this.moveOnce(taskId, dto, userId),
+    );
+    this.assign.tasksChanged(from, userId);
+    if (from !== dto.projectId) this.assign.tasksChanged(dto.projectId, userId);
+    return moved;
+  }
+
+  /**
+   * Moves a task into a project, or out of any (null): MCP update_task. As
+   * FEAT-09a, only its creator, into a project they own or are a member of;
+   * a move to another project clears the assignee and the old board's order
+   * key (the task shows at the top of the new board). Same locks as `move`.
+   */
+  async setProject(
+    taskId: string,
+    projectId: string | null,
+    userId: string,
+  ): Promise<void> {
+    const from = await retryOnBoardChange(async () => {
+      const seen = await this.access.assertCanUseTask(taskId, userId);
+      return this.dataSource.transaction(async (m) => {
+        const { row, task } = await this.lockTask(
+          m,
+          taskId,
+          userId,
+          seen.project_id,
+          projectId,
+        );
+        if (!task.isCreator) throw new ForbiddenException(MOVE_FORBIDDEN);
+        if (projectId !== task.project_id && row.templateId !== null)
+          throw new BadRequestException(RECURRING_STAYS_ON_BOARD);
+        if (projectId !== null)
+          await this.access.assertCanUseProject(projectId, userId, m);
+        const [, affected]: [unknown, number] = await m.query(
+          `UPDATE "task_instance_entity"
+              SET "assignee_id" = CASE WHEN "project_id" IS DISTINCT FROM $1
+                                       THEN NULL ELSE "assignee_id" END,
+                  "position" = CASE WHEN "project_id" IS DISTINCT FROM $1
+                                    THEN NULL ELSE "position" END,
+                  "project_id" = $1, "updatedAt" = CURRENT_TIMESTAMP
+            WHERE "task_id" = $2 AND "user_id" = $3 AND "deletedAt" IS NULL`,
+          [projectId, taskId, userId],
+        );
+        if (!affected) throw new NotFoundException(TASK_NOT_FOUND);
+        return task.project_id;
       });
+    });
+    this.assign.tasksChanged(from, userId);
+    if (projectId !== from) this.assign.tasksChanged(projectId, userId);
+  }
+
+  /**
+   * Takes the board locks of `from` and `to` (sorted), then the task's row,
+   * then re-checks access on what is locked. BoardChanged when the task left
+   * `from` before the locks were held; 404 when it was deleted.
+   */
+  private async lockTask(
+    m: EntityManager,
+    taskId: string,
+    userId: string,
+    from: string | null,
+    to: string | null,
+  ) {
+    await lockBoards(m, [from, to]);
+    const [row]: LockedRow[] = await m.query(
+      `SELECT "project_id", "status", "templateId" FROM "task_instance_entity"
+        WHERE "task_id" = $1 AND "deletedAt" IS NULL FOR UPDATE`,
+      [taskId],
+    );
+    if (!row) throw new NotFoundException(TASK_NOT_FOUND);
+    if (row.project_id !== from) throw new BoardChanged();
+    const task = await this.access.assertCanUseTask(taskId, userId, {
+      manager: m,
+    });
+    return { row, task };
+  }
+
+  private async moveOnce(
+    taskId: string,
+    dto: MoveTaskDto,
+    userId: string,
+  ): Promise<{ moved: MovedTask; from: string | null }> {
+    const target = dto.projectId;
+    // Unlocked read, only to know which source board to lock.
+    const seen = await this.access.assertCanUseTask(taskId, userId);
+    return this.dataSource.transaction(async (m) => {
+      const { row, task } = await this.lockTask(
+        m,
+        taskId,
+        userId,
+        seen.project_id,
+        target,
+      );
+      if (dto.beforeId === taskId || dto.afterId === taskId)
+        throw new BadRequestException(NEIGHBOUR_NOT_ON_BOARD);
       if (task.project_id !== target) {
         if (!task.isCreator) throw new ForbiddenException(MOVE_FORBIDDEN);
+        if (row.templateId !== null)
+          throw new BadRequestException(RECURRING_STAYS_ON_BOARD);
         await this.access.assertCanUseProject(target, userId, m);
       }
       const board = await this.keyedBoard(m, target, taskId);
-      const slot = landingSlot(board, dto.beforeId, dto.afterId);
+      const done = isDone(row.status);
+      const group = board.filter((r) => isDone(r.status) === done);
+      const others = new Set(
+        board.filter((r) => isDone(r.status) !== done).map((r) => r.task_id),
+      );
+      const slot = landingSlot(
+        group,
+        dto.beforeId,
+        dto.afterId,
+        others,
+        done ? 'top' : 'bottom',
+      );
       if (!slot) throw new BadRequestException(NEIGHBOUR_NOT_ON_BOARD);
-      const position = keyBetween(slot.lo, slot.hi);
+      let position = keyBetween(slot.lo, slot.hi);
+      if (position.length > MAX_KEY_LENGTH)
+        position = await this.respaceAround(m, target, board, slot);
       const [rows]: [MovedTask[], number] = await m.query(
         `UPDATE "task_instance_entity"
             SET "assignee_id" = CASE WHEN "project_id" IS DISTINCT FROM $1
@@ -100,37 +268,78 @@ export class TaskPositionService {
           RETURNING "task_id", "project_id", "position", "assignee_id"`,
         [target, position, taskId],
       );
+      if (!rows[0]) throw new NotFoundException(TASK_NOT_FOUND);
       return { moved: rows[0], from: task.project_id };
     });
-    this.assign.tasksChanged(from, userId);
-    if (from !== target) this.assign.tasksChanged(target, userId);
-    return moved;
   }
 
   /**
-   * The board's other tasks in board order, every one with a key: when any
-   * has none yet, all get evenly spaced keys in today's order first.
+   * The board's other tasks in key order, every one with a valid, distinct
+   * key: when any is missing, invalid or tied, all get evenly spaced keys in
+   * today's order first. Runs under the board's lock.
    */
   private async keyedBoard(
     m: EntityManager,
     projectId: string,
     excludeTaskId: string,
-  ): Promise<{ task_id: string; position: string }[]> {
+  ): Promise<(KeyedRow & { status: string })[]> {
     const rows: BoardRow[] = await m.query(
-      `SELECT "task_id", "position" FROM "task_instance_entity"
+      `SELECT "task_id", "position", "status" FROM "task_instance_entity"
         WHERE "project_id" = $1 AND "deletedAt" IS NULL AND "task_id" <> $2
         ORDER BY "position" ASC NULLS FIRST, "createdAt" DESC, "task_id" ASC`,
       [projectId, excludeTaskId],
     );
-    if (rows.every((r) => r.position !== null))
-      return rows as { task_id: string; position: string }[];
+    if (keysHealthy(rows)) return rows as (KeyedRow & { status: string })[];
     const keys = spreadKeys(rows.length);
+    await this.writeKeys(
+      m,
+      projectId,
+      rows.map((r) => r.task_id),
+      keys,
+    );
+    return rows.map((r, i) => ({ ...r, position: keys[i] }));
+  }
+
+  /**
+   * The slot is too narrow for a short key: respaces the whole board with the
+   * moved task at its slot and returns the moved task's new key.
+   */
+  private async respaceAround(
+    m: EntityManager,
+    projectId: string,
+    board: KeyedRow[],
+    slot: { lo: string | null; hi: string | null },
+  ): Promise<string> {
+    const at =
+      slot.lo !== null
+        ? board.findIndex((r) => r.position === slot.lo) + 1
+        : slot.hi !== null
+          ? board.findIndex((r) => r.position === slot.hi)
+          : board.length;
+    const keys = spreadKeys(board.length + 1);
+    const mine = keys.splice(at, 1)[0];
+    await this.writeKeys(
+      m,
+      projectId,
+      board.map((r) => r.task_id),
+      keys,
+    );
+    return mine;
+  }
+
+  private async writeKeys(
+    m: EntityManager,
+    projectId: string,
+    ids: string[],
+    keys: string[],
+  ): Promise<void> {
+    if (!ids.length) return;
     await m.query(
       `UPDATE "task_instance_entity" t SET "position" = v."position"
          FROM unnest($1::varchar[], $2::varchar[]) AS v("task_id", "position")
-        WHERE t."task_id" = v."task_id"`,
-      [rows.map((r) => r.task_id), keys],
+        WHERE t."task_id" = v."task_id" AND t."project_id" = $3
+          AND t."deletedAt" IS NULL`,
+      [ids, keys, projectId],
     );
-    return rows.map((r, i) => ({ task_id: r.task_id, position: keys[i] }));
   }
 }

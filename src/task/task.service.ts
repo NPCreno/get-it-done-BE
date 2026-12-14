@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -16,12 +15,12 @@ import { newTaskInstanceId, newTaskTemplateId } from './task-ids';
 import { completedAtOnCreate, completedAtSetSql } from './task-completion';
 import {
   ASSIGN_NEEDS_PROJECT,
-  MOVE_FORBIDDEN,
   RECURRING_NOT_ASSIGNABLE,
   rethrowAccess,
   TaskAccessService,
 } from './task-access.service';
 import { TaskAssignService } from './task-assign.service';
+import { TaskPositionService } from './task-position.service';
 import { NotificationsEntity } from 'src/notifications/models/notifications.entity';
 
 @Injectable()
@@ -36,6 +35,7 @@ export class TaskService {
     private readonly taskGeneratorService: TaskGeneratorService,
     private readonly access: TaskAccessService,
     private readonly assign: TaskAssignService,
+    private readonly positions: TaskPositionService,
   ) {}
 
   async createBulkTasks(
@@ -361,22 +361,6 @@ export class TaskService {
     project_id: string | null,
     tokenUserId: string,
   ): Promise<void> {
-    const task = await this.access.assertCanUseTask(task_id, tokenUserId);
-    if (!task.isCreator) throw new ForbiddenException(MOVE_FORBIDDEN);
-    if (project_id !== null)
-      await this.access.assertCanUseProject(project_id, tokenUserId);
-    const [, affected]: [unknown, number] =
-      await this.taskInstanceRepository.query(
-        `UPDATE "task_instance_entity"
-            SET "assignee_id" = CASE WHEN "project_id" IS DISTINCT FROM $1
-                                     THEN NULL ELSE "assignee_id" END,
-                "project_id" = $1, "updatedAt" = CURRENT_TIMESTAMP
-          WHERE "task_id" = $2 AND "user_id" = $3 AND "deletedAt" IS NULL`,
-        [project_id, task_id, tokenUserId],
-      );
-    if (!affected) throw new NotFoundException('Task not found');
-    this.assign.tasksChanged(task.project_id, tokenUserId);
-    if (project_id !== task.project_id)
-      this.assign.tasksChanged(project_id, tokenUserId);
+    await this.positions.setProject(task_id, project_id, tokenUserId);
   }
 }

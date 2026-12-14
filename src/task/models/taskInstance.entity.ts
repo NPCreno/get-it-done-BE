@@ -117,7 +117,8 @@ export class TaskInstanceEntity {
    * FEAT-15a: manual order on the project's board, a fractional key
    * (`src/task/position-key.ts`), byte order (COLLATE "C"). Null until the
    * board is first reordered; nulls sort first, newest first (a new task
-   * shows at the top). Only PATCH /api/tasks/:task_id/position writes it.
+   * shows at the top). PATCH /api/tasks/:task_id/position writes it; a
+   * project change outside the board (MCP update_task) clears it.
    */
   @Column({ type: 'varchar', nullable: true, collation: 'C' })
   position!: string | null;

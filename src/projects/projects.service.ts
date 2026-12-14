@@ -98,6 +98,7 @@ export class ProjectsService {
           project.project_id,
           startDate,
           endDate,
+          { withSubtasks: false },
         );
 
         // R3a: status and finishedAt are left out, so this list keeps its
