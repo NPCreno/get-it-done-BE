@@ -16,6 +16,7 @@ import { TokensModule } from './tokens/tokens.module';
 import { McpModule } from './mcp/mcp.module';
 import { OAuthModule } from './oauth/oauth.module';
 import { FocusModule } from './focus/focus.module';
+import { BulletinModule } from './bulletin/bulletin.module';
 @Module({
   imports: [
     RateLimitModule,
@@ -39,6 +40,7 @@ import { FocusModule } from './focus/focus.module';
     OAuthModule,
     McpModule,
     FocusModule,
+    BulletinModule,
     EventEmitterModule.forRoot(),
   ],
   controllers: [AppController],
