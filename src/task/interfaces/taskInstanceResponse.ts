@@ -26,6 +26,10 @@ export interface TaskProjectRow extends TaskSharingFields {
   updatedAt: Date;
   deletedAt: Date | null;
   project_id: string;
+  /** FEAT-15a: the board's manual order key; null until first reordered. */
+  position: string | null;
+  /** FEAT-15a: for a card's "done/total". */
+  subInstances: TaskSubInstanceResponse[];
 }
 
 /** A row of `getTasksByUser` and of the assignee route. */

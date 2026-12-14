@@ -6,10 +6,16 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
 import { ProjectsService } from './projects.service';
+import {
+  BoardFiltersService,
+  SavedBoardFilters,
+} from './board-filters.service';
+import { PutBoardFiltersDto } from './dto/board-filters-dto';
 import { CreateProjectDto } from './dto/create-project-dto';
 import { ProjectEntity } from './models/projects.entity';
 import { AuthorizeGuard } from 'src/auth/guards/authorize.guard';
@@ -30,6 +36,7 @@ export class ProjectsController {
   constructor(
     private projectsService: ProjectsService,
     private overviewService: ProjectOverviewService,
+    private boardFilters: BoardFiltersService,
   ) {}
 
   /** R3a: the projects list. Declared before `:project_id` so it wins. */
@@ -58,6 +65,33 @@ export class ProjectsController {
     return {
       status: 'success',
       data: await this.overviewService.summary(project_id, userId),
+    };
+  }
+
+  /** FEAT-15a: my saved filters and sort for this board; owner or member, else 404. */
+  @UseGuards(AuthorizeGuard)
+  @Get(':project_id/filters')
+  async getFilters(
+    @Param('project_id') project_id: string,
+    @AuthUserId() userId: string,
+  ): Promise<{ status: 'success'; data: SavedBoardFilters }> {
+    return {
+      status: 'success',
+      data: await this.boardFilters.get(project_id, userId),
+    };
+  }
+
+  /** FEAT-15a: replace my saved filters and sort for this board. */
+  @UseGuards(AuthorizeGuard)
+  @Put(':project_id/filters')
+  async putFilters(
+    @Param('project_id') project_id: string,
+    @Body() dto: PutBoardFiltersDto,
+    @AuthUserId() userId: string,
+  ): Promise<{ status: 'success'; data: SavedBoardFilters }> {
+    return {
+      status: 'success',
+      data: await this.boardFilters.put(project_id, userId, dto),
     };
   }
 

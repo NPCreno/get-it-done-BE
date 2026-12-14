@@ -10,6 +10,8 @@ import { TaskInstanceEntity } from 'src/task/models/taskInstance.entity';
 import { UserEntity } from 'src/user/models/user.entity';
 import { TaskModule } from 'src/task/task.module';
 import { TaskSubInstanceEntity } from 'src/task/models/taskSubInstance.entity';
+import { BoardFilterEntity } from './models/board-filter.entity';
+import { BoardFiltersService } from './board-filters.service';
 
 @Module({
   imports: [
@@ -19,11 +21,12 @@ import { TaskSubInstanceEntity } from 'src/task/models/taskSubInstance.entity';
       TaskInstanceEntity,
       UserEntity,
       TaskSubInstanceEntity,
+      BoardFilterEntity,
     ]),
     AuthModule,
     TaskModule,
   ],
-  providers: [ProjectsService, ProjectOverviewService],
+  providers: [ProjectsService, ProjectOverviewService, BoardFiltersService],
   controllers: [ProjectsController],
   exports: [ProjectsService],
 })

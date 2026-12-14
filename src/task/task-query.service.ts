@@ -176,12 +176,23 @@ export class TaskQueryService {
       } else {
         qb.andWhere('t.due_date IS NULL');
       }
+      // FEAT-15a board order: manual key (COLLATE "C"), unkeyed first and
+      // newest first; Complete rows go last below (a stable sort).
+      qb.orderBy('t.position', 'ASC', 'NULLS FIRST')
+        .addOrderBy('t.createdAt', 'DESC')
+        .addOrderBy('t.task_id', 'ASC');
       const data = await qb.getMany();
-      const meta = await this.metaOf(data.map((t) => t.task_id));
+      const ids = data.map((t) => t.task_id);
+      // FEAT-15a: a board card shows "done/total" sub-tasks.
+      const [meta, subs] = await Promise.all([
+        this.metaOf(ids),
+        this.subInstancesOf(ids),
+      ]);
       return data
         .map((t) => ({
           ...columnsOf(t),
           project_id: t.project.project_id,
+          subInstances: subs.get(t.task_id) ?? [],
           ...sharingOf(meta.get(t.task_id), tokenUserId),
         }))
         .sort(completeLast);

@@ -45,6 +45,8 @@ export interface PreferencesDto {
   createdAt: string;
   /** RD-5a: YYYY-MM the month review was last seen; null = never. */
   monthReviewSeen: string | null;
+  /** FEAT-16e: API_CONTRACT.dashboardModes; null = legacy. */
+  dashboardMode: string | null;
 }
 
 interface PrefRow {
@@ -56,6 +58,7 @@ interface PrefRow {
   passwordChangedAt: Date | null;
   createdAt: Date;
   monthReviewSeen: string | null;
+  dashboardMode: string | null;
 }
 
 export const CURRENT_PASSWORD_WRONG = "Your current password isn't right.";
@@ -64,7 +67,8 @@ export const PASSWORD_WRONG = "That password isn't right.";
 export const PURGE_AFTER_DAYS = 30;
 
 const PREF_COLUMNS = `"notifyTaskReminders", "notifyFocusFinished", "notifyDailySummary",
-  "notifyWeeklyRecap", "timeZone", "passwordChangedAt", "createdAt", "monthReviewSeen"`;
+  "notifyWeeklyRecap", "timeZone", "passwordChangedAt", "createdAt", "monthReviewSeen",
+  "dashboardMode"`;
 
 const iso = (d: Date | null) => (d ? new Date(d).toISOString() : null);
 
@@ -77,6 +81,7 @@ const toDto = (r: PrefRow): PreferencesDto => ({
   passwordChangedAt: iso(r.passwordChangedAt),
   createdAt: new Date(r.createdAt).toISOString(),
   monthReviewSeen: r.monthReviewSeen,
+  dashboardMode: r.dashboardMode,
 });
 
 /** First rows of an UPDATE ... RETURNING (pg: [rows, affected]). */
@@ -142,6 +147,8 @@ export class AccountService {
     if (dto.timeZone !== undefined) set('timeZone', dto.timeZone);
     if (dto.monthReviewSeen !== undefined)
       set('monthReviewSeen', dto.monthReviewSeen);
+    if (dto.dashboardMode !== undefined)
+      set('dashboardMode', dto.dashboardMode);
 
     const result = await this.dataSource.transaction(async (m) => {
       // Lock the row: the old switch value decides the "Reminders are on" row.

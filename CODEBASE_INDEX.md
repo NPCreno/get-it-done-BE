@@ -54,6 +54,7 @@ One line per source file. Paths are relative to the repo root.
 - `dto/create-project-dto.ts`, `dto/update-project-dto.ts` — request payloads
 - `interfaces/sanitizedProject.ts` — response shape
 - R3a: `project-overview.service.ts` — `ProjectOverviewService` (`overview`, `summary`: fixed query counts, LATERAL next task); `project-status.spec.ts`; `projects.service.ts` `finishedAtFor`; `../migrations/1763900000000-R3ProjectProgressFocus.ts`; `../../test/project-progress.int-spec.ts`, `r3-migration.int-spec.ts`
+- FEAT-15a: `board-filters.service.ts` (`BoardFiltersService` get/put, pure `normalizeSaved`; `board-filters.service.spec.ts`), `models/board-filter.entity.ts` (`BoardFilterEntity`, table `board_filters`), `dto/board-filters-dto.ts`
 
 ## focus (`src/focus/`) — R3a focus sessions
 - `focus.module.ts`, `focus.controller.ts` (`POST /api/focus-sessions`, 201 new / 200 repeat), `focus.service.ts` (`FocusService.record`, idempotent on `(user_id, client_id)`, project from the task)
@@ -66,6 +67,7 @@ One line per source file. Paths are relative to the repo root.
 - FEAT-09a shared tasks: `task-access.service.ts` — `TaskAccessService` (`assertCanUseTask`, `assertCanUseProject` via `ChatAccessService`, `assertAssignable`, `assertCanDelete`), pure `decideTaskAccess`, `rethrowAccess` and the fixed messages; `task-scope.ts` — the shared SQL `responsibleSql`/`responsibleIs`/`accessibleTo`/`myTasks`; `task-assign.service.ts` — `TaskAssignService` (`setAssignee`, `notifyAssignment`, after-commit `tasksChanged` / `notificationCreated`); `task-events.ts` — `TASKS_CHANGED`, `NOTIFICATION_CREATED`, pure `tasksEventRecipients`, `assignmentMessage`; `dto/set-assignee-dto.ts`; `task-access.spec.ts`; `../migrations/1763600000000-SharedTasks.ts`; `../../test/shared-tasks.int-spec.ts`, `shared-tasks-migration.int-spec.ts`
 - `models/taskInstance.entity.ts`, `taskSubInstance.entity.ts`, `taskTemplate.entity.ts` — task entities
 - `dto/create-task-dto.ts`, `create-task-subInstance-dto.ts`, `update-task-dto.ts` — request payloads
+- FEAT-15a boards: `position-key.ts` (base-62 fractional keys: `keyBetween`, `spreadKeys`, `isPositionKey`; `position-key.spec.ts`), `task-position.service.ts` (`TaskPositionService.move`, pure `landingSlot`; `task-position.service.spec.ts`), `dto/move-task-dto.ts`; `../migrations/1764500000000-Boards.ts`; `../../test/boards.int-spec.ts`, `boards-migration.int-spec.ts`
 - `interfaces/` — `dashboardData`, `taskCompletionTrend`, `taskDistribution`, `calendarHeatmap`, `taskInstanceResponse`, `taskSubInstanceResponse`
 
 ## notifications (`src/notifications/`)
