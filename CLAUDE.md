@@ -227,11 +227,11 @@ OAuth issuer (FEAT-07c): Render's automatic `RENDER_EXTERNAL_URL` (no setting to
 - `GET /` — health check (1)
 - `/api/auth` — `POST refresh`, `POST logout`, FEAT-12a `POST recover` (public), FEAT-02a `GET password-reset`, `POST password-reset/request`, `POST password-reset/confirm` (public) (6)
 - `/api/user` — create, loginEmail, loginUsername, get/:id, getAll, delete :id, :id/hard, update/:user_id (8)
-- `/api/projects` — getAll, getAll/:user_id, :project_id (get, patch, delete), create, :project_id/hard, R3a `overview` and `:project_id/summary` (9)
+- `/api/projects` — getAll, getAll/:user_id, :project_id (get, patch, delete), create, :project_id/hard, R3a `overview` and `:project_id/summary`, FEAT-15a `:project_id/filters` (GET, PUT) (11)
 - `/api/focus-sessions` — R3a `POST` (1)
 - `/api/review` — RD-5a `GET month/:user_id?month=YYYY-MM&tz=` (month in review: R6a's month view + `daysInMonth`, `longestRun`, `previous`, `projects`, `awards`) (1)
 - `/api/users/me` — R4a `GET preferences`, `PATCH preferences` (RD-5a adds `monthReviewSeen`), `POST password`, `POST delete`, FEAT-12a `GET recovery-codes`, `POST recovery-codes` (6)
-- `/api/tasks` — 21 endpoints (FEAT-09a adds `PATCH :task_id/assignee`, R6a `GET today/:user_id` and `GET month/:user_id`), see `FEATURE_MAP.md`
+- `/api/tasks` — 22 endpoints (FEAT-09a adds `PATCH :task_id/assignee`, R6a `GET today/:user_id` and `GET month/:user_id`, FEAT-15a `PATCH :task_id/position`), see `FEATURE_MAP.md`
 - `/api/chat` — `projects/:project_id/members` (GET, POST `{username}`, DELETE `:user_id`), `shared-projects` (GET), `projects/:project_id/messages` (GET `limit`/`cursor`, POST `{body}`, DELETE `:id`), FEAT-08a `unread` (GET, `{items: [{project_id, unread_count}], total}`, counts capped at 100) and `projects/:project_id/read` (PUT `{message_id}`, never moves back) (9). Responses `{status:'success', data}`; shapes and socket frames in `API_CONTRACT.chat` and `FEATURE_MAP.md`. WebSocket `/api/chat/ws` (not counted): Origin = `FRONTEND_URL`, first frame `{type:'auth', token}` within 5 s, close 4401 on bad auth or token expiry, `join`/`leave`, server frames `{type, data}`. Rooms are in memory (one instance)
 - `/api/tokens` (FEAT-07a) — `GET` (list), `POST {name, expires_in_days}` (201, the only response with the secret), `DELETE :id` (revoke) (3). Responses `{status:'success', data}`; shapes in `API_CONTRACT.tokens.fields`
 - `/mcp` (not counted, not under `/api`) — the MCP endpoint, personal access tokens or OAuth access tokens

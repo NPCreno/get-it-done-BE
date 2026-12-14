@@ -9,17 +9,29 @@
     "status": "Pending",
     "due_date": "2026-01-15T09:00:00.000Z",
     "completedAt": null,
+    "position": null,
     "createdAt": "2026-01-15T09:00:00.000Z",
     "updatedAt": "2026-01-15T09:00:00.000Z",
     "deletedAt": null,
     "project_id": "PRJ-000000001",
+    "subInstances": [
+      {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "taskSubInstance_id": "subTask-000000001",
+        "title": "First sub",
+        "status": "Pending",
+        "due_date": null,
+        "createdAt": "2026-01-15T09:00:00.000Z",
+        "updatedAt": "2026-01-15T09:00:00.000Z"
+      }
+    ],
     "user_id": "user-000000001",
     "creator_username": "user_a",
     "assignee_username": null,
     "can_delete": true
   },
   {
-    "id": "00000000-0000-4000-8000-000000000002",
+    "id": "00000000-0000-4000-8000-000000000003",
     "task_id": "task-000000002",
     "assignee_id": null,
     "title": "Will complete",
@@ -28,10 +40,12 @@
     "status": "Complete",
     "due_date": null,
     "completedAt": "2026-01-15T09:00:00.000Z",
+    "position": null,
     "createdAt": "2026-01-15T09:00:00.000Z",
     "updatedAt": "2026-01-15T09:00:00.000Z",
     "deletedAt": null,
     "project_id": "PRJ-000000001",
+    "subInstances": [],
     "user_id": "user-000000001",
     "creator_username": "user_a",
     "assignee_username": null,

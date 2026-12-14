@@ -99,6 +99,7 @@ describe('API_CONTRACT.routes', () => {
     ['oauthGrantsList', OAuthApiController, 'list', RequestMethod.GET],
     ['oauthGrantRevoke', OAuthApiController, 'revoke', RequestMethod.DELETE],
     ['taskAssignee', TaskController, 'setAssignee', RequestMethod.PATCH],
+    ['taskPosition', TaskController, 'moveTask', RequestMethod.PATCH],
     ['tasksStreak', TaskController, 'getStreakCount', RequestMethod.GET],
     ['tasksToday', TaskController, 'getToday', RequestMethod.GET],
     ['tasksMonth', TaskController, 'getMonth', RequestMethod.GET],
@@ -106,6 +107,8 @@ describe('API_CONTRACT.routes', () => {
     ['projectUpdate', ProjectsController, 'update', RequestMethod.PATCH],
     ['projectsOverview', ProjectsController, 'overview', RequestMethod.GET],
     ['projectSummary', ProjectsController, 'summary', RequestMethod.GET],
+    ['boardFilters', ProjectsController, 'getFilters', RequestMethod.GET],
+    ['boardFiltersUpdate', ProjectsController, 'putFilters', RequestMethod.PUT],
     ['focusSessionCreate', FocusController, 'create', RequestMethod.POST],
     [
       'accountPreferences',

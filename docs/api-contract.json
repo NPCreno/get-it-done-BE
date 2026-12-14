@@ -43,6 +43,10 @@
     "ticket",
     "horizon"
   ],
+  "dashboardModes": [
+    "legacy",
+    "bulletin"
+  ],
   "booleanStrings": [
     "true",
     "false"
@@ -104,6 +108,9 @@
     "oauthGrantsList": "/oauth/grants",
     "oauthGrantRevoke": "/oauth/grants/:id",
     "taskAssignee": "/tasks/:task_id/assignee",
+    "taskPosition": "/tasks/:task_id/position",
+    "boardFilters": "/projects/:project_id/filters",
+    "boardFiltersUpdate": "/projects/:project_id/filters",
     "projectUpdate": "/projects/:project_id",
     "projectsOverview": "/projects/overview",
     "projectSummary": "/projects/:project_id/summary",
@@ -376,6 +383,62 @@
       ],
       "completion": [
         "completedAt"
+      ],
+      "board": [
+        "position"
+      ],
+      "projectRow": [
+        "subInstances"
+      ]
+    }
+  },
+  "boards": {
+    "sorts": [
+      "manual",
+      "due",
+      "priority"
+    ],
+    "filterStatuses": [
+      "Pending",
+      "Overdue",
+      "Complete"
+    ],
+    "dueFilters": [
+      "overdue",
+      "today",
+      "week",
+      "none"
+    ],
+    "assigneeFilters": [
+      "anyone",
+      "me"
+    ],
+    "queryMax": 100,
+    "messages": {
+      "neighbourNotOnBoard": "beforeId and afterId must be tasks on that board."
+    },
+    "fields": {
+      "moveBody": [
+        "projectId",
+        "beforeId",
+        "afterId"
+      ],
+      "moved": [
+        "task_id",
+        "project_id",
+        "position",
+        "assignee_id"
+      ],
+      "saved": [
+        "filters",
+        "sort"
+      ],
+      "filterSet": [
+        "status",
+        "priority",
+        "due",
+        "assignee",
+        "q"
       ]
     }
   },
@@ -481,7 +544,8 @@
         "timeZone",
         "passwordChangedAt",
         "createdAt",
-        "monthReviewSeen"
+        "monthReviewSeen",
+        "dashboardMode"
       ],
       "preferencesBody": [
         "notifyTaskReminders",
@@ -489,7 +553,8 @@
         "notifyDailySummary",
         "notifyWeeklyRecap",
         "timeZone",
-        "monthReviewSeen"
+        "monthReviewSeen",
+        "dashboardMode"
       ],
       "passwordBody": [
         "currentPassword",

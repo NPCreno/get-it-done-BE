@@ -1,0 +1,9 @@
+{
+  "status": "success",
+  "data": {
+    "task_id": "task-000000001",
+    "project_id": "PRJ-000000001",
+    "position": "G",
+    "assignee_id": "user-000000001"
+  }
+}

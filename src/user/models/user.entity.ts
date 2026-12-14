@@ -86,6 +86,13 @@ export class UserEntity {
   @Column({ type: 'varchar', length: 7, nullable: true, select: false })
   monthReviewSeen!: string | null;
 
+  /**
+   * FEAT-16e: which dashboard Home shows, API_CONTRACT.dashboardModes;
+   * null = legacy. Toggling never touches the saved bulletin layout.
+   */
+  @Column({ type: 'varchar', length: 16, nullable: true, select: false })
+  dashboardMode!: string | null;
+
   //role & permissions
   @Column()
   tier!: string;

@@ -10,6 +10,7 @@
     "status": "Pending",
     "due_date": "2026-01-15T09:00:00.000Z",
     "completedAt": null,
+    "position": null,
     "createdAt": "2026-01-15T09:00:00.000Z",
     "updatedAt": "2026-01-15T09:00:00.000Z",
     "deletedAt": null,

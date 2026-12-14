@@ -25,6 +25,9 @@ export const API_CONTRACT = {
   appThemes: ['classic', 'calm', 'field'],
   // FEAT-10a: Pomodoro timer style; null on the user = never chosen (FE shows dial)
   pomodoroStyles: ['dial', 'ticket', 'horizon'],
+  // FEAT-16e: Today's layout; null = legacy. Switching never touches the
+  // saved bulletin layout.
+  dashboardModes: ['legacy', 'bulletin'],
   booleanStrings: ['true', 'false'],
   notificationTypes: [
     'achievement',
@@ -88,6 +91,12 @@ export const API_CONTRACT = {
     oauthGrantRevoke: '/oauth/grants/:id',
     // FEAT-09a: PATCH {assignee_id: string | null} -> {status, data: task row}
     taskAssignee: '/tasks/:task_id/assignee',
+    // FEAT-15a: PATCH boards.fields.moveBody -> {status, data: boards.fields.moved}
+    taskPosition: '/tasks/:task_id/position',
+    // FEAT-15a: GET -> {status, data: boards.fields.saved} (defaults when never saved)
+    boardFilters: '/projects/:project_id/filters',
+    // FEAT-15a: PUT boards.fields.saved (replaces) -> same as GET
+    boardFiltersUpdate: '/projects/:project_id/filters',
     // R3a: PATCH {title?, description?, color?, colorLabel?, due_date?, status?}
     // (status is owner only) -> {status, message, data: project}
     projectUpdate: '/projects/:project_id',
@@ -354,6 +363,43 @@ export const API_CONTRACT = {
       // route. ISO string when the task is Complete (when it became Complete),
       // else null.
       completion: ['completedAt'],
+      // FEAT-15a: on every row of getTasksByUser, getTasksByProj and the
+      // assignee route. The board's manual order key (see boards),
+      // or null until the board is first reordered.
+      board: ['position'],
+      // FEAT-15a: getTasksByProj rows now also carry the sub-tasks, as
+      // getTasksByUser rows do (a board card shows "done/total").
+      projectRow: ['subInstances'],
+    },
+  },
+  /**
+   * Boards (FEAT-15a): a project shown as a column of its tasks.
+   * Manual order: getTasksByProj rows come in board order: `position`
+   * ascending in byte order (COLLATE "C"; plain JS string comparison
+   * agrees), nulls first, then newest first; Complete rows last. Moving:
+   * routes.taskPosition puts the task right after `beforeId` (the task above
+   * it), else right before `afterId` (the task below it), else at the top;
+   * both must be on `projectId`'s board (400 messages.neighbourNotOnBoard).
+   * Reordering is open to everyone who can edit the task; moving to another
+   * board only to its creator (403, as FEAT-09a), and it clears the
+   * assignee. Filters: one saved set per board per user; PUT replaces it.
+   */
+  boards: {
+    sorts: ['manual', 'due', 'priority'],
+    filterStatuses: ['Pending', 'Overdue', 'Complete'],
+    // overdue, due today, due this week (Monday start, local), no due date
+    dueFilters: ['overdue', 'today', 'week', 'none'],
+    // shared boards: tasks assigned to me (COALESCE(assignee, creator)) or all
+    assigneeFilters: ['anyone', 'me'],
+    queryMax: 100,
+    messages: {
+      neighbourNotOnBoard: 'beforeId and afterId must be tasks on that board.',
+    },
+    fields: {
+      moveBody: ['projectId', 'beforeId', 'afterId'],
+      moved: ['task_id', 'project_id', 'position', 'assignee_id'],
+      saved: ['filters', 'sort'],
+      filterSet: ['status', 'priority', 'due', 'assignee', 'q'],
     },
   },
   /**
@@ -453,11 +499,13 @@ export const API_CONTRACT = {
         'passwordChangedAt',
         'createdAt',
         'monthReviewSeen',
+        'dashboardMode',
       ],
       // Booleans (never null), timeZone (IANA name, or null = UTC) and RD-5a
       // monthReviewSeen (dashboard.monthPattern, not after the current month
       // in the user's zone, or null): 400 `monthReviewSeen must be
-      // YYYY-MM.` / `monthReviewSeen can't be in the future.`
+      // YYYY-MM.` / `monthReviewSeen can't be in the future.` FEAT-16e
+      // dashboardMode: dashboardModes or null (= legacy).
       preferencesBody: [
         'notifyTaskReminders',
         'notifyFocusFinished',
@@ -465,6 +513,7 @@ export const API_CONTRACT = {
         'notifyWeeklyRecap',
         'timeZone',
         'monthReviewSeen',
+        'dashboardMode',
       ],
       passwordBody: ['currentPassword', 'newPassword'],
       passwordChanged: ['passwordChangedAt', 'otherSessionsEnded'],
