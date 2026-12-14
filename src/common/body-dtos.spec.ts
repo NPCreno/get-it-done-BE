@@ -19,6 +19,10 @@ import { FocusController } from '../focus/focus.controller';
 import { AccountController } from '../user/account.controller';
 import { RecoveryController } from '../user/recovery.controller';
 import { PasswordResetController } from '../user/password-reset.controller';
+import {
+  DashboardLayoutController,
+  UploadsController,
+} from '../bulletin/bulletin.controller';
 
 /**
  * Rule: every @Body() is a fully decorated class, or an explicitly documented
@@ -69,6 +73,8 @@ const controllers = [
   AccountController,
   RecoveryController,
   PasswordResetController,
+  DashboardLayoutController,
+  UploadsController,
 ];
 
 describe('@Body() DTOs', () => {

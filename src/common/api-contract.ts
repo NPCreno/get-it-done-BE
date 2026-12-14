@@ -141,6 +141,21 @@ export const API_CONTRACT = {
     tasksMonth: '/tasks/month/:user_id',
     // RD-5a: GET ?month=YYYY-MM&tz= -> {status, data: review.fields.month}
     reviewMonth: '/review/month/:user_id',
+    // FEAT-16a: GET -> {status, data: bulletin.fields.layout} (the default
+    // layout with version 0 when never saved; stale entries dropped)
+    dashboardLayout: '/dashboard/layout',
+    // FEAT-16a: PUT bulletin.fields.layout (replaces; version = the one read)
+    // -> same as GET with version + 1. 409 messages.stale when it changed
+    // since; 400 for any broken rule (types, sizes, bounds, overlaps, refs)
+    dashboardLayoutUpdate: '/dashboard/layout',
+    // FEAT-16b: GET -> {status, data: bulletin.fields.upload[]} newest first
+    uploadsList: '/uploads',
+    // FEAT-16b: POST bulletin.fields.uploadBody -> 201 {status, data: upload}.
+    // Only the FE server route (X-Internal-Secret), after it stored the file
+    uploadCreate: '/uploads',
+    // FEAT-16b: DELETE -> {status, data: {url}}; also takes it off the
+    // layout. Only the FE server route, which then deletes the file
+    uploadDelete: '/uploads/:id',
   },
   /**
    * Dashboard (R6a, board 18). Completion time is `completedAt`; days are
@@ -389,6 +404,100 @@ export const API_CONTRACT = {
    * ones. Filters: one saved set per board per user; PUT replaces it; `q`
    * may not hold a NUL or a broken surrogate (400).
    */
+  /**
+   * FEAT-16a/b bulletin dashboard (handover phases 2 and 3). One layout per
+   * account. `wide` is the free grid from 900 px: x 0..cols-1, y 0..maxRows-1,
+   * w x h inside the type's min/max, inside the grid, no overlaps; every
+   * type but `repeatable` at most once. `phone` is the order, size and hidden
+   * flag below 900 px: ids of `wide`, each once (GET appends missing ones in
+   * reading order). Stickers float in px over the 1040 px board (x, y the top
+   * left corner); z < 0 is behind the widgets, z > 0 in front. Limits are the
+   * same for every account while the app is free.
+   */
+  bulletin: {
+    grid: { cols: 12, rowHeight: 80, gap: 20, maxRows: 40, width: 1040 },
+    // [w, h] in cells: default, min, max
+    widgets: {
+      taskBoard: { default: [6, 4], min: [3, 4], max: [6, 8] },
+      trend: { default: [6, 2], min: [6, 2], max: [8, 4] },
+      distribution: { default: [3, 2], min: [3, 2], max: [4, 4] },
+      streak: { default: [3, 2], min: [3, 2], max: [6, 2] },
+      month: { default: [6, 4], min: [4, 4], max: [6, 5] },
+      wins: { default: [12, 2], min: [8, 2], max: [12, 2] },
+      board: { default: [3, 6], min: [3, 4], max: [4, 8] },
+      focus: { default: [3, 2], min: [3, 2], max: [4, 3] },
+      note: { default: [3, 2], min: [2, 2], max: [4, 4] },
+    },
+    widgetTypes: [
+      'taskBoard',
+      'trend',
+      'distribution',
+      'streak',
+      'month',
+      'wins',
+      'board',
+      'focus',
+      'note',
+    ],
+    // may appear more than once (board: one per project)
+    repeatable: ['board', 'note'],
+    maxWidgets: 30,
+    idPattern: '^[A-Za-z0-9_-]{1,40}$',
+    noteMax: 500,
+    // the layout a new account sees; phone follows reading order
+    defaultWide: [
+      { id: 'wins', type: 'wins', x: 0, y: 0, w: 12, h: 2 },
+      { id: 'taskBoard', type: 'taskBoard', x: 0, y: 2, w: 6, h: 4 },
+      { id: 'trend', type: 'trend', x: 6, y: 2, w: 6, h: 2 },
+      { id: 'streak', type: 'streak', x: 6, y: 4, w: 3, h: 2 },
+      { id: 'focus', type: 'focus', x: 9, y: 4, w: 3, h: 2 },
+      { id: 'month', type: 'month', x: 0, y: 6, w: 6, h: 4 },
+      { id: 'distribution', type: 'distribution', x: 6, y: 6, w: 3, h: 2 },
+      { id: 'note', type: 'note', x: 9, y: 6, w: 3, h: 2 },
+    ],
+    phoneSizes: ['full', 'half'],
+    backgroundKinds: ['theme', 'pattern', 'image'],
+    // drawn from the current theme's tokens, so all six modes keep contrast
+    backgroundThemes: ['wash', 'warm', 'cool', 'deep'],
+    backgroundPatterns: ['dots', 'grid', 'lines', 'confetti'],
+    sticker: { minSize: 48, maxSize: 240, rotateMax: 180, zMax: 50 },
+    maxStickers: 10,
+    uploadKinds: ['sticker', 'background'],
+    // bytes, pixels per side, files kept per account, accepted types
+    uploadLimits: {
+      sticker: {
+        bytes: 1048576,
+        pixels: 2048,
+        count: 10,
+        types: ['image/png'],
+      },
+      background: {
+        bytes: 5242880,
+        pixels: 8192,
+        count: 5,
+        types: ['image/jpeg', 'image/png'],
+      },
+    },
+    // files live in the FE's Vercel Blob store under bulletin/<userId>/
+    uploadHostSuffix: '.public.blob.vercel-storage.com',
+    uploadPathPrefix: 'bulletin',
+    messages: {
+      stale: 'Your layout changed somewhere else. Reload to see it.',
+      uploadLimit:
+        'You have reached the limit for this kind of image. Delete one first.',
+      uploadInternalOnly: 'Uploads go through the website.',
+      uploadNotFound: 'Upload not found.',
+    },
+    fields: {
+      layout: ['wide', 'phone', 'background', 'stickers', 'version'],
+      widget: ['id', 'type', 'x', 'y', 'w', 'h', 'config'],
+      phoneItem: ['id', 'size', 'hidden'],
+      background: ['kind', 'value', 'soften'],
+      sticker: ['id', 'uploadId', 'x', 'y', 'size', 'rotate', 'z'],
+      upload: ['id', 'kind', 'url', 'bytes', 'width', 'height', 'createdAt'],
+      uploadBody: ['kind', 'url', 'bytes', 'width', 'height'],
+    },
+  },
   boards: {
     sorts: ['manual', 'due', 'priority'],
     filterStatuses: ['Pending', 'Overdue', 'Complete'],

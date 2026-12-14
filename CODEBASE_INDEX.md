@@ -56,6 +56,12 @@ One line per source file. Paths are relative to the repo root.
 - R3a: `project-overview.service.ts` — `ProjectOverviewService` (`overview`, `summary`: fixed query counts, LATERAL next task); `project-status.spec.ts`; `projects.service.ts` `finishedAtFor`; `../migrations/1763900000000-R3ProjectProgressFocus.ts`; `../../test/project-progress.int-spec.ts`, `r3-migration.int-spec.ts`
 - FEAT-15a: `board-filters.service.ts` (`BoardFiltersService` get/put, pure `normalizeSaved`; `board-filters.service.spec.ts`), `models/board-filter.entity.ts` (`BoardFilterEntity`, table `board_filters`), `dto/board-filters-dto.ts`
 
+## bulletin (`src/bulletin/`) — FEAT-16a/b bulletin dashboard
+- `bulletin.module.ts` (`BulletinModule`), `bulletin.controller.ts` (`DashboardLayoutController` GET/PUT `/api/dashboard/layout`; `UploadsController` GET `/api/uploads`, POST and DELETE `/api/uploads/:id` only with the FE route's `X-Internal-Secret`)
+- `layout-rules.ts`: pure `defaultLayout`, `wideError`, `layoutError`, `normalizeStored`, `completePhone` (API_CONTRACT.bulletin limits; `layout-rules.spec.ts`, also covers upload rules)
+- `dashboard-layout.service.ts` (`DashboardLayoutService` get/put with optimistic `version`, 409 when stale), `uploads.service.ts` (`UploadsService` list/create/remove; pure `uploadUrlError`, `uploadLimitError`; remove also strips the image from the layout)
+- `models/dashboard-layout.entity.ts` (`dashboard_layouts`), `models/user-upload.entity.ts` (`user_uploads`), `dto/layout.dto.ts`, `dto/upload.dto.ts`; `../migrations/1764600000000-Bulletin.ts`; `../../test/bulletin.int-spec.ts`, `bulletin-migration.int-spec.ts`
+
 ## focus (`src/focus/`) — R3a focus sessions
 - `focus.module.ts`, `focus.controller.ts` (`POST /api/focus-sessions`, 201 new / 200 repeat), `focus.service.ts` (`FocusService.record`, idempotent on `(user_id, client_id)`, project from the task)
 - `models/focus-session.entity.ts` — `FocusSessionEntity` (table `focus_session_entity`)
