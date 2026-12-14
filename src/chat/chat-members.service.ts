@@ -10,6 +10,7 @@ import { DataSource } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { TASKS_CHANGED, TasksChangedEvent } from 'src/task/task-events';
 import { API_CONTRACT } from 'src/common/api-contract';
+import { lockBoards } from 'src/task/board-lock';
 import {
   ChatAccessService,
   OWNER_ONLY,
@@ -124,6 +125,8 @@ export class ChatMembersService {
     // project they were responsible for goes to the owner (their tasks stay
     // in the project).
     await this.dataSource.transaction(async (manager) => {
+      // The board lock before any task row (board-lock.ts), as moves do.
+      await lockBoards(manager, [projectId]);
       await manager.query(
         `UPDATE "task_instance_entity"
             SET "assignee_id" = $3, "updatedAt" = CURRENT_TIMESTAMP

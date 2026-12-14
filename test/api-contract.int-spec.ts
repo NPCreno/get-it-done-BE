@@ -541,6 +541,8 @@ describe('api contract (integration)', () => {
         (x: { template_id: string | null }) => x.template_id,
       );
       expect(recurring).toBeTruthy();
+      // FEAT-15a: every row carries the board key (null until reordered).
+      for (const row of list.body.data) expect(row).toHaveProperty('position');
       fixture('tasks-list', list.body);
 
       const byProj = await request(server())

@@ -11,6 +11,7 @@ import { DataSource, EntityManager } from 'typeorm';
 const bcrypt = require('bcrypt');
 import { AuthService } from 'src/auth/auth.service';
 import { TASKS_CHANGED, TasksChangedEvent } from 'src/task/task-events';
+import { lockBoards } from 'src/task/board-lock';
 import {
   NOTIFICATION_CREATED,
   NotificationCreatedEvent,
@@ -313,6 +314,15 @@ export class AccountService {
       );
       // Leave every shared project: tasks they were responsible for go to
       // the owner (ChatMembersService.remove does the same for one project).
+      // Board locks first, before any task row (board-lock.ts).
+      const shared: { project_id: string }[] = await m.query(
+        `SELECT "project_id" FROM "project_members" WHERE "user_id" = $1`,
+        [userId],
+      );
+      await lockBoards(
+        m,
+        shared.map((r) => r.project_id),
+      );
       await m.query(
         `UPDATE "task_instance_entity" t
             SET "assignee_id" = p."user_id", "updatedAt" = CURRENT_TIMESTAMP

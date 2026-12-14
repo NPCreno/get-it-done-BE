@@ -30,11 +30,17 @@ export const DEFAULT_BOARD_FILTERS: SavedBoardFilters = {
 const pick = <T extends string>(v: unknown, allowed: readonly T[]): T[] =>
   Array.isArray(v) ? allowed.filter((a) => (v as unknown[]).includes(a)) : [];
 
+/** The first `max` characters, cut by code point (never half a pair). */
+export function clip(text: string, max: number): string {
+  return Array.from(text).slice(0, max).join('');
+}
+
 /**
  * Reads a stored row defensively (jsonb): unknown keys and values drop out
  * and missing ones take the default, so an older row never breaks the page.
  * Pure; the order of each list follows the contract.
  */
+
 export function normalizeSaved(
   filters: unknown,
   sort: unknown,
@@ -50,7 +56,7 @@ export function normalizeSaved(
       priority: pick(f.priority, API_CONTRACT.taskPriorities),
       due: pick(f.due, b.dueFilters),
       assignee: f.assignee === 'me' ? 'me' : 'anyone',
-      q: typeof f.q === 'string' ? f.q.slice(0, b.queryMax) : '',
+      q: typeof f.q === 'string' ? clip(f.q, b.queryMax) : '',
     },
     sort: (b.sorts as readonly string[]).includes(sort as string)
       ? (sort as SavedBoardFilters['sort'])

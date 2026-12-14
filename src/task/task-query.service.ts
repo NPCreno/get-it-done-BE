@@ -158,6 +158,7 @@ export class TaskQueryService {
     project_id: string,
     startDate?: string,
     endDate?: string,
+    opts: { withSubtasks?: boolean } = {},
   ): Promise<TaskProjectRow[]> {
     try {
       await this.access.assertCanUseProject(project_id, tokenUserId);
@@ -183,10 +184,13 @@ export class TaskQueryService {
         .addOrderBy('t.task_id', 'ASC');
       const data = await qb.getMany();
       const ids = data.map((t) => t.task_id);
-      // FEAT-15a: a board card shows "done/total" sub-tasks.
+      // FEAT-15a: a board card shows "done/total" sub-tasks. Callers that
+      // only count rows (the projects list) skip loading them.
       const [meta, subs] = await Promise.all([
         this.metaOf(ids),
-        this.subInstancesOf(ids),
+        opts.withSubtasks === false
+          ? new Map<string, TaskSubInstanceResponse[]>()
+          : this.subInstancesOf(ids),
       ]);
       return data
         .map((t) => ({

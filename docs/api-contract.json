@@ -415,7 +415,8 @@
     ],
     "queryMax": 100,
     "messages": {
-      "neighbourNotOnBoard": "beforeId and afterId must be tasks on that board."
+      "neighbourNotOnBoard": "beforeId and afterId must be tasks on that board.",
+      "recurringStaysOnBoard": "A repeating task's occurrence can't move to another board."
     },
     "fields": {
       "moveBody": [

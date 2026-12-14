@@ -42,6 +42,12 @@ export class TaskAssignService {
   ): Promise<TaskInstanceResponse> {
     const { projectId, changed, notification } =
       await this.dataSource.transaction(async (manager) => {
+        // FEAT-15a: lock the row first, so a board move can't change its
+        // project between the member check and the write.
+        await manager.query(
+          `SELECT 1 FROM "task_instance_entity" WHERE "task_id" = $1 FOR UPDATE`,
+          [taskId],
+        );
         const task = await this.access.assertCanUseTask(taskId, actorId, {
           manager,
         });

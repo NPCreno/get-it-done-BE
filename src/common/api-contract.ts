@@ -382,7 +382,12 @@ export const API_CONTRACT = {
    * both must be on `projectId`'s board (400 messages.neighbourNotOnBoard).
    * Reordering is open to everyone who can edit the task; moving to another
    * board only to its creator (403, as FEAT-09a), and it clears the
-   * assignee. Filters: one saved set per board per user; PUT replaces it.
+   * assignee; a repeating task's occurrence stays on its board (400
+   * messages.recurringStaysOnBoard). A task lands inside its own group (open
+   * or Complete): a neighbour from the other group puts an open task at the
+   * bottom of the open tasks and a Complete one at the top of the Complete
+   * ones. Filters: one saved set per board per user; PUT replaces it; `q`
+   * may not hold a NUL or a broken surrogate (400).
    */
   boards: {
     sorts: ['manual', 'due', 'priority'],
@@ -394,6 +399,8 @@ export const API_CONTRACT = {
     queryMax: 100,
     messages: {
       neighbourNotOnBoard: 'beforeId and afterId must be tasks on that board.',
+      recurringStaysOnBoard:
+        "A repeating task's occurrence can't move to another board.",
     },
     fields: {
       moveBody: ['projectId', 'beforeId', 'afterId'],

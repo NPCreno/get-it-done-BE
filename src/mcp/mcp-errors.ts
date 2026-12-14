@@ -1,10 +1,13 @@
 import { HttpException } from '@nestjs/common';
+import { BOARD_CHANGED } from 'src/task/task-position.service';
 
 export const GENERIC_ERROR = 'Something went wrong';
 export const NOT_ALLOWED = 'Not allowed';
 /** 404 messages that are safe to show as they are. */
 const SAFE_NOT_FOUND =
   /^(Task|Subtask|Project|Notification|Message) not found$/;
+/** 409 messages that are safe to show (a retry hint); any other 409 stays generic. */
+const SAFE_CONFLICT = new Set([BOARD_CHANGED]);
 
 /** A failure envelope from a service ({ status: 'error' }) that was not expected. */
 export class ServiceFailure extends Error {
@@ -23,7 +26,8 @@ export function unwrap<T extends { status: string }>(result: T): T {
 /**
  * The text a tool error shows the client. Nest 404s keep a safe label (missing
  * and someone else's are the same answer), 401/403 are "Not allowed", 400s
- * pass their validation message through, and anything else is generic: the
+ * pass their validation message through, a known 409 (board-change retry)
+ * keeps its message, and anything else is generic: the
  * caller logs the full error, the client never sees it.
  */
 export function toolErrorMessage(err: unknown): {
@@ -41,6 +45,8 @@ export function toolErrorMessage(err: unknown): {
     }
     if (status === 401 || status === 403)
       return { message: NOT_ALLOWED, expected: true };
+    if (status === 409 && SAFE_CONFLICT.has(err.message))
+      return { message: err.message, expected: true };
     if (status === 400) {
       const body = err.getResponse();
       const msg =

@@ -78,6 +78,18 @@ View database logs:
 docker-compose logs -f postgres
 ```
 
+### Migrations
+
+The backend container starts with `scripts/docker-start.sh`, which picks one of two modes from `DATABASE_SYNCHRONIZE`:
+
+- `true` (the local default in `.env.example`): the app builds and updates the schema itself, as before. Migrations don't run, because the migration chain assumes an existing schema and fails on an empty volume.
+- `false` or unset (a database kept by migrations, like production on Render): pending migrations run first (`migration:run`), then the app starts, so a rebuilt image never runs on an older schema. If a migration fails the container exits; check `docker-compose logs backend`.
+
+Don't switch an existing volume that was built by synchronization to `false`: it has no migration history, so the first migration would try to create what already exists. Keep it on `true`, or start from a fresh database restored from a migrated one. To apply migrations by hand without starting the app:
+```bash
+docker-compose run --rm backend node node_modules/typeorm/cli.js migration:run -d dist/data-source.js
+```
+
 ## Environment Variables
 
 Create a `.env` file based on `.env.example`. Required variables:

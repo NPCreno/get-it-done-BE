@@ -19,5 +19,6 @@ RUN npm run build
 # Expose the port on which the app will run
 EXPOSE 8000
 
-# Start the server using the production build
-CMD ["npm", "run", "start:prod"]
+# Synchronize mode (local Compose default) starts the app as before; a
+# migrations-kept database gets pending migrations first (scripts/docker-start.sh).
+CMD ["sh", "scripts/docker-start.sh"]

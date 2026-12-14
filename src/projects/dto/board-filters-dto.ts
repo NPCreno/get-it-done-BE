@@ -6,12 +6,21 @@ import {
   IsIn,
   IsObject,
   IsString,
+  Matches,
   MaxLength,
   ValidateNested,
 } from 'class-validator';
 import { API_CONTRACT } from 'src/common/api-contract';
 
 const { boards } = API_CONTRACT;
+
+/**
+ * Text jsonb can store: no NUL and no unpaired surrogate (both pass JSON but
+ * PostgreSQL rejects them). Matched per UTF-16 unit, so no `u` flag.
+ */
+export const JSONB_SAFE_TEXT =
+  // eslint-disable-next-line no-control-regex
+  /^(?:[^\u0000\uD800-\uDFFF]|[\uD800-\uDBFF][\uDC00-\uDFFF])*$/;
 
 /** API_CONTRACT.boards.fields.filterSet. Every key is required (PUT replaces). */
 export class BoardFilterSetDto {
@@ -38,6 +47,9 @@ export class BoardFilterSetDto {
 
   @IsString()
   @MaxLength(boards.queryMax)
+  @Matches(JSONB_SAFE_TEXT, {
+    message: 'q has a character that cannot be saved.',
+  })
   q!: string;
 }
 

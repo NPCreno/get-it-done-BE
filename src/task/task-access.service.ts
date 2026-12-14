@@ -12,6 +12,7 @@ import {
   ChatAccessService,
   PROJECT_NOT_FOUND,
 } from 'src/chat/chat-access.service';
+import { API_CONTRACT } from 'src/common/api-contract';
 
 export const TASK_NOT_FOUND = 'Task not found';
 export const DELETE_FORBIDDEN =
@@ -21,6 +22,8 @@ export const ASSIGNEE_NOT_MEMBER = 'Assignee must be a member of this project.';
 export const ASSIGN_NEEDS_PROJECT = 'Only a task in a project can be assigned.';
 export const RECURRING_NOT_ASSIGNABLE = 'A recurring task cannot be assigned.';
 export const SUBTASK_NOT_FOUND = 'Subtask not found';
+export const RECURRING_STAYS_ON_BOARD =
+  API_CONTRACT.boards.messages.recurringStaysOnBoard;
 export const SUBTASK_DELETE_FORBIDDEN =
   "Only the project owner, the task's creator or the sub-task's creator can delete it.";
 
@@ -35,6 +38,7 @@ const ACCESS_MESSAGES = new Set<string>([
   RECURRING_NOT_ASSIGNABLE,
   SUBTASK_NOT_FOUND,
   SUBTASK_DELETE_FORBIDDEN,
+  RECURRING_STAYS_ON_BOARD,
 ]);
 
 /**
