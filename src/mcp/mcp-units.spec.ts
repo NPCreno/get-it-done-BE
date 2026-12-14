@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import * as z from 'zod/v4';
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   NotFoundException,
   UnauthorizedException,
@@ -17,6 +18,7 @@ import {
   unwrap,
 } from './mcp-errors';
 import { originAllowed, parseAllowedOrigins } from './mcp-origin';
+import { BOARD_CHANGED } from 'src/task/task-position.service';
 import { ALL_TOOLS, MCP_INSTRUCTIONS } from './mcp-server.factory';
 import {
   checkCreateAssignee,
@@ -114,6 +116,16 @@ describe('tool error mapping (FEAT-07a)', () => {
       toolErrorMessage(new NotFoundException('Task with ID TSK-1 not found'))
         .message,
     ).toBe('Not found');
+  });
+  it('a board-change 409 keeps its retry hint; any other 409 is generic', () => {
+    expect(toolErrorMessage(new ConflictException(BOARD_CHANGED))).toEqual({
+      message: BOARD_CHANGED,
+      expected: true,
+    });
+    expect(toolErrorMessage(new ConflictException('db detail'))).toEqual({
+      message: 'Something went wrong',
+      expected: false,
+    });
   });
   it('401 and 403 are "Not allowed"', () => {
     expect(toolErrorMessage(new UnauthorizedException('x')).message).toBe(

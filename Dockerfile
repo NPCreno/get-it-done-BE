@@ -19,6 +19,6 @@ RUN npm run build
 # Expose the port on which the app will run
 EXPOSE 8000
 
-# Apply pending migrations first (as Render does), then start the
-# production build, so a rebuilt image never runs on an older schema.
-CMD ["npm", "run", "start:render"]
+# Synchronize mode (local Compose default) starts the app as before; a
+# migrations-kept database gets pending migrations first (scripts/docker-start.sh).
+CMD ["sh", "scripts/docker-start.sh"]

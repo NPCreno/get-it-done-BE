@@ -331,12 +331,19 @@ async function updateTaskRun(
       'Nothing to update: pass at least one field.',
     );
   await ownTask(deps, userId, task_id);
-  if (Object.values(fields).some((v) => v !== undefined)) {
-    const dto = await toDto(UpdateTaskDto, fields);
+  const edits = Object.values(fields).some((v) => v !== undefined);
+  const dto = edits ? await toDto(UpdateTaskDto, fields) : null;
+  if (project_id !== undefined) {
+    // One transaction: a rejected move saves none of the field edits.
+    await deps.tasks.setProject(task_id, project_id, userId, {
+      title: dto?.title,
+      description: dto?.description,
+      due_date: dto?.due_date,
+      priority: dto?.priority,
+    });
+  } else if (dto) {
     unwrap(await deps.tasks.updateOne(task_id, dto, userId));
   }
-  if (project_id !== undefined)
-    await deps.tasks.setProject(task_id, project_id, userId);
   const { out } = await ownTask(deps, userId, task_id);
   return { summary: `Updated task "${out.title}".`, data: { task: out } };
 }

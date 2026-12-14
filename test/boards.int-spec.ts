@@ -14,6 +14,7 @@ import { addMember, createProject } from './chat-fixtures';
 import { API_CONTRACT } from '../src/common/api-contract';
 import { TaskService } from '../src/task/task.service';
 import { MAX_KEY_LENGTH } from '../src/task/task-position.service';
+import { keyBetween } from '../src/task/position-key';
 
 const q = <T = any>(sql: string, params: unknown[] = []) =>
   queryDb<T>(BASE_URL, API_TEST_DB, sql, params);
@@ -298,6 +299,18 @@ describe('boards (FEAT-15a)', () => {
     await expect(
       app.get(TaskService).setProject(occ.task_id, P2, O.user_id),
     ).rejects.toThrow(B.messages.recurringStaysOnBoard);
+    // MCP update_task: field edits ride in the same transaction, so a
+    // rejected move saves none of them.
+    await expect(
+      app
+        .get(TaskService)
+        .setProject(occ.task_id, P2, O.user_id, { title: 'Renamed standup' }),
+    ).rejects.toThrow(B.messages.recurringStaysOnBoard);
+    const [still] = await q<{ title: string }>(
+      `SELECT "title" FROM task_instance_entity WHERE task_id = $1`,
+      [occ.task_id],
+    );
+    expect(still.title).not.toBe('Renamed standup');
   });
 
   it('BD7 a project change outside the board clears the old key; reorders still work', async () => {
@@ -351,12 +364,13 @@ describe('boards (FEAT-15a)', () => {
     for (const t of ['task a', 'task b', 'task c'])
       ids.push(await createTask(O, { project_id: P4, title: t }));
     const [a, b, c] = ids;
-    // a = '1', b = '1' + many '0's + '1' (a valid key just above a), c = 'z'
+    // a = '1', b = '1' + '0's + '1' (in the limit, just above a), c = 'z':
+    // the midpoint of a and b is longer than the limit
     await q(
       `UPDATE task_instance_entity SET "position" = CASE task_id
           WHEN $1 THEN '1' WHEN $2 THEN $4 WHEN $3 THEN 'z' END
         WHERE task_id = ANY(ARRAY[$1, $2, $3])`,
-      [a, b, c, '1' + '0'.repeat(MAX_KEY_LENGTH) + '1'],
+      [a, b, c, '1' + '0'.repeat(MAX_KEY_LENGTH - 2) + '1'],
     );
     expect(await order(O, P4)).toEqual([a, b, c]);
     const res = await move(O, c, { projectId: P4, beforeId: a });
@@ -415,5 +429,70 @@ describe('boards (FEAT-15a)', () => {
     });
     expect(ok.status).toBe(200);
     expect(ok.body.data.filters.q).toBe(emoji);
+  });
+
+  const keysOf = (p: string) =>
+    q<{ position: string | null }>(
+      `SELECT "position" FROM task_instance_entity
+        WHERE project_id = $1 AND "deletedAt" IS NULL`,
+      [p],
+    );
+
+  it('BD12 a card landing in an empty status group never shares a key with the other group', async () => {
+    const P5 = await createProject(app, O, 'Board E');
+    const P6 = await createProject(app, O, 'Board F');
+    const done = await createTask(O, { project_id: P5, title: 'done one' });
+    // the only card is Complete and holds the default midpoint
+    await q(
+      `UPDATE task_instance_entity SET status = 'Complete', "position" = $2
+        WHERE task_id = $1`,
+      [done, keyBetween(null, null)],
+    );
+    const open = await createTask(O, { project_id: P6, title: 'open one' });
+    expect((await move(O, open, { projectId: P5 })).status).toBe(200);
+    const keys = (await keysOf(P5)).map((k) => k.position);
+    expect(keys).toHaveLength(2);
+    expect(new Set(keys).size).toBe(2);
+  });
+
+  it('BD13 an oversized key already on the board is repaired by the next move', async () => {
+    const P7 = await createProject(app, O, 'Board G');
+    const ids: string[] = [];
+    for (const t of ['task a', 'task b', 'task c'])
+      ids.push(await createTask(O, { project_id: P7, title: t }));
+    const [a, b, c] = ids;
+    // b holds a valid key over the limit; the slot b..c gives a short key
+    await q(
+      `UPDATE task_instance_entity SET "position" = CASE task_id
+          WHEN $1 THEN '1' WHEN $2 THEN $4 WHEN $3 THEN 'z' END
+        WHERE task_id = ANY(ARRAY[$1, $2, $3])`,
+      [a, b, c, 'V' + '0'.repeat(MAX_KEY_LENGTH + 8) + '1'],
+    );
+    expect((await move(O, a, { projectId: P7, beforeId: b })).status).toBe(200);
+    expect(await order(O, P7)).toEqual([b, a, c]);
+    const keys = await keysOf(P7);
+    expect(keys.every((k) => k.position!.length <= MAX_KEY_LENGTH)).toBe(true);
+  });
+
+  it('BD14 a reorder that respaces the board and a member removal on it both finish', async () => {
+    for (let round = 0; round < 3; round++) {
+      const R = await createProject(app, O, `Board R${round}`);
+      expect((await addMember(app, O, R, M.username)).status).toBe(201);
+      const mine: string[] = [];
+      for (let i = 0; i < 4; i++) {
+        mine.push(await createTask(M, { project_id: R, title: `m${i}` }));
+        await createTask(O, { project_id: R, title: `o${i}` });
+      }
+      // unkeyed board: the reorder keys every row while the removal
+      // reassigns the member's rows
+      const [moved, removed] = await Promise.all([
+        move(M, mine[0], { projectId: R, beforeId: mine[3] }),
+        request(server())
+          .delete(`/api/chat/projects/${R}/members/${M.user_id}`)
+          .set(bearer(O)),
+      ]);
+      expect([200, 404]).toContain(moved.status); // 404 if removal won
+      expect(removed.status).toBeLessThan(300);
+    }
   });
 });

@@ -1,4 +1,9 @@
-import { keysHealthy, landingSlot } from './task-position.service';
+import {
+  freeSlot,
+  keysHealthy,
+  landingSlot,
+  MAX_KEY_LENGTH,
+} from './task-position.service';
 
 const board = [
   { task_id: 'a', position: 'F' },
@@ -64,5 +69,29 @@ describe('keysHealthy (FEAT-15a, Qodo)', () => {
     expect(keysHealthy([{ position: 'V' }, { position: 'F' }])).toBe(false);
     expect(keysHealthy([{ position: 'F0' }])).toBe(false);
     expect(keysHealthy([{ position: 'F'.repeat(600) }])).toBe(false);
+  });
+  it('a valid key longer than MAX_KEY_LENGTH is not healthy', () => {
+    const long = 'V' + '0'.repeat(MAX_KEY_LENGTH) + '1';
+    expect(keysHealthy([{ position: 'F' }, { position: long }])).toBe(false);
+    const max = 'V' + '0'.repeat(MAX_KEY_LENGTH - 2) + '1';
+    expect(keysHealthy([{ position: 'F' }, { position: max }])).toBe(true);
+  });
+});
+
+describe('freeSlot (FEAT-15a, Qodo round 2)', () => {
+  const all = [{ position: 'F' }, { position: 'V' }, { position: 'k' }];
+  it('leaves a slot no other card sits in', () => {
+    expect(freeSlot(all, { lo: 'F', hi: 'V' })).toEqual({ lo: 'F', hi: 'V' });
+  });
+  it('an empty group on a board of the other group: next to the others', () => {
+    expect(freeSlot([{ position: 'V' }], { lo: null, hi: null })).toEqual({
+      lo: null,
+      hi: 'V',
+    });
+  });
+  it('stays next to the group neighbour: above hi, else below lo', () => {
+    // the group is F and k; V (other group) sits between them
+    expect(freeSlot(all, { lo: 'F', hi: 'k' })).toEqual({ lo: 'V', hi: 'k' });
+    expect(freeSlot(all, { lo: 'F', hi: null })).toEqual({ lo: 'F', hi: 'V' });
   });
 });

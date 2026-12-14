@@ -10,6 +10,7 @@ import { DataSource, EntityManager } from 'typeorm';
 import { API_CONTRACT } from 'src/common/api-contract';
 import { MoveTaskDto } from './dto/move-task-dto';
 import { lockBoards } from './board-lock';
+import { TaskInstanceEntity } from './models/taskInstance.entity';
 import { isPositionKey, keyBetween, spreadKeys } from './position-key';
 import {
   MOVE_FORBIDDEN,
@@ -44,7 +45,8 @@ export interface KeyedRow {
 /** Past this length a midpoint is not stored: the board is respaced instead. */
 export const MAX_KEY_LENGTH = 32;
 
-const BOARD_CHANGED = 'The task changed boards while moving. Try again.';
+/** 409 when a move keeps losing the race (shown as is, also over MCP). */
+export const BOARD_CHANGED = 'The task changed boards while moving. Try again.';
 
 /** Tries when the task changes boards while the locks are being taken. */
 const MOVE_TRIES = 3;
@@ -87,13 +89,47 @@ export function landingSlot(
   return top;
 }
 
-/** Every key valid and strictly increasing (no ties, nothing out of order). */
+/**
+ * Every key valid, at most MAX_KEY_LENGTH long and strictly increasing (no
+ * ties, nothing out of order).
+ */
 export function keysHealthy(rows: { position: string | null }[]): boolean {
   return rows.every(
     (r, i) =>
       isPositionKey(r.position) &&
+      r.position.length <= MAX_KEY_LENGTH &&
       (i === 0 || (rows[i - 1].position as string) < r.position),
   );
+}
+
+/**
+ * Narrows a group's slot to a gap no key on the board uses: cards of the
+ * other status group can sit between the group's neighbours. Keeps the
+ * card next to its group neighbour (just above `hi`, else just below `lo`).
+ * `board` is the whole board in key order with distinct keys.
+ */
+export function freeSlot(
+  board: { position: string }[],
+  slot: { lo: string | null; hi: string | null },
+): { lo: string | null; hi: string | null } {
+  const inside = board
+    .map((r) => r.position)
+    .filter(
+      (k) =>
+        (slot.lo === null || k > slot.lo) && (slot.hi === null || k < slot.hi),
+    );
+  if (!inside.length) return slot;
+  return slot.hi !== null
+    ? { lo: inside[inside.length - 1], hi: slot.hi }
+    : { lo: slot.lo, hi: inside[0] };
+}
+
+/** Field edits that may ride along with a project change (MCP update_task). */
+export interface TaskFieldEdits {
+  title?: string;
+  description?: string | null;
+  due_date?: Date | string | null;
+  priority?: string;
 }
 
 interface LockedRow {
@@ -152,11 +188,14 @@ export class TaskPositionService {
    * FEAT-09a, only its creator, into a project they own or are a member of;
    * a move to another project clears the assignee and the old board's order
    * key (the task shows at the top of the new board). Same locks as `move`.
+   * `edits` are saved in the same transaction, so a rejected move saves
+   * nothing.
    */
   async setProject(
     taskId: string,
     projectId: string | null,
     userId: string,
+    edits: TaskFieldEdits = {},
   ): Promise<void> {
     const from = await retryOnBoardChange(async () => {
       const seen = await this.access.assertCanUseTask(taskId, userId);
@@ -173,6 +212,11 @@ export class TaskPositionService {
           throw new BadRequestException(RECURRING_STAYS_ON_BOARD);
         if (projectId !== null)
           await this.access.assertCanUseProject(projectId, userId, m);
+        const changes = Object.fromEntries(
+          Object.entries(edits).filter(([, v]) => v !== undefined),
+        );
+        if (Object.keys(changes).length)
+          await m.update(TaskInstanceEntity, { task_id: taskId }, changes);
         const [, affected]: [unknown, number] = await m.query(
           `UPDATE "task_instance_entity"
               SET "assignee_id" = CASE WHEN "project_id" IS DISTINCT FROM $1
@@ -255,9 +299,11 @@ export class TaskPositionService {
         done ? 'top' : 'bottom',
       );
       if (!slot) throw new BadRequestException(NEIGHBOUR_NOT_ON_BOARD);
-      let position = keyBetween(slot.lo, slot.hi);
+      // A key no card on the board has, in either status group.
+      const gap = freeSlot(board, slot);
+      let position = keyBetween(gap.lo, gap.hi);
       if (position.length > MAX_KEY_LENGTH)
-        position = await this.respaceAround(m, target, board, slot);
+        position = await this.respaceAround(m, target, board, gap);
       const [rows]: [MovedTask[], number] = await m.query(
         `UPDATE "task_instance_entity"
             SET "assignee_id" = CASE WHEN "project_id" IS DISTINCT FROM $1

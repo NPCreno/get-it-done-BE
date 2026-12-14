@@ -67,7 +67,7 @@ One line per source file. Paths are relative to the repo root.
 - FEAT-09a shared tasks: `task-access.service.ts` — `TaskAccessService` (`assertCanUseTask`, `assertCanUseProject` via `ChatAccessService`, `assertAssignable`, `assertCanDelete`), pure `decideTaskAccess`, `rethrowAccess` and the fixed messages; `task-scope.ts` — the shared SQL `responsibleSql`/`responsibleIs`/`accessibleTo`/`myTasks`; `task-assign.service.ts` — `TaskAssignService` (`setAssignee`, `notifyAssignment`, after-commit `tasksChanged` / `notificationCreated`); `task-events.ts` — `TASKS_CHANGED`, `NOTIFICATION_CREATED`, pure `tasksEventRecipients`, `assignmentMessage`; `dto/set-assignee-dto.ts`; `task-access.spec.ts`; `../migrations/1763600000000-SharedTasks.ts`; `../../test/shared-tasks.int-spec.ts`, `shared-tasks-migration.int-spec.ts`
 - `models/taskInstance.entity.ts`, `taskSubInstance.entity.ts`, `taskTemplate.entity.ts` — task entities
 - `dto/create-task-dto.ts`, `create-task-subInstance-dto.ts`, `update-task-dto.ts` — request payloads
-- FEAT-15a boards: `position-key.ts` (base-62 fractional keys: `keyBetween`, `spreadKeys`, `isPositionKey`; `position-key.spec.ts`), `task-position.service.ts` (`TaskPositionService.move`, pure `landingSlot`; `task-position.service.spec.ts`), `dto/move-task-dto.ts`; `../migrations/1764500000000-Boards.ts`; `../../test/boards.int-spec.ts`, `boards-migration.int-spec.ts`
+- FEAT-15a boards: `position-key.ts` (base-62 fractional keys: `keyBetween`, `spreadKeys`, `isPositionKey`; `position-key.spec.ts`), `task-position.service.ts` (`TaskPositionService.move` and `setProject` (MCP project change), pure `landingSlot`, `freeSlot`, `keysHealthy`; `task-position.service.spec.ts`), `board-lock.ts` (`lockBoards`: sorted per-board advisory locks, taken before any task row by moves, MCP project changes, member removal, account delete and recurring-task delete), `dto/move-task-dto.ts`; `../migrations/1764500000000-Boards.ts`; `../../test/boards.int-spec.ts`, `boards-migration.int-spec.ts`
 - `interfaces/` — `dashboardData`, `taskCompletionTrend`, `taskDistribution`, `calendarHeatmap`, `taskInstanceResponse`, `taskSubInstanceResponse`
 
 ## notifications (`src/notifications/`)
@@ -136,3 +136,4 @@ One line per source file. Paths are relative to the repo root.
 
 ## Root config
 - `package.json`, `tsconfig.json`, `nest-cli.json`, `codegraph.json`
+- `Dockerfile`, `scripts/docker-start.sh` (Docker start: synchronize mode starts the app; otherwise pending migrations first), `docker-compose.yml`, `DOCKER.md`

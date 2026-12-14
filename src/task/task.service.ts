@@ -20,7 +20,7 @@ import {
   TaskAccessService,
 } from './task-access.service';
 import { TaskAssignService } from './task-assign.service';
-import { TaskPositionService } from './task-position.service';
+import { TaskFieldEdits, TaskPositionService } from './task-position.service';
 import { NotificationsEntity } from 'src/notifications/models/notifications.entity';
 
 @Injectable()
@@ -360,7 +360,8 @@ export class TaskService {
     task_id: string,
     project_id: string | null,
     tokenUserId: string,
+    edits: TaskFieldEdits = {},
   ): Promise<void> {
-    await this.positions.setProject(task_id, project_id, tokenUserId);
+    await this.positions.setProject(task_id, project_id, tokenUserId, edits);
   }
 }
