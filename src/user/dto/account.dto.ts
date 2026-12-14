@@ -1,5 +1,6 @@
 import {
   IsBoolean,
+  IsIn,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -70,6 +71,14 @@ export class UpdatePreferencesDto {
     message: MONTH_REVIEW_SEEN_INVALID,
   })
   monthReviewSeen?: string | null;
+
+  /**
+   * FEAT-16e: which dashboard Home shows; null = legacy. Only the mode
+   * changes: the saved bulletin layout stays as it was.
+   */
+  @IsOptional()
+  @IsIn(API_CONTRACT.dashboardModes as readonly string[])
+  dashboardMode?: string | null;
 }
 
 /** POST /api/users/me/password (R4a). newPassword follows the signup rules. */

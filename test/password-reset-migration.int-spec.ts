@@ -97,7 +97,15 @@ describe('PasswordResetTokens migration (FEAT-02a)', () => {
 
   it('PM1 exactly one migration runs; a second run does nothing; no drift', async () => {
     expect(new migrations[migrations.length - 1]().name).toBe(NAME);
-    expect(migrations).toHaveLength(all.length);
+    // The slice is every migration up to and including this one: none newer,
+    // none older left out (later migrations, like Boards, sit after it).
+    const stamp = (M: (typeof all)[number]) =>
+      Number((new M().name as string).match(/(\d{13})$/)![1]);
+    const mine = stamp(migrations[migrations.length - 1]);
+    expect(migrations).toHaveLength(all.filter((M) => stamp(M) <= mine).length);
+    expect(all.filter((M) => stamp(M) > mine)).toHaveLength(
+      all.length - migrations.length,
+    );
     expect(await drift()).not.toEqual([]);
     const ran = await ds.runMigrations();
     expect(ran.map((m) => m.name)).toEqual([NAME]);

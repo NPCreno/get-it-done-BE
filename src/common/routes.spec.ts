@@ -12,6 +12,10 @@ import { AccountController } from '../user/account.controller';
 import { ReviewController } from '../task/review.controller';
 import { RecoveryController } from '../user/recovery.controller';
 import { PasswordResetController } from '../user/password-reset.controller';
+import {
+  DashboardLayoutController,
+  UploadsController,
+} from '../bulletin/bulletin.controller';
 import { API_CONTRACT } from './api-contract';
 
 /**
@@ -39,7 +43,9 @@ type Ctl =
   | typeof AccountController
   | typeof ReviewController
   | typeof RecoveryController
-  | typeof PasswordResetController;
+  | typeof PasswordResetController
+  | typeof DashboardLayoutController
+  | typeof UploadsController;
 
 function routeOf(controller: Ctl, method: string) {
   const handler = Object.getOwnPropertyDescriptor(controller.prototype, method)
@@ -99,6 +105,7 @@ describe('API_CONTRACT.routes', () => {
     ['oauthGrantsList', OAuthApiController, 'list', RequestMethod.GET],
     ['oauthGrantRevoke', OAuthApiController, 'revoke', RequestMethod.DELETE],
     ['taskAssignee', TaskController, 'setAssignee', RequestMethod.PATCH],
+    ['taskPosition', TaskController, 'moveTask', RequestMethod.PATCH],
     ['tasksStreak', TaskController, 'getStreakCount', RequestMethod.GET],
     ['tasksToday', TaskController, 'getToday', RequestMethod.GET],
     ['tasksMonth', TaskController, 'getMonth', RequestMethod.GET],
@@ -106,7 +113,19 @@ describe('API_CONTRACT.routes', () => {
     ['projectUpdate', ProjectsController, 'update', RequestMethod.PATCH],
     ['projectsOverview', ProjectsController, 'overview', RequestMethod.GET],
     ['projectSummary', ProjectsController, 'summary', RequestMethod.GET],
+    ['boardFilters', ProjectsController, 'getFilters', RequestMethod.GET],
+    ['boardFiltersUpdate', ProjectsController, 'putFilters', RequestMethod.PUT],
     ['focusSessionCreate', FocusController, 'create', RequestMethod.POST],
+    ['dashboardLayout', DashboardLayoutController, 'get', RequestMethod.GET],
+    [
+      'dashboardLayoutUpdate',
+      DashboardLayoutController,
+      'put',
+      RequestMethod.PUT,
+    ],
+    ['uploadsList', UploadsController, 'list', RequestMethod.GET],
+    ['uploadCreate', UploadsController, 'create', RequestMethod.POST],
+    ['uploadDelete', UploadsController, 'remove', RequestMethod.DELETE],
     [
       'accountPreferences',
       AccountController,

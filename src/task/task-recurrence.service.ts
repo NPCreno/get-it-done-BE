@@ -14,6 +14,7 @@ import {
   TASK_NOT_FOUND,
 } from './task-access.service';
 import { TaskAssignService } from './task-assign.service';
+import { lockBoards } from './board-lock';
 
 @Injectable()
 export class TaskRecurrenceService {
@@ -81,6 +82,19 @@ export class TaskRecurrenceService {
       this.logger.debug(
         `Deleting tasks for template ${taskTemplate_id}, includeCompleted: ${includeCompleted}`,
       );
+
+      // Board locks of every board its occurrences are on, before any task
+      // row is touched (board-lock.ts), so a reorder can't deadlock with us.
+      const boards: { project_id: string | null }[] =
+        await queryRunner.manager.query(
+          `SELECT DISTINCT "project_id" FROM "task_instance_entity"
+            WHERE "templateId" = $1`,
+          [template.id],
+        );
+      await lockBoards(queryRunner.manager, [
+        template.project_id,
+        ...boards.map((b) => b.project_id),
+      ]);
 
       // Get all tasks for this template
       const allTasks = await queryRunner.manager.find(TaskInstanceEntity, {

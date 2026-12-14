@@ -30,6 +30,8 @@ import { ParseArrayPipe } from '@nestjs/common';
 import { TaskSubInstanceEntity } from './models/taskSubInstance.entity';
 import { CreateTaskSubInstanceDto } from './dto/create-task-subInstance-dto';
 import { SetAssigneeDto } from './dto/set-assignee-dto';
+import { MoveTaskDto } from './dto/move-task-dto';
+import { MovedTask, TaskPositionService } from './task-position.service';
 import { TaskAssignService } from './task-assign.service';
 import { TaskInstanceResponse } from './interfaces/taskInstanceResponse';
 import { TaskDayService } from './task-day.service';
@@ -58,6 +60,7 @@ export class TaskController {
     private taskRecurrenceService: TaskRecurrenceService,
     private taskAssignService: TaskAssignService,
     private taskDayService: TaskDayService,
+    private taskPositionService: TaskPositionService,
   ) {}
 
   @UseGuards(AuthorizeGuard)
@@ -189,6 +192,21 @@ export class TaskController {
       dto.assignee_id,
       userId,
     );
+    return { status: 'success', data };
+  }
+
+  /**
+   * FEAT-15a: reorder on a board, or move to another board (creator only;
+   * clears the assignee). Anyone who can edit the task may reorder it.
+   */
+  @UseGuards(AuthorizeGuard)
+  @Patch(':task_id/position')
+  async moveTask(
+    @Param('task_id') task_id: string,
+    @Body() dto: MoveTaskDto,
+    @AuthUserId() userId: string,
+  ): Promise<{ status: 'success'; data: MovedTask }> {
+    const data = await this.taskPositionService.move(task_id, dto, userId);
     return { status: 'success', data };
   }
 

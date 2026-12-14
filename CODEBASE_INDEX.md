@@ -54,6 +54,13 @@ One line per source file. Paths are relative to the repo root.
 - `dto/create-project-dto.ts`, `dto/update-project-dto.ts` — request payloads
 - `interfaces/sanitizedProject.ts` — response shape
 - R3a: `project-overview.service.ts` — `ProjectOverviewService` (`overview`, `summary`: fixed query counts, LATERAL next task); `project-status.spec.ts`; `projects.service.ts` `finishedAtFor`; `../migrations/1763900000000-R3ProjectProgressFocus.ts`; `../../test/project-progress.int-spec.ts`, `r3-migration.int-spec.ts`
+- FEAT-15a: `board-filters.service.ts` (`BoardFiltersService` get/put, pure `normalizeSaved`; `board-filters.service.spec.ts`), `models/board-filter.entity.ts` (`BoardFilterEntity`, table `board_filters`), `dto/board-filters-dto.ts`
+
+## bulletin (`src/bulletin/`) — FEAT-16a/b bulletin dashboard
+- `bulletin.module.ts` (`BulletinModule`), `bulletin.controller.ts` (`DashboardLayoutController` GET/PUT `/api/dashboard/layout`; `UploadsController` GET `/api/uploads`, POST and DELETE `/api/uploads/:id` only with the FE route's `X-Internal-Secret`)
+- `layout-rules.ts`: pure `defaultLayout`, `wideError`, `layoutError`, `normalizeStored`, `completePhone` (API_CONTRACT.bulletin limits; `layout-rules.spec.ts`, also covers upload rules)
+- `dashboard-layout.service.ts` (`DashboardLayoutService` get/put with optimistic `version`, 409 when stale), `uploads.service.ts` (`UploadsService` list/create/remove; pure `uploadUrlError`, `uploadLimitError`; remove also strips the image from the layout)
+- `models/dashboard-layout.entity.ts` (`dashboard_layouts`), `models/user-upload.entity.ts` (`user_uploads`), `dto/layout.dto.ts`, `dto/upload.dto.ts`; `../migrations/1764600000000-Bulletin.ts`; `../../test/bulletin.int-spec.ts`, `bulletin-migration.int-spec.ts`
 
 ## focus (`src/focus/`) — R3a focus sessions
 - `focus.module.ts`, `focus.controller.ts` (`POST /api/focus-sessions`, 201 new / 200 repeat), `focus.service.ts` (`FocusService.record`, idempotent on `(user_id, client_id)`, project from the task)
@@ -66,6 +73,7 @@ One line per source file. Paths are relative to the repo root.
 - FEAT-09a shared tasks: `task-access.service.ts` — `TaskAccessService` (`assertCanUseTask`, `assertCanUseProject` via `ChatAccessService`, `assertAssignable`, `assertCanDelete`), pure `decideTaskAccess`, `rethrowAccess` and the fixed messages; `task-scope.ts` — the shared SQL `responsibleSql`/`responsibleIs`/`accessibleTo`/`myTasks`; `task-assign.service.ts` — `TaskAssignService` (`setAssignee`, `notifyAssignment`, after-commit `tasksChanged` / `notificationCreated`); `task-events.ts` — `TASKS_CHANGED`, `NOTIFICATION_CREATED`, pure `tasksEventRecipients`, `assignmentMessage`; `dto/set-assignee-dto.ts`; `task-access.spec.ts`; `../migrations/1763600000000-SharedTasks.ts`; `../../test/shared-tasks.int-spec.ts`, `shared-tasks-migration.int-spec.ts`
 - `models/taskInstance.entity.ts`, `taskSubInstance.entity.ts`, `taskTemplate.entity.ts` — task entities
 - `dto/create-task-dto.ts`, `create-task-subInstance-dto.ts`, `update-task-dto.ts` — request payloads
+- FEAT-15a boards: `position-key.ts` (base-62 fractional keys: `keyBetween`, `spreadKeys`, `isPositionKey`; `position-key.spec.ts`), `task-position.service.ts` (`TaskPositionService.move` and `setProject` (MCP project change), pure `landingSlot`, `freeSlot`, `keysHealthy`; `task-position.service.spec.ts`), `board-lock.ts` (`lockBoards`: sorted per-board advisory locks, taken before any task row by moves, MCP project changes, member removal, account delete and recurring-task delete), `dto/move-task-dto.ts`; `../migrations/1764500000000-Boards.ts`; `../../test/boards.int-spec.ts`, `boards-migration.int-spec.ts`
 - `interfaces/` — `dashboardData`, `taskCompletionTrend`, `taskDistribution`, `calendarHeatmap`, `taskInstanceResponse`, `taskSubInstanceResponse`
 
 ## notifications (`src/notifications/`)
@@ -134,3 +142,4 @@ One line per source file. Paths are relative to the repo root.
 
 ## Root config
 - `package.json`, `tsconfig.json`, `nest-cli.json`, `codegraph.json`
+- `Dockerfile`, `scripts/docker-start.sh` (Docker start: synchronize mode starts the app; otherwise pending migrations first), `docker-compose.yml`, `DOCKER.md`

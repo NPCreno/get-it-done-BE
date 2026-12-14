@@ -541,6 +541,8 @@ describe('api contract (integration)', () => {
         (x: { template_id: string | null }) => x.template_id,
       );
       expect(recurring).toBeTruthy();
+      // FEAT-15a: every row carries the board key (null until reordered).
+      for (const row of list.body.data) expect(row).toHaveProperty('position');
       fixture('tasks-list', list.body);
 
       const byProj = await request(server())
@@ -563,6 +565,35 @@ describe('api contract (integration)', () => {
         can_delete: true,
       });
       fixture('task-assignee', assigned.body);
+
+      // FEAT-15a: PATCH :task_id/position and GET/PUT :project_id/filters
+      const moved = await request(server())
+        .patch(`/api/tasks/${byTitle('With everything').task_id}/position`)
+        .set(bearer(A))
+        .send({ projectId: pid });
+      expect(moved.status).toBe(200);
+      expect(Object.keys(moved.body.data).sort()).toEqual(
+        [...API_CONTRACT.boards.fields.moved].sort(),
+      );
+      fixture('task-position', moved.body);
+      const savedFilters = await request(server())
+        .put(`/api/projects/${pid}/filters`)
+        .set(bearer(A))
+        .send({
+          filters: {
+            status: ['Pending'],
+            priority: ['High', 'Low'],
+            due: ['week'],
+            assignee: 'anyone',
+            q: 'case study',
+          },
+          sort: 'due',
+        });
+      expect(savedFilters.status).toBe(200);
+      expect(Object.keys(savedFilters.body.data)).toEqual([
+        ...API_CONTRACT.boards.fields.saved,
+      ]);
+      fixture('board-filters', savedFilters.body);
 
       const projects = await request(server())
         .get(`/api/projects/getAll/${A.user_id}`)

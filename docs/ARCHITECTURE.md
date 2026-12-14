@@ -116,3 +116,9 @@ PostgreSQL through TypeORM (production: Neon). `synchronize` is on only when `DA
 - `users` gains three switches (default on), `notifyWeeklyRecap` (stored only), `timeZone` and `passwordChangedAt`, all `select: false` so older responses keep their shape; `AccountService` reads them with SQL.
 - Render's free instance sleeps, so crons are unreliable. `NotificationScheduleService.catchUp` runs on the list's first page (opening the app) and hourly while awake; it is idempotent through `notifications.dedupeKey` and its unique partial index, and stamps each row with its scheduled local time. The account purge is hourly for the same reason.
 - An access token carries `family` (its refresh family), so a password change ends every other session and keeps the caller's.
+
+## Boards (FEAT-15a)
+- A project is a board. Manual order is `task_instance_entity."position"`, a base-62 fractional key (`src/task/position-key.ts`) in a `COLLATE "C"` column, indexed with `project_id`. Null until a board is first reordered: nulls sort first, newest first, which keeps today's order without a backfill and puts new tasks at the top.
+- `TaskPositionService.move` is the only writer: one transaction serialised per target board by `pg_advisory_xact_lock(hashtext('board:<project_id>'))`, so concurrent drags never share a key; the first move keys the whole board in display order. Cross-board moves reuse the FEAT-09a rule (creator only, assignee cleared).
+- `board_filters` (PK `(user_id, project_id)`, both FKs CASCADE) holds one user's saved filter set and sort per board, so the Projects page and a later pinned board widget agree. Filtering itself happens in the FE on the rows `getTasksByProj` returns.
+- `users."dashboardMode"` (FEAT-16e, `legacy|bulletin`, null = legacy) is a preference only; the bulletin layout is a later phase and toggling never resets it.

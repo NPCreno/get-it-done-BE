@@ -25,6 +25,9 @@ export const API_CONTRACT = {
   appThemes: ['classic', 'calm', 'field'],
   // FEAT-10a: Pomodoro timer style; null on the user = never chosen (FE shows dial)
   pomodoroStyles: ['dial', 'ticket', 'horizon'],
+  // FEAT-16e: Today's layout; null = legacy. Switching never touches the
+  // saved bulletin layout.
+  dashboardModes: ['legacy', 'bulletin'],
   booleanStrings: ['true', 'false'],
   notificationTypes: [
     'achievement',
@@ -88,6 +91,12 @@ export const API_CONTRACT = {
     oauthGrantRevoke: '/oauth/grants/:id',
     // FEAT-09a: PATCH {assignee_id: string | null} -> {status, data: task row}
     taskAssignee: '/tasks/:task_id/assignee',
+    // FEAT-15a: PATCH boards.fields.moveBody -> {status, data: boards.fields.moved}
+    taskPosition: '/tasks/:task_id/position',
+    // FEAT-15a: GET -> {status, data: boards.fields.saved} (defaults when never saved)
+    boardFilters: '/projects/:project_id/filters',
+    // FEAT-15a: PUT boards.fields.saved (replaces) -> same as GET
+    boardFiltersUpdate: '/projects/:project_id/filters',
     // R3a: PATCH {title?, description?, color?, colorLabel?, due_date?, status?}
     // (status is owner only) -> {status, message, data: project}
     projectUpdate: '/projects/:project_id',
@@ -132,6 +141,21 @@ export const API_CONTRACT = {
     tasksMonth: '/tasks/month/:user_id',
     // RD-5a: GET ?month=YYYY-MM&tz= -> {status, data: review.fields.month}
     reviewMonth: '/review/month/:user_id',
+    // FEAT-16a: GET -> {status, data: bulletin.fields.layout} (the default
+    // layout with version 0 when never saved; stale entries dropped)
+    dashboardLayout: '/dashboard/layout',
+    // FEAT-16a: PUT bulletin.fields.layout (replaces; version = the one read)
+    // -> same as GET with version + 1. 409 messages.stale when it changed
+    // since; 400 for any broken rule (types, sizes, bounds, overlaps, refs)
+    dashboardLayoutUpdate: '/dashboard/layout',
+    // FEAT-16b: GET -> {status, data: bulletin.fields.upload[]} newest first
+    uploadsList: '/uploads',
+    // FEAT-16b: POST bulletin.fields.uploadBody -> 201 {status, data: upload}.
+    // Only the FE server route (X-Internal-Secret), after it stored the file
+    uploadCreate: '/uploads',
+    // FEAT-16b: DELETE -> {status, data: {url}}; also takes it off the
+    // layout. Only the FE server route, which then deletes the file
+    uploadDelete: '/uploads/:id',
   },
   /**
    * Dashboard (R6a, board 18). Completion time is `completedAt`; days are
@@ -354,6 +378,144 @@ export const API_CONTRACT = {
       // route. ISO string when the task is Complete (when it became Complete),
       // else null.
       completion: ['completedAt'],
+      // FEAT-15a: on every row of getTasksByUser, getTasksByProj and the
+      // assignee route. The board's manual order key (see boards),
+      // or null until the board is first reordered.
+      board: ['position'],
+      // FEAT-15a: getTasksByProj rows now also carry the sub-tasks, as
+      // getTasksByUser rows do (a board card shows "done/total").
+      projectRow: ['subInstances'],
+    },
+  },
+  /**
+   * Boards (FEAT-15a): a project shown as a column of its tasks.
+   * Manual order: getTasksByProj rows come in board order: `position`
+   * ascending in byte order (COLLATE "C"; plain JS string comparison
+   * agrees), nulls first, then newest first; Complete rows last. Moving:
+   * routes.taskPosition puts the task right after `beforeId` (the task above
+   * it), else right before `afterId` (the task below it), else at the top;
+   * both must be on `projectId`'s board (400 messages.neighbourNotOnBoard).
+   * Reordering is open to everyone who can edit the task; moving to another
+   * board only to its creator (403, as FEAT-09a), and it clears the
+   * assignee; a repeating task's occurrence stays on its board (400
+   * messages.recurringStaysOnBoard). A task lands inside its own group (open
+   * or Complete): a neighbour from the other group puts an open task at the
+   * bottom of the open tasks and a Complete one at the top of the Complete
+   * ones. Filters: one saved set per board per user; PUT replaces it; `q`
+   * may not hold a NUL or a broken surrogate (400).
+   */
+  /**
+   * FEAT-16a/b bulletin dashboard (handover phases 2 and 3). One layout per
+   * account. `wide` is the free grid from 900 px: x 0..cols-1, y 0..maxRows-1,
+   * w x h inside the type's min/max, inside the grid, no overlaps; every
+   * type but `repeatable` at most once. `phone` is the order, size and hidden
+   * flag below 900 px: ids of `wide`, each once (GET appends missing ones in
+   * reading order). Stickers float in px over the 1040 px board (x, y the top
+   * left corner); z < 0 is behind the widgets, z > 0 in front. Limits are the
+   * same for every account while the app is free.
+   */
+  bulletin: {
+    grid: { cols: 12, rowHeight: 80, gap: 20, maxRows: 40, width: 1040 },
+    // [w, h] in cells: default, min, max
+    widgets: {
+      taskBoard: { default: [6, 4], min: [3, 4], max: [6, 8] },
+      trend: { default: [6, 2], min: [6, 2], max: [8, 4] },
+      distribution: { default: [3, 2], min: [3, 2], max: [4, 4] },
+      streak: { default: [3, 2], min: [3, 2], max: [6, 2] },
+      month: { default: [6, 4], min: [4, 4], max: [6, 5] },
+      wins: { default: [12, 2], min: [8, 2], max: [12, 2] },
+      board: { default: [3, 6], min: [3, 4], max: [4, 8] },
+      focus: { default: [3, 2], min: [3, 2], max: [4, 3] },
+      note: { default: [3, 2], min: [2, 2], max: [4, 4] },
+    },
+    widgetTypes: [
+      'taskBoard',
+      'trend',
+      'distribution',
+      'streak',
+      'month',
+      'wins',
+      'board',
+      'focus',
+      'note',
+    ],
+    // may appear more than once (board: one per project)
+    repeatable: ['board', 'note'],
+    maxWidgets: 30,
+    idPattern: '^[A-Za-z0-9_-]{1,40}$',
+    noteMax: 500,
+    // the layout a new account sees; phone follows reading order
+    defaultWide: [
+      { id: 'wins', type: 'wins', x: 0, y: 0, w: 12, h: 2 },
+      { id: 'taskBoard', type: 'taskBoard', x: 0, y: 2, w: 6, h: 4 },
+      { id: 'trend', type: 'trend', x: 6, y: 2, w: 6, h: 2 },
+      { id: 'streak', type: 'streak', x: 6, y: 4, w: 3, h: 2 },
+      { id: 'focus', type: 'focus', x: 9, y: 4, w: 3, h: 2 },
+      { id: 'month', type: 'month', x: 0, y: 6, w: 6, h: 4 },
+      { id: 'distribution', type: 'distribution', x: 6, y: 6, w: 3, h: 2 },
+      { id: 'note', type: 'note', x: 9, y: 6, w: 3, h: 2 },
+    ],
+    phoneSizes: ['full', 'half'],
+    backgroundKinds: ['theme', 'pattern', 'image'],
+    // drawn from the current theme's tokens, so all six modes keep contrast
+    backgroundThemes: ['wash', 'warm', 'cool', 'deep'],
+    backgroundPatterns: ['dots', 'grid', 'lines', 'confetti'],
+    sticker: { minSize: 48, maxSize: 240, rotateMax: 180, zMax: 50 },
+    maxStickers: 10,
+    uploadKinds: ['sticker', 'background'],
+    // bytes, pixels per side, files kept per account, accepted types
+    uploadLimits: {
+      sticker: {
+        bytes: 1048576,
+        pixels: 2048,
+        count: 10,
+        types: ['image/png'],
+      },
+      background: {
+        bytes: 5242880,
+        pixels: 8192,
+        count: 5,
+        types: ['image/jpeg', 'image/png'],
+      },
+    },
+    // files live in the FE's Vercel Blob store under bulletin/<userId>/
+    uploadHostSuffix: '.public.blob.vercel-storage.com',
+    uploadPathPrefix: 'bulletin',
+    messages: {
+      stale: 'Your layout changed somewhere else. Reload to see it.',
+      uploadLimit:
+        'You have reached the limit for this kind of image. Delete one first.',
+      uploadInternalOnly: 'Uploads go through the website.',
+      uploadNotFound: 'Upload not found.',
+    },
+    fields: {
+      layout: ['wide', 'phone', 'background', 'stickers', 'version'],
+      widget: ['id', 'type', 'x', 'y', 'w', 'h', 'config'],
+      phoneItem: ['id', 'size', 'hidden'],
+      background: ['kind', 'value', 'soften'],
+      sticker: ['id', 'uploadId', 'x', 'y', 'size', 'rotate', 'z'],
+      upload: ['id', 'kind', 'url', 'bytes', 'width', 'height', 'createdAt'],
+      uploadBody: ['kind', 'url', 'bytes', 'width', 'height'],
+    },
+  },
+  boards: {
+    sorts: ['manual', 'due', 'priority'],
+    filterStatuses: ['Pending', 'Overdue', 'Complete'],
+    // overdue, due today, due this week (Monday start, local), no due date
+    dueFilters: ['overdue', 'today', 'week', 'none'],
+    // shared boards: tasks assigned to me (COALESCE(assignee, creator)) or all
+    assigneeFilters: ['anyone', 'me'],
+    queryMax: 100,
+    messages: {
+      neighbourNotOnBoard: 'beforeId and afterId must be tasks on that board.',
+      recurringStaysOnBoard:
+        "A repeating task's occurrence can't move to another board.",
+    },
+    fields: {
+      moveBody: ['projectId', 'beforeId', 'afterId'],
+      moved: ['task_id', 'project_id', 'position', 'assignee_id'],
+      saved: ['filters', 'sort'],
+      filterSet: ['status', 'priority', 'due', 'assignee', 'q'],
     },
   },
   /**
@@ -453,11 +615,13 @@ export const API_CONTRACT = {
         'passwordChangedAt',
         'createdAt',
         'monthReviewSeen',
+        'dashboardMode',
       ],
       // Booleans (never null), timeZone (IANA name, or null = UTC) and RD-5a
       // monthReviewSeen (dashboard.monthPattern, not after the current month
       // in the user's zone, or null): 400 `monthReviewSeen must be
-      // YYYY-MM.` / `monthReviewSeen can't be in the future.`
+      // YYYY-MM.` / `monthReviewSeen can't be in the future.` FEAT-16e
+      // dashboardMode: dashboardModes or null (= legacy).
       preferencesBody: [
         'notifyTaskReminders',
         'notifyFocusFinished',
@@ -465,6 +629,7 @@ export const API_CONTRACT = {
         'notifyWeeklyRecap',
         'timeZone',
         'monthReviewSeen',
+        'dashboardMode',
       ],
       passwordBody: ['currentPassword', 'newPassword'],
       passwordChanged: ['passwordChangedAt', 'otherSessionsEnded'],

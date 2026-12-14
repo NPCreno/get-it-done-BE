@@ -1,0 +1,20 @@
+{
+  "status": "success",
+  "data": {
+    "filters": {
+      "status": [
+        "Pending"
+      ],
+      "priority": [
+        "Low",
+        "High"
+      ],
+      "due": [
+        "week"
+      ],
+      "assignee": "anyone",
+      "q": "case study"
+    },
+    "sort": "due"
+  }
+}

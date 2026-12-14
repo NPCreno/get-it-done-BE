@@ -43,6 +43,10 @@
     "ticket",
     "horizon"
   ],
+  "dashboardModes": [
+    "legacy",
+    "bulletin"
+  ],
   "booleanStrings": [
     "true",
     "false"
@@ -104,6 +108,9 @@
     "oauthGrantsList": "/oauth/grants",
     "oauthGrantRevoke": "/oauth/grants/:id",
     "taskAssignee": "/tasks/:task_id/assignee",
+    "taskPosition": "/tasks/:task_id/position",
+    "boardFilters": "/projects/:project_id/filters",
+    "boardFiltersUpdate": "/projects/:project_id/filters",
     "projectUpdate": "/projects/:project_id",
     "projectsOverview": "/projects/overview",
     "projectSummary": "/projects/:project_id/summary",
@@ -121,7 +128,12 @@
     "tasksStreak": "/tasks/streak/:user_id",
     "tasksToday": "/tasks/today/:user_id",
     "tasksMonth": "/tasks/month/:user_id",
-    "reviewMonth": "/review/month/:user_id"
+    "reviewMonth": "/review/month/:user_id",
+    "dashboardLayout": "/dashboard/layout",
+    "dashboardLayoutUpdate": "/dashboard/layout",
+    "uploadsList": "/uploads",
+    "uploadCreate": "/uploads",
+    "uploadDelete": "/uploads/:id"
   },
   "dashboard": {
     "monthPattern": "^\\d{4}-(0[1-9]|1[0-2])$",
@@ -376,6 +388,396 @@
       ],
       "completion": [
         "completedAt"
+      ],
+      "board": [
+        "position"
+      ],
+      "projectRow": [
+        "subInstances"
+      ]
+    }
+  },
+  "bulletin": {
+    "grid": {
+      "cols": 12,
+      "rowHeight": 80,
+      "gap": 20,
+      "maxRows": 40,
+      "width": 1040
+    },
+    "widgets": {
+      "taskBoard": {
+        "default": [
+          6,
+          4
+        ],
+        "min": [
+          3,
+          4
+        ],
+        "max": [
+          6,
+          8
+        ]
+      },
+      "trend": {
+        "default": [
+          6,
+          2
+        ],
+        "min": [
+          6,
+          2
+        ],
+        "max": [
+          8,
+          4
+        ]
+      },
+      "distribution": {
+        "default": [
+          3,
+          2
+        ],
+        "min": [
+          3,
+          2
+        ],
+        "max": [
+          4,
+          4
+        ]
+      },
+      "streak": {
+        "default": [
+          3,
+          2
+        ],
+        "min": [
+          3,
+          2
+        ],
+        "max": [
+          6,
+          2
+        ]
+      },
+      "month": {
+        "default": [
+          6,
+          4
+        ],
+        "min": [
+          4,
+          4
+        ],
+        "max": [
+          6,
+          5
+        ]
+      },
+      "wins": {
+        "default": [
+          12,
+          2
+        ],
+        "min": [
+          8,
+          2
+        ],
+        "max": [
+          12,
+          2
+        ]
+      },
+      "board": {
+        "default": [
+          3,
+          6
+        ],
+        "min": [
+          3,
+          4
+        ],
+        "max": [
+          4,
+          8
+        ]
+      },
+      "focus": {
+        "default": [
+          3,
+          2
+        ],
+        "min": [
+          3,
+          2
+        ],
+        "max": [
+          4,
+          3
+        ]
+      },
+      "note": {
+        "default": [
+          3,
+          2
+        ],
+        "min": [
+          2,
+          2
+        ],
+        "max": [
+          4,
+          4
+        ]
+      }
+    },
+    "widgetTypes": [
+      "taskBoard",
+      "trend",
+      "distribution",
+      "streak",
+      "month",
+      "wins",
+      "board",
+      "focus",
+      "note"
+    ],
+    "repeatable": [
+      "board",
+      "note"
+    ],
+    "maxWidgets": 30,
+    "idPattern": "^[A-Za-z0-9_-]{1,40}$",
+    "noteMax": 500,
+    "defaultWide": [
+      {
+        "id": "wins",
+        "type": "wins",
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 2
+      },
+      {
+        "id": "taskBoard",
+        "type": "taskBoard",
+        "x": 0,
+        "y": 2,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "id": "trend",
+        "type": "trend",
+        "x": 6,
+        "y": 2,
+        "w": 6,
+        "h": 2
+      },
+      {
+        "id": "streak",
+        "type": "streak",
+        "x": 6,
+        "y": 4,
+        "w": 3,
+        "h": 2
+      },
+      {
+        "id": "focus",
+        "type": "focus",
+        "x": 9,
+        "y": 4,
+        "w": 3,
+        "h": 2
+      },
+      {
+        "id": "month",
+        "type": "month",
+        "x": 0,
+        "y": 6,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "id": "distribution",
+        "type": "distribution",
+        "x": 6,
+        "y": 6,
+        "w": 3,
+        "h": 2
+      },
+      {
+        "id": "note",
+        "type": "note",
+        "x": 9,
+        "y": 6,
+        "w": 3,
+        "h": 2
+      }
+    ],
+    "phoneSizes": [
+      "full",
+      "half"
+    ],
+    "backgroundKinds": [
+      "theme",
+      "pattern",
+      "image"
+    ],
+    "backgroundThemes": [
+      "wash",
+      "warm",
+      "cool",
+      "deep"
+    ],
+    "backgroundPatterns": [
+      "dots",
+      "grid",
+      "lines",
+      "confetti"
+    ],
+    "sticker": {
+      "minSize": 48,
+      "maxSize": 240,
+      "rotateMax": 180,
+      "zMax": 50
+    },
+    "maxStickers": 10,
+    "uploadKinds": [
+      "sticker",
+      "background"
+    ],
+    "uploadLimits": {
+      "sticker": {
+        "bytes": 1048576,
+        "pixels": 2048,
+        "count": 10,
+        "types": [
+          "image/png"
+        ]
+      },
+      "background": {
+        "bytes": 5242880,
+        "pixels": 8192,
+        "count": 5,
+        "types": [
+          "image/jpeg",
+          "image/png"
+        ]
+      }
+    },
+    "uploadHostSuffix": ".public.blob.vercel-storage.com",
+    "uploadPathPrefix": "bulletin",
+    "messages": {
+      "stale": "Your layout changed somewhere else. Reload to see it.",
+      "uploadLimit": "You have reached the limit for this kind of image. Delete one first.",
+      "uploadInternalOnly": "Uploads go through the website.",
+      "uploadNotFound": "Upload not found."
+    },
+    "fields": {
+      "layout": [
+        "wide",
+        "phone",
+        "background",
+        "stickers",
+        "version"
+      ],
+      "widget": [
+        "id",
+        "type",
+        "x",
+        "y",
+        "w",
+        "h",
+        "config"
+      ],
+      "phoneItem": [
+        "id",
+        "size",
+        "hidden"
+      ],
+      "background": [
+        "kind",
+        "value",
+        "soften"
+      ],
+      "sticker": [
+        "id",
+        "uploadId",
+        "x",
+        "y",
+        "size",
+        "rotate",
+        "z"
+      ],
+      "upload": [
+        "id",
+        "kind",
+        "url",
+        "bytes",
+        "width",
+        "height",
+        "createdAt"
+      ],
+      "uploadBody": [
+        "kind",
+        "url",
+        "bytes",
+        "width",
+        "height"
+      ]
+    }
+  },
+  "boards": {
+    "sorts": [
+      "manual",
+      "due",
+      "priority"
+    ],
+    "filterStatuses": [
+      "Pending",
+      "Overdue",
+      "Complete"
+    ],
+    "dueFilters": [
+      "overdue",
+      "today",
+      "week",
+      "none"
+    ],
+    "assigneeFilters": [
+      "anyone",
+      "me"
+    ],
+    "queryMax": 100,
+    "messages": {
+      "neighbourNotOnBoard": "beforeId and afterId must be tasks on that board.",
+      "recurringStaysOnBoard": "A repeating task's occurrence can't move to another board."
+    },
+    "fields": {
+      "moveBody": [
+        "projectId",
+        "beforeId",
+        "afterId"
+      ],
+      "moved": [
+        "task_id",
+        "project_id",
+        "position",
+        "assignee_id"
+      ],
+      "saved": [
+        "filters",
+        "sort"
+      ],
+      "filterSet": [
+        "status",
+        "priority",
+        "due",
+        "assignee",
+        "q"
       ]
     }
   },
@@ -481,7 +883,8 @@
         "timeZone",
         "passwordChangedAt",
         "createdAt",
-        "monthReviewSeen"
+        "monthReviewSeen",
+        "dashboardMode"
       ],
       "preferencesBody": [
         "notifyTaskReminders",
@@ -489,7 +892,8 @@
         "notifyDailySummary",
         "notifyWeeklyRecap",
         "timeZone",
-        "monthReviewSeen"
+        "monthReviewSeen",
+        "dashboardMode"
       ],
       "passwordBody": [
         "currentPassword",

@@ -26,6 +26,7 @@ import { TaskSubInstanceEntity } from './taskSubInstance.entity';
 @Index('idx_task_responsible', { synchronize: false })
 @Index('idx_task_assignee', { synchronize: false })
 @Index('IDX_task_project_completed', ['project', 'completedAt'])
+@Index('IDX_task_project_position', ['project', 'position'])
 /**
  * BUG-09a: one generated instance per template and local date. Soft-deleted
  * rows count too, so a deleted occurrence is never recreated. Rows without a
@@ -111,6 +112,16 @@ export class TaskInstanceEntity {
    */
   @Column({ type: 'date', nullable: true, select: false })
   occurrenceDate!: string | null;
+
+  /**
+   * FEAT-15a: manual order on the project's board, a fractional key
+   * (`src/task/position-key.ts`), byte order (COLLATE "C"). Null until the
+   * board is first reordered; nulls sort first, newest first (a new task
+   * shows at the top). PATCH /api/tasks/:task_id/position writes it; a
+   * project change outside the board (MCP update_task) clears it.
+   */
+  @Column({ type: 'varchar', nullable: true, collation: 'C' })
+  position!: string | null;
 
   @ManyToOne(() => TaskTemplateEntity, (template) => template.instances, {
     nullable: true,
