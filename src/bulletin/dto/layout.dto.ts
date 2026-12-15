@@ -23,7 +23,10 @@ const ID = new RegExp(B.idPattern);
 const ID_MESSAGE = 'ids are 1 to 40 letters, digits, _ or -.';
 const MAX_ROWS = B.grid.maxRows;
 
-/** Widget config: board {projectId}, note {text}; the rest send {}. */
+/**
+ * Widget config: board {projectId}, note {text}, text {text, style, align,
+ * color, card}; the rest send {}. Keys a type doesn't use are dropped.
+ */
 export class WidgetConfigDto {
   @IsOptional()
   @IsString()
@@ -37,6 +40,22 @@ export class WidgetConfigDto {
     message: 'text has a character that cannot be saved.',
   })
   text?: string;
+
+  @IsOptional()
+  @IsIn(B.textStyles)
+  style?: (typeof B.textStyles)[number];
+
+  @IsOptional()
+  @IsIn(B.textAligns)
+  align?: (typeof B.textAligns)[number];
+
+  @IsOptional()
+  @IsIn(B.textColors)
+  color?: (typeof B.textColors)[number];
+
+  @IsOptional()
+  @IsBoolean()
+  card?: boolean;
 }
 
 /** API_CONTRACT.bulletin.fields.widget */
