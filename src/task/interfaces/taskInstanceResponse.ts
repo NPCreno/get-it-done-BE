@@ -1,3 +1,4 @@
+import type { RepeatInfo } from '../task-series.service';
 import { TaskSubInstanceResponse } from './taskSubInstanceResponse';
 
 /**
@@ -30,6 +31,10 @@ export interface TaskProjectRow extends TaskSharingFields {
   position: string | null;
   /** FEAT-15a: for a card's "done/total". */
   subInstances: TaskSubInstanceResponse[];
+  /** BUG-10, `?repeats=series` only: the template's public id, else null. */
+  template_id?: string | null;
+  /** BUG-10, `?repeats=series` only: set on the one row of a repeating series. */
+  repeat?: RepeatInfo | null;
 }
 
 /** A row of `getTasksByUser` and of the assignee route. */

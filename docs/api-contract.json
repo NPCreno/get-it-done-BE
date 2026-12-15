@@ -394,7 +394,15 @@
       ],
       "projectRow": [
         "subInstances"
-      ]
+      ],
+      "series": [
+        "template_id",
+        "repeat"
+      ],
+      "seriesQuery": {
+        "repeats": "series",
+        "missedDays": 7
+      }
     }
   },
   "bulletin": {
