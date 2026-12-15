@@ -12,6 +12,7 @@ import {
 import { TaskSubInstanceResponse } from './interfaces/taskSubInstanceResponse';
 import { accessibleTo, myTasks } from './task-scope';
 import { TaskAccessService, rethrowAccess } from './task-access.service';
+import { RepeatInfo, TaskSeriesService } from './task-series.service';
 
 /** Filters for listOwnTasks (FEAT-07a MCP list_tasks / get_project). */
 export interface OwnTaskFilters {
@@ -82,6 +83,7 @@ export class TaskQueryService {
     @InjectRepository(UserEntity)
     private readonly usersRepository: Repository<UserEntity>,
     private readonly access: TaskAccessService,
+    private readonly series: TaskSeriesService,
   ) {}
 
   /**
@@ -158,7 +160,7 @@ export class TaskQueryService {
     project_id: string,
     startDate?: string,
     endDate?: string,
-    opts: { withSubtasks?: boolean } = {},
+    opts: { withSubtasks?: boolean; series?: { tz?: string } } = {},
   ): Promise<TaskProjectRow[]> {
     try {
       await this.access.assertCanUseProject(project_id, tokenUserId);
@@ -179,11 +181,29 @@ export class TaskQueryService {
       }
       // FEAT-15a board order: manual key (COLLATE "C"), unkeyed first and
       // newest first; Complete rows go last below (a stable sort).
+      // BUG-10 (direction B): copies of a live repeating task leave the list;
+      // one row per series comes back with a `repeat` field instead.
+      if (opts.series) qb.andWhere(`NOT ${TaskSeriesService.liveCopy('t')}`);
       qb.orderBy('t.position', 'ASC', 'NULLS FIRST')
         .addOrderBy('t.createdAt', 'DESC')
         .addOrderBy('t.task_id', 'ASC');
-      const data = await qb.getMany();
-      const ids = data.map((t) => t.task_id);
+      const [data, picks] = await Promise.all([
+        qb.getMany(),
+        opts.series
+          ? this.series.picks(project_id, tokenUserId, opts.series.tz)
+          : [],
+      ]);
+      const anchors = picks.length
+        ? await this.baseQuery()
+            .where('t.task_id IN (:...ids)', {
+              ids: picks.map((p) => p.pick.task_id),
+            })
+            .getMany()
+        : [];
+      const repeatOf = new Map<string, RepeatInfo>(
+        picks.map((p) => [p.pick.task_id, p.repeat]),
+      );
+      const ids = [...data, ...anchors].map((t) => t.task_id);
       // FEAT-15a: a board card shows "done/total" sub-tasks. Callers that
       // only count rows (the projects list) skip loading them.
       const [meta, subs] = await Promise.all([
@@ -192,14 +212,24 @@ export class TaskQueryService {
           ? new Map<string, TaskSubInstanceResponse[]>()
           : this.subInstancesOf(ids),
       ]);
-      return data
-        .map((t) => ({
-          ...columnsOf(t),
-          project_id: t.project.project_id,
-          subInstances: subs.get(t.task_id) ?? [],
-          ...sharingOf(meta.get(t.task_id), tokenUserId),
-        }))
-        .sort(completeLast);
+      const row = (t: TaskInstanceEntity): TaskProjectRow => ({
+        ...columnsOf(t),
+        project_id: t.project.project_id,
+        subInstances: subs.get(t.task_id) ?? [],
+        ...sharingOf(meta.get(t.task_id), tokenUserId),
+        ...(opts.series ? { template_id: null, repeat: null } : {}),
+      });
+      const rows = data.map(row).sort(completeLast);
+      if (!opts.series) return rows;
+      const byId = new Map(anchors.map((t) => [t.task_id, t]));
+      return rows.concat(
+        picks.flatMap(({ pick }) => {
+          const t = byId.get(pick.task_id);
+          const repeat = repeatOf.get(pick.task_id);
+          if (!t || !repeat) return [];
+          return [{ ...row(t), template_id: repeat.template_id, repeat }];
+        }),
+      );
     } catch (error: any) {
       rethrowAccess(error);
       console.error(`Error fetching tasks for project ${project_id}:`, error);

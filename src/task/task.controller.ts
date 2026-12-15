@@ -152,12 +152,18 @@ export class TaskController {
     @Param('project_id') project_id: string,
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
+    @Query('repeats') repeats?: string,
+    @Query('tz', OptionalTimeZonePipe) tz?: string,
   ) {
+    // BUG-10: `repeats=series` shows one row per repeating task (direction B).
+    if (repeats !== undefined && repeats !== 'series')
+      throw new BadRequestException('repeats must be series.');
     return this.taskQueryService.getTasksByProj(
       userId,
       project_id,
       startDate,
       endDate,
+      repeats === 'series' ? { series: { tz } } : {},
     );
   }
 
