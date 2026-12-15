@@ -8,6 +8,7 @@ import { DataSource, EntityManager } from 'typeorm';
 import { API_CONTRACT } from 'src/common/api-contract';
 import { PutLayoutDto } from './dto/layout.dto';
 import {
+  configFor,
   defaultLayout,
   Layout,
   layoutError,
@@ -70,12 +71,10 @@ function fromDto(dto: PutLayoutDto): Omit<Layout, 'version'> {
         y: w.y,
         w: w.w,
         h: w.h,
-        config:
-          w.type === 'board'
-            ? { projectId: w.config?.projectId ?? '' }
-            : w.type === 'note'
-              ? { text: w.config?.text ?? '' }
-              : {},
+        config: configFor(
+          w.type,
+          (w.config ?? {}) as unknown as Record<string, unknown>,
+        ),
       }),
     ),
     phone: dto.phone.map((p) => ({ id: p.id, size: p.size, hidden: p.hidden })),

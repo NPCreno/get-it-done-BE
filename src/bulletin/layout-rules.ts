@@ -13,8 +13,50 @@ export interface Widget {
   y: number;
   w: number;
   h: number;
-  /** board: {projectId}; note: {text}; every other type: {} */
-  config: { projectId?: string; text?: string };
+  /** board: {projectId}; note: {text}; text: TextConfig; every other type: {} */
+  config: {
+    projectId?: string;
+    text?: string;
+    style?: TextStyle;
+    align?: TextAlign;
+    color?: TextColor;
+    card?: boolean;
+  };
+}
+
+export type TextStyle = (typeof B.textStyles)[number];
+export type TextAlign = (typeof B.textAligns)[number];
+export type TextColor = (typeof B.textColors)[number];
+
+/**
+ * FEAT-16g: a text widget's config from anything (a body or a stored row);
+ * unknown values take the defaults (heading, centred, theme ink, no card).
+ */
+export function textConfig(c: Record<string, unknown>): Widget['config'] {
+  const pick = <T extends string>(list: readonly T[], v: unknown, d: T): T =>
+    list.includes(v as T) ? (v as T) : d;
+  return {
+    text: typeof c.text === 'string' ? c.text.slice(0, B.noteMax) : '',
+    style: pick(B.textStyles, c.style, 'heading'),
+    align: pick(B.textAligns, c.align, 'center'),
+    color: pick(B.textColors, c.color, 'ink'),
+    card: c.card === true,
+  };
+}
+
+/** The config a widget of `type` keeps; other keys are dropped. */
+export function configFor(
+  type: WidgetType,
+  c: Record<string, unknown>,
+): Widget['config'] {
+  if (type === 'board')
+    return { projectId: typeof c.projectId === 'string' ? c.projectId : '' };
+  if (type === 'note')
+    return {
+      text: typeof c.text === 'string' ? c.text.slice(0, B.noteMax) : '',
+    };
+  if (type === 'text') return textConfig(c);
+  return {};
 }
 
 /** API_CONTRACT.bulletin.fields.phoneItem */
@@ -101,7 +143,7 @@ export function completePhone(
 export function defaultLayout(): Layout {
   const wide: Widget[] = B.defaultWide.map((w) => ({
     ...w,
-    config: w.type === 'note' ? { text: '' } : {},
+    config: configFor(w.type, {}),
   }));
   return {
     wide,
@@ -189,9 +231,51 @@ export function layoutError(l: Omit<Layout, 'version'>, refs: LayoutRefs) {
 }
 
 /**
+ * FEAT-16g: fits widgets saved under older size rules (a 3x2 streak, a 4-wide
+ * month) to today's: each one, in reading order, is clamped to its type's
+ * min/max and into the grid, then moved down until it overlaps nothing placed
+ * before it. A widget with no room left, a second copy of a single type or a
+ * repeated id drops out. Pure; a layout that already fits comes back as is.
+ */
+export function repairWide(wide: readonly Widget[]): Widget[] {
+  const out: Widget[] = [];
+  const placedFor = new Map<Widget, Widget>();
+  const ids = new Set<string>();
+  const singles = new Set<string>();
+  const repeatable = B.repeatable as readonly string[];
+  for (const w of readingOrder(wide)) {
+    if (ids.has(w.id)) continue;
+    if (!repeatable.includes(w.type) && singles.has(w.type)) continue;
+    const size = B.widgets[w.type];
+    const clamp = (v: number, lo: number, hi: number) =>
+      Math.min(hi, Math.max(lo, v));
+    const ww = clamp(w.w, size.min[0], size.max[0]);
+    const hh = clamp(w.h, size.min[1], size.max[1]);
+    const x = clamp(w.x, 0, B.grid.cols - ww);
+    let y = clamp(w.y, 0, B.grid.maxRows - hh);
+    let placed: Widget | null = null;
+    for (; y + hh <= B.grid.maxRows; y++) {
+      const c: Widget = { ...w, x, y, w: ww, h: hh };
+      if (!out.some((o) => overlaps(o, c))) {
+        placed = c;
+        break;
+      }
+    }
+    if (!placed) continue;
+    out.push(placed);
+    placedFor.set(w, placed);
+    ids.add(w.id);
+    if (!repeatable.includes(w.type)) singles.add(w.type);
+  }
+  // Keep the stored order, so a fitting row comes back unchanged.
+  return wide.filter((w) => placedFor.has(w)).map((w) => placedFor.get(w)!);
+}
+
+/**
  * A stored row read defensively (jsonb): broken entries drop out, so an
- * older or hand-edited row never breaks Today. A wide list that breaks a
- * grid rule falls back to the default; missing phone ids are appended.
+ * older or hand-edited row never breaks Today. Widgets are fitted to the
+ * current size rules (repairWide); a wide list that still breaks a grid rule
+ * falls back to the default; missing phone ids are appended.
  */
 export function normalizeStored(row: {
   wide: unknown;
@@ -200,9 +284,11 @@ export function normalizeStored(row: {
   stickers: unknown;
   version: number;
 }): Layout {
-  const wide = (Array.isArray(row.wide) ? row.wide : [])
-    .map(readWidget)
-    .filter((w): w is Widget => !!w);
+  const wide = repairWide(
+    (Array.isArray(row.wide) ? row.wide : [])
+      .map(readWidget)
+      .filter((w): w is Widget => !!w),
+  );
   const safeWide =
     Array.isArray(row.wide) && !wideError(wide) ? wide : defaultLayout().wide;
   const phone = (Array.isArray(row.phone) ? row.phone : [])
@@ -228,12 +314,7 @@ function readWidget(v: unknown): Widget | null {
   if (![v.x, v.y, v.w, v.h].every(isInt)) return null;
   const c = isObj(v.config) ? v.config : {};
   const type = v.type as WidgetType;
-  const config: Widget['config'] =
-    type === 'board'
-      ? { projectId: typeof c.projectId === 'string' ? c.projectId : '' }
-      : type === 'note'
-        ? { text: typeof c.text === 'string' ? c.text.slice(0, B.noteMax) : '' }
-        : {};
+  const config = configFor(type, c);
   return {
     id: v.id,
     type,
@@ -269,12 +350,14 @@ function readSticker(v: unknown): Sticker | null {
   if (!isObj(v) || typeof v.id !== 'string' || typeof v.uploadId !== 'string')
     return null;
   if (![v.x, v.y, v.size, v.rotate, v.z].every(isInt)) return null;
+  const size = v.size as number;
   return {
     id: v.id,
     uploadId: v.uploadId,
-    x: v.x as number,
-    y: v.y as number,
-    size: v.size as number,
+    // FEAT-16g: the board got shorter (10 px gaps); keep older stickers on it.
+    x: Math.max(0, Math.min(v.x as number, B.grid.width - size)),
+    y: Math.max(0, Math.min(v.y as number, BOARD_HEIGHT - size)),
+    size,
     rotate: v.rotate as number,
     z: v.z as number,
   };
