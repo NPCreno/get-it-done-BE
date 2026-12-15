@@ -410,23 +410,29 @@ export const API_CONTRACT = {
    * w x h inside the type's min/max, inside the grid, no overlaps; every
    * type but `repeatable` at most once. `phone` is the order, size and hidden
    * flag below 900 px: ids of `wide`, each once (GET appends missing ones in
-   * reading order). Stickers float in px over the 1040 px board (x, y the top
+   * reading order). FEAT-16g: GET repairs a stored layout made under older
+   * sizes (each widget clamped to its type's min/max, then pushed down past
+   * any overlap) instead of falling back to the default. Stickers float in px
+   * over the 1040 px board (x, y the top
    * left corner); z < 0 is behind the widgets, z > 0 in front. Limits are the
    * same for every account while the app is free.
    */
   bulletin: {
-    grid: { cols: 12, rowHeight: 80, gap: 20, maxRows: 40, width: 1040 },
+    // FEAT-16g: 10 px gaps (design A "Reflow")
+    grid: { cols: 12, rowHeight: 80, gap: 10, maxRows: 40, width: 1040 },
     // [w, h] in cells: default, min, max
     widgets: {
       taskBoard: { default: [6, 4], min: [3, 4], max: [6, 8] },
       trend: { default: [6, 2], min: [6, 2], max: [8, 4] },
-      distribution: { default: [3, 2], min: [3, 2], max: [4, 4] },
-      streak: { default: [3, 2], min: [3, 2], max: [6, 2] },
-      month: { default: [6, 4], min: [4, 4], max: [6, 5] },
+      distribution: { default: [3, 3], min: [3, 2], max: [4, 4] },
+      // 4 rows so the flame is never cut
+      streak: { default: [3, 4], min: [3, 4], max: [6, 4] },
+      month: { default: [6, 4], min: [6, 4], max: [6, 5] },
       wins: { default: [12, 2], min: [8, 2], max: [12, 2] },
       board: { default: [3, 6], min: [3, 4], max: [4, 8] },
       focus: { default: [3, 2], min: [3, 2], max: [4, 3] },
       note: { default: [3, 2], min: [2, 2], max: [4, 4] },
+      text: { default: [4, 1], min: [2, 1], max: [12, 4] },
     },
     widgetTypes: [
       'taskBoard',
@@ -438,22 +444,27 @@ export const API_CONTRACT = {
       'board',
       'focus',
       'note',
+      'text',
     ],
     // may appear more than once (board: one per project)
-    repeatable: ['board', 'note'],
+    repeatable: ['board', 'note', 'text'],
     maxWidgets: 30,
     idPattern: '^[A-Za-z0-9_-]{1,40}$',
     noteMax: 500,
+    // FEAT-16g text widget: config {text (<= noteMax), style, align, color, card}
+    textStyles: ['heading', 'quote', 'label', 'hand'],
+    textAligns: ['left', 'center'],
+    textColors: ['ink', 'accent', 'blue', 'red'],
     // the layout a new account sees; phone follows reading order
     defaultWide: [
       { id: 'wins', type: 'wins', x: 0, y: 0, w: 12, h: 2 },
       { id: 'taskBoard', type: 'taskBoard', x: 0, y: 2, w: 6, h: 4 },
       { id: 'trend', type: 'trend', x: 6, y: 2, w: 6, h: 2 },
-      { id: 'streak', type: 'streak', x: 6, y: 4, w: 3, h: 2 },
+      { id: 'streak', type: 'streak', x: 6, y: 4, w: 3, h: 4 },
       { id: 'focus', type: 'focus', x: 9, y: 4, w: 3, h: 2 },
       { id: 'month', type: 'month', x: 0, y: 6, w: 6, h: 4 },
-      { id: 'distribution', type: 'distribution', x: 6, y: 6, w: 3, h: 2 },
       { id: 'note', type: 'note', x: 9, y: 6, w: 3, h: 2 },
+      { id: 'distribution', type: 'distribution', x: 6, y: 8, w: 3, h: 3 },
     ],
     phoneSizes: ['full', 'half'],
     backgroundKinds: ['theme', 'pattern', 'image'],
@@ -491,6 +502,7 @@ export const API_CONTRACT = {
     fields: {
       layout: ['wide', 'phone', 'background', 'stickers', 'version'],
       widget: ['id', 'type', 'x', 'y', 'w', 'h', 'config'],
+      textConfig: ['text', 'style', 'align', 'color', 'card'],
       phoneItem: ['id', 'size', 'hidden'],
       background: ['kind', 'value', 'soften'],
       sticker: ['id', 'uploadId', 'x', 'y', 'size', 'rotate', 'z'],
