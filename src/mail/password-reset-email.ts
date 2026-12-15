@@ -48,20 +48,26 @@ export function firstName(fullname: string | null | undefined): string {
 
 /**
  * Replaces every `{{key}}` with its value (a function replacement, so a `$`
- * in a value is never read as a pattern). Throws if a placeholder is left,
- * which only a changed template file can cause.
+ * in a value is never read as a pattern). Throws if the template holds a
+ * placeholder with no value, or a malformed `{{`, which only a changed
+ * template file can cause. Only the template is checked, never the filled
+ * result, so a value that itself contains `{{` (a name like "{{Ada") is
+ * sent as is.
  */
 export function fillTemplate(
   template: string,
   values: Record<string, string>,
 ): string {
-  const filled = template.replace(/\{\{(\w+)\}\}/g, (whole, key: string) =>
-    Object.prototype.hasOwnProperty.call(values, key) ? values[key] : whole,
+  const has = (key: string) =>
+    Object.prototype.hasOwnProperty.call(values, key);
+  const PLACEHOLDER = /\{\{(\w+)\}\}/g;
+  const leftover = template.replace(PLACEHOLDER, (whole, key: string) =>
+    has(key) ? '' : whole,
   );
-  if (filled.includes('{{')) {
+  if (leftover.includes('{{')) {
     throw new Error('email template has an unfilled placeholder');
   }
-  return filled;
+  return template.replace(PLACEHOLDER, (_whole, key: string) => values[key]);
 }
 
 export function passwordResetEmail(name: string, link: string): EmailContent {

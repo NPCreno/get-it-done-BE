@@ -1,2 +1,4 @@
 # Shell scripts must keep LF line endings so bash can run them
 *.sh text eol=lf
+# The reset email's design files are sha256-pinned by password-reset-email.spec.ts
+src/mail/templates/* text eol=lf
