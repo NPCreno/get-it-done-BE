@@ -674,7 +674,8 @@
       "minSize": 48,
       "maxSize": 240,
       "rotateMax": 180,
-      "zMax": 50
+      "zMax": 50,
+      "overhang": 40
     },
     "maxStickers": 10,
     "uploadKinds": [
