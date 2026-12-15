@@ -87,6 +87,23 @@ describe('password reset email (FEAT-02a, Letter design FEAT-02b)', () => {
     expect(() => fillTemplate('{{a}} {{c}}', { a: '1' })).toThrow(
       'unfilled placeholder',
     );
+    expect(() => fillTemplate('{{a}} {{ b }}', { a: '1', b: '2' })).toThrow(
+      'unfilled placeholder',
+    );
+    expect(() => fillTemplate('{{a}} {{b', { a: '1', b: '2' })).toThrow(
+      'unfilled placeholder',
+    );
+  });
+
+  it('fillTemplate checks the template, not the values (a {{ in a value is sent)', () => {
+    expect(fillTemplate('Hi {{a}}', { a: '{{x}}' })).toBe('Hi {{x}}');
+  });
+
+  it('a name with {{ still renders both parts', () => {
+    const e = passwordResetEmail('{{Ada}} Lovelace', LINK);
+    expect(e.htmlContent).toContain('Hi {{Ada}},');
+    expect(e.textContent).toContain('Hi {{Ada}},');
+    expect(e.textContent).toContain(`Set a new password:\n${LINK}\n`);
   });
 
   it('escapeHtml covers & < > " and \'', () => {
