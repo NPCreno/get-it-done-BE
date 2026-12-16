@@ -553,6 +553,30 @@ describe('api contract (integration)', () => {
       expect(byProj.body[0].project_id).toBe(pid);
       fixture('tasks-by-project', byProj.body);
 
+      // BUG-10: one row per repeating task with `repeats=series`.
+      await createTask({
+        isRecurring: true,
+        repeat_every: 'Day',
+        title: 'Daily on the board',
+        project_id: pid,
+        start_date: new Date().toISOString(),
+      });
+      const series = await request(server())
+        .get(`/api/tasks/getTasksByProj/${pid}`)
+        .query({ startDate: start, endDate: end, repeats: 'series' })
+        .set(bearer(A));
+      expect(series.status).toBe(200);
+      const repeating = series.body.filter(
+        (x: { repeat: unknown }) => x.repeat,
+      );
+      expect(repeating.length).toBeGreaterThan(0);
+      for (const row of series.body) {
+        for (const f of API_CONTRACT.tasks.fields.series) {
+          expect(row).toHaveProperty(f);
+        }
+      }
+      fixture('tasks-by-project-series', series.body);
+
       // FEAT-09a: PATCH :task_id/assignee answers {status, data: task row}
       const assigned = await request(server())
         .patch(`/api/tasks/${byTitle('With everything').task_id}/assignee`)

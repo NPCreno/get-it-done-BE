@@ -385,6 +385,16 @@ export const API_CONTRACT = {
       // FEAT-15a: getTasksByProj rows now also carry the sub-tasks, as
       // getTasksByUser rows do (a board card shows "done/total").
       projectRow: ['subInstances'],
+      // BUG-10: getTasksByProj?repeats=series (optional &tz=IANA zone) shows
+      // one row per repeating task, not one per date: its copy for today,
+      // else the next one. Those rows come after the others and carry
+      // `template_id` and `repeat` {template_id, every Day|Week|Month, days
+      // (Week) or null, month_day (Month) or null, occurrence_date, due_today,
+      // done_today, next_date, missed [{task_id, date}] (open copies of the
+      // last 7 days)}; other rows carry both as null. Without `repeats` the
+      // list is unchanged. Any other value of `repeats` is 400.
+      series: ['template_id', 'repeat'],
+      seriesQuery: { repeats: 'series', missedDays: 7 },
     },
   },
   /**
