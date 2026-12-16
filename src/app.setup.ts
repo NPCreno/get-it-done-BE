@@ -3,6 +3,7 @@ import helmet from 'helmet';
 import { WsAdapter } from '@nestjs/platform-ws';
 import { json, NextFunction, Request, Response } from 'express';
 import type { CorsOptions } from '@nestjs/common/interfaces/external/cors-options.interface';
+import { isSiteOrigin } from './common/site-origin';
 
 /** MCP tool calls may carry more than the default 100 kB JSON limit. */
 export const MCP_BODY_LIMIT = '1mb';
@@ -61,8 +62,13 @@ export function configureApp(app: INestApplication): void {
       referrerPolicy: { policy: 'no-referrer' },
     }),
   );
+  // FRONTEND_URL plus the frontend's Vercel previews (common/site-origin.ts).
+  // Any other origin gets no Access-Control-Allow-Origin header.
   const siteCors: CorsOptions = {
-    origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+    origin: (
+      origin: string | undefined,
+      cb: (err: Error | null, allow?: boolean) => void,
+    ) => cb(null, isSiteOrigin(origin)),
     credentials: true,
   };
   const publicCors: CorsOptions = {

@@ -70,4 +70,12 @@ describe('isAllowedOrigin (U-chat-7)', () => {
       expect([o, isAllowedOrigin(o, fe)]).toEqual([o, false]);
     }
   });
+  it('accepts the frontend Vercel previews (OPS-08)', () => {
+    expect(
+      isAllowedOrigin(
+        'https://get-it-done-fe-git-staging-laurences-projects-3074a96c.vercel.app',
+        fe,
+      ),
+    ).toBe(true);
+  });
 });

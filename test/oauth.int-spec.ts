@@ -240,9 +240,22 @@ describe('OAuth for MCP connectors (FEAT-07c)', () => {
         .get('/api/oauth/grants')
         .set('Origin', 'https://evil.example')
         .set(bearer(A));
-      expect(site.headers['access-control-allow-origin']).toBe(
+      expect(site.headers['access-control-allow-origin']).toBeUndefined();
+      const fe = await request(S())
+        .get('/api/oauth/grants')
+        .set('Origin', 'http://localhost:3000')
+        .set(bearer(A));
+      expect(fe.headers['access-control-allow-origin']).toBe(
         'http://localhost:3000',
       );
+      const preview =
+        'https://get-it-done-7vcj1e7e6-laurences-projects-3074a96c.vercel.app';
+      const pv = await request(S())
+        .get('/api/oauth/grants')
+        .set('Origin', preview)
+        .set(bearer(A));
+      expect(pv.headers['access-control-allow-origin']).toBe(preview);
+      expect(pv.headers['access-control-allow-credentials']).toBe('true');
     });
   });
 
