@@ -268,6 +268,64 @@ export class TaskStatsService {
     }
   }
 
+  /**
+   * The local months of `year` (1-12, ascending) in which the distribution
+   * above has a count: the same rows (my completed tasks in a live project I
+   * own or am a member of, created before that month's end), grouped by the
+   * local month of `completedAt`. The FE month select lists only these.
+   */
+  async getTaskDistributionMonths(
+    user_id: string,
+    year: string,
+    tz?: string,
+  ): Promise<{
+    status: string;
+    message: string;
+    data?: number[];
+    error?: string;
+  }> {
+    try {
+      const user = await this.userWithZone(user_id);
+      if (!user) {
+        throw new NotFoundException(`User with ID ${user_id} not found`);
+      }
+      const zone = tz ?? userZone(user.timeZone);
+      const y = Number(year);
+      const start = monthBounds(y, 1, zone).start;
+      const end = monthBounds(y, 12, zone).end;
+      // The local month start of completedAt + 1 month, as the instant
+      // (timestamptz) and then as UTC wall time to compare with createdAt.
+      const monthEndUtc = `((date_trunc('month', t."completedAt" AT TIME ZONE $2) + interval '1 month') AT TIME ZONE $2 AT TIME ZONE 'UTC')`;
+      const rows: { m: number }[] = await this.projectsRepository.query(
+        `SELECT DISTINCT EXTRACT(MONTH FROM t."completedAt" AT TIME ZONE $2)::int AS "m"
+           FROM "task_instance_entity" t
+           JOIN "project_entity" p ON p."project_id" = t."project_id"
+          WHERE t."deletedAt" IS NULL
+            AND t."status" = 'Complete'
+            AND t."completedAt" >= $3::timestamptz AND t."completedAt" < $4::timestamptz
+            AND COALESCE(t."assignee_id", t."user_id") = $1
+            AND p."deletedAt" IS NULL
+            AND p."createdAt" < ${monthEndUtc}
+            AND (p."user_id" = $1 OR EXISTS (
+              SELECT 1 FROM "project_members" m
+               WHERE m."project_id" = p."project_id" AND m."user_id" = $1))
+          ORDER BY "m" ASC`,
+        [user_id, zone, start.toISOString(), end.toISOString()],
+      );
+      return {
+        status: 'success',
+        message: 'Task distribution months retrieved successfully',
+        data: rows.map((r) => Number(r.m)),
+      };
+    } catch (error: any) {
+      return {
+        status: 'error',
+        message: 'Failed to fetch task distribution months',
+        error: error.message || error,
+      };
+    }
+  }
+
   /** R6a: every day of the local month, completions by local day of `completedAt`. */
   async getCalendarHeatmap(
     user_id: string,
