@@ -353,6 +353,38 @@ describe('R6a dashboard local days (integration)', () => {
       });
       expect(decUtc.body.data[0].value).toBe(1);
     });
+
+    it('task distribution months: only local months with a count', async () => {
+      // nB is New York Nov 30 (UTC Dec 1) in project NY; nA has no project.
+      const ny = await get(N, `task-distribution/${N.user_id}/months`, {
+        year: '2030',
+      });
+      expect(ny.status).toBe(200);
+      expect(ny.body.data).toEqual([11]);
+      const utc = await get(N, `task-distribution/${N.user_id}/months`, {
+        year: '2030',
+        tz: 'UTC',
+      });
+      expect(utc.body.data).toEqual([12]);
+      // P's tasks have no project, so nothing to distribute.
+      const p = await get(P, `task-distribution/${P.user_id}/months`, {
+        year: '2030',
+      });
+      expect(p.body.data).toEqual([]);
+      // The responsible person: M (assignee) gets O's shared task, O doesn't.
+      const m = await get(M, `task-distribution/${M.user_id}/months`, {
+        year: '2030',
+      });
+      expect(m.body.data).toEqual([12]);
+      const o = await get(O, `task-distribution/${O.user_id}/months`, {
+        year: '2030',
+      });
+      expect(o.body.data).toEqual([]);
+      const other = await get(N, `task-distribution/${N.user_id}/months`, {
+        year: '2031',
+      });
+      expect(other.body.data).toEqual([]);
+    });
   });
 
   it('an edit to a completed task the next day does not move its day', async () => {
@@ -513,6 +545,16 @@ describe('R6a dashboard local days (integration)', () => {
         const res = await get(P, `calendar-heatmap/${P.user_id}`, query);
         expect(res.status).toBe(400);
       }
+      for (const year of ['', '30', 'x2030']) {
+        const res = await get(P, `task-distribution/${P.user_id}/months`, {
+          year,
+        });
+        expect(res.status).toBe(400);
+      }
+      const stranger = await get(P, `task-distribution/${N.user_id}/months`, {
+        year: '2030',
+      });
+      expect(stranger.status).toBe(401);
     });
   });
 });

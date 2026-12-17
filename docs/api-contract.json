@@ -128,6 +128,7 @@
     "tasksStreak": "/tasks/streak/:user_id",
     "tasksToday": "/tasks/today/:user_id",
     "tasksMonth": "/tasks/month/:user_id",
+    "tasksDistributionMonths": "/tasks/task-distribution/:user_id/months",
     "reviewMonth": "/review/month/:user_id",
     "dashboardLayout": "/dashboard/layout",
     "dashboardLayoutUpdate": "/dashboard/layout",
