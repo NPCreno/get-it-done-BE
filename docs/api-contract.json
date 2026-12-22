@@ -134,7 +134,8 @@
     "dashboardLayoutUpdate": "/dashboard/layout",
     "uploadsList": "/uploads",
     "uploadCreate": "/uploads",
-    "uploadDelete": "/uploads/:id"
+    "uploadDelete": "/uploads/:id",
+    "uploadsReferenced": "/internal/uploads/referenced"
   },
   "dashboard": {
     "monthPattern": "^\\d{4}-(0[1-9]|1[0-2])$",
@@ -711,6 +712,10 @@
     },
     "uploadHostSuffix": ".public.blob.vercel-storage.com",
     "uploadPathPrefix": "bulletin",
+    "uploadSweep": {
+      "referencedMax": 1000,
+      "graceHours": 24
+    },
     "messages": {
       "stale": "Your layout changed somewhere else. Reload to see it.",
       "uploadLimit": "You have reached the limit for this kind of image. Delete one first.",

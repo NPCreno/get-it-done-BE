@@ -136,6 +136,11 @@ Render, a free Node web service (not Docker), auto-deploys `master`. Build: `npm
 - `POST /api/focus-sessions` (`FocusService`): 201 new, 200 with the stored row for a repeat `clientId` (per user). `projectId` comes from the task (`assertCanUseTask`, 404 `Task not found` for a task the caller cannot use). No rate-limit group
 - Migration `1763900000000-R3ProjectProgressFocus`: the project columns, CHECK and index; `completedAt` backfilled from `updatedAt AT TIME ZONE 'UTC'` on Complete rows only; the focus table. IF NOT EXISTS throughout, reversible
 
+## Bulletin upload cleanup (OPS-11)
+- Sticker and background files live in the FE's Vercel Blob store under `bulletin/<userId>/`; `user_uploads` rows are the records (CASCADE on user delete, so a purged account leaves its files behind). The BE never holds the Blob token
+- `POST /api/internal/uploads/referenced` (`InternalUploadsController`, `InternalSecretGuard`: X-Internal-Secret only, no user token, guard before validation) takes `{urls}` (at most `bulletin.uploadSweep.referencedMax`) and answers the ones a row still uses. A soft-deleted account's files count as used until the 30-day purge
+- The FE's daily Vercel Cron sweep lists the bulletin folder, asks this route, and deletes files no row uses that are older than `bulletin.uploadSweep.graceHours`. It wakes Render once a day at most; nothing here runs on a timer
+
 ## Ids
 Business ids (`user_id`, `project_id`, `task_id`, `taskTemplate_id`, `taskSubInstance_id`, `notif_id`) come from `newId(prefix)` (`src/common/ids.ts`, REF-14b): `<prefix>-<uuid v4>` with the prefixes `user`, `PRJ`, `task`, `generatedTask` (recurring instances), `TMP`, `subTask`, `notif`. No "is it free" lookup; the unique constraint is the final guard. Older rows keep the old formats (`user-123456789`, `TMP-<ms>-<n>`, ...), so ids are opaque: never parse a prefix or format. Chat messages and personal access tokens use a bare `randomUUID()`.
 

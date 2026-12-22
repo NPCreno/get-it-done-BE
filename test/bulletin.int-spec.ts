@@ -248,4 +248,54 @@ describe('bulletin (FEAT-16a, FEAT-16b)', () => {
     }
     expect((await getLayout(U)).body.data).toEqual(before);
   });
+
+  it('BL9 the storage sweep learns only which files are still recorded (OPS-11)', async () => {
+    const referenced = (urls: unknown, secret: string | null = SECRET) => {
+      const req = request(server()).post('/api/internal/uploads/referenced');
+      if (secret) req.set('X-Internal-Secret', secret);
+      return req.send({ urls });
+    };
+    // the secret, before any body rule: no user token is needed or enough
+    expect((await referenced([], null)).status).toBe(403);
+    expect((await referenced('x'.repeat(10), null)).status).toBe(403);
+    expect(
+      (
+        await request(server())
+          .post('/api/internal/uploads/referenced')
+          .set(bearer(U))
+          .send({ urls: [] })
+      ).status,
+    ).toBe(403);
+    expect((await referenced([], 'wrong')).status).toBe(403);
+    expect((await referenced('not a list')).status).toBe(400);
+    expect(
+      (
+        await referenced(
+          Array.from(
+            { length: B.uploadSweep.referencedMax + 1 },
+            (_, i) => `${HOST}/bulletin/x/${i}.png`,
+          ),
+        )
+      ).status,
+    ).toBe(400);
+    expect((await referenced([])).body.data).toEqual({ referenced: [] });
+
+    const W = await signupAndLogin(app, 'bl_w');
+    const kept = await upload(U, 'background');
+    const purged = await upload(W, 'sticker');
+    expect(kept.status).toBe(201);
+    expect(purged.status).toBe(201);
+    const stray = `${HOST}/bulletin/${await userId(U)}/never-recorded.png`;
+    const urls = [kept.body.data.url, purged.body.data.url, stray];
+    const before = await referenced(urls);
+    expect(before.status).toBe(200);
+    expect([...before.body.data.referenced].sort()).toEqual(
+      [kept.body.data.url, purged.body.data.url].sort(),
+    );
+    // a purged account's rows go with it (cascade), so its files are strays
+    await q(`DELETE FROM users WHERE user_id = $1`, [await userId(W)]);
+    const after = await referenced(urls);
+    expect(after.body.data.referenced).toEqual([kept.body.data.url]);
+    await del(U, kept.body.data.id);
+  });
 });
