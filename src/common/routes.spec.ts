@@ -14,6 +14,7 @@ import { RecoveryController } from '../user/recovery.controller';
 import { PasswordResetController } from '../user/password-reset.controller';
 import {
   DashboardLayoutController,
+  InternalUploadsController,
   UploadsController,
 } from '../bulletin/bulletin.controller';
 import { API_CONTRACT } from './api-contract';
@@ -45,7 +46,8 @@ type Ctl =
   | typeof RecoveryController
   | typeof PasswordResetController
   | typeof DashboardLayoutController
-  | typeof UploadsController;
+  | typeof UploadsController
+  | typeof InternalUploadsController;
 
 function routeOf(controller: Ctl, method: string) {
   const handler = Object.getOwnPropertyDescriptor(controller.prototype, method)
@@ -132,6 +134,12 @@ describe('API_CONTRACT.routes', () => {
     ['uploadsList', UploadsController, 'list', RequestMethod.GET],
     ['uploadCreate', UploadsController, 'create', RequestMethod.POST],
     ['uploadDelete', UploadsController, 'remove', RequestMethod.DELETE],
+    [
+      'uploadsReferenced',
+      InternalUploadsController,
+      'referenced',
+      RequestMethod.POST,
+    ],
     [
       'accountPreferences',
       AccountController,
