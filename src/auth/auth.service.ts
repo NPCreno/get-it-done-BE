@@ -208,12 +208,9 @@ export class AuthService {
     };
   }
 
-  private hashMatches(token: string, stored: string): Promise<boolean> {
-    if (stored.startsWith('$2')) {
-      // Legacy bcrypt row. Remove in the cleanup PR once all have expired.
-      return Promise.resolve(bcrypt.compare(token, stored) as boolean);
-    }
-    return Promise.resolve(safeEqual(sha256Hex(token), stored));
+  /** Rows store sha256 hex only (SEC-11 removed the legacy bcrypt rows). */
+  private hashMatches(token: string, stored: string): boolean {
+    return safeEqual(sha256Hex(token), stored);
   }
 
   private withinGrace(row: AuthTokenEntity, now: number): boolean {
@@ -266,7 +263,7 @@ export class AuthService {
         if (
           !row ||
           row.expires_at.getTime() <= now ||
-          !(await this.hashMatches(refreshToken, row.token))
+          !this.hashMatches(refreshToken, row.token)
         ) {
           return { kind: 'invalid' };
         }
@@ -334,7 +331,7 @@ export class AuthService {
             cur.replay_ciphertext,
             this.refreshSecret(),
           );
-          if (!replay || !(await this.hashMatches(replay, next.token)))
+          if (!replay || !this.hashMatches(replay, next.token))
             return { kind: 'invalid' };
           const decoded = this.jwtService.decode<{
             exp: number;
