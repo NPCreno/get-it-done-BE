@@ -130,12 +130,12 @@ export class StickerDto {
   uploadId!: string;
 
   @IsInt()
-  @Min(0)
+  @Min(-B.sticker.overhang)
   @Max(B.grid.width)
   x!: number;
 
   @IsInt()
-  @Min(0)
+  @Min(-B.sticker.overhang)
   @Max(MAX_ROWS * (B.grid.rowHeight + B.grid.gap))
   y!: number;
 

@@ -224,7 +224,14 @@ export function layoutError(l: Omit<Layout, 'version'>, refs: LayoutRefs) {
     stickerIds.add(s.id);
     if (!refs.stickerUploads.has(s.uploadId))
       return `Sticker ${s.id} uses an image you don't have.`;
-    if (s.x + s.size > B.grid.width || s.y + s.size > BOARD_HEIGHT)
+    // FEAT-16h: up to `overhang` px past any edge.
+    const o = B.sticker.overhang;
+    if (
+      s.x < -o ||
+      s.y < -o ||
+      s.x + s.size > B.grid.width + o ||
+      s.y + s.size > BOARD_HEIGHT + o
+    )
       return `Sticker ${s.id} is outside the board.`;
   }
   return null;
@@ -355,8 +362,15 @@ function readSticker(v: unknown): Sticker | null {
     id: v.id,
     uploadId: v.uploadId,
     // FEAT-16g: the board got shorter (10 px gaps); keep older stickers on it.
-    x: Math.max(0, Math.min(v.x as number, B.grid.width - size)),
-    y: Math.max(0, Math.min(v.y as number, BOARD_HEIGHT - size)),
+    // FEAT-16h: up to `overhang` px past any edge.
+    x: Math.max(
+      -B.sticker.overhang,
+      Math.min(v.x as number, B.grid.width - size + B.sticker.overhang),
+    ),
+    y: Math.max(
+      -B.sticker.overhang,
+      Math.min(v.y as number, BOARD_HEIGHT - size + B.sticker.overhang),
+    ),
     size,
     rotate: v.rotate as number,
     z: v.z as number,

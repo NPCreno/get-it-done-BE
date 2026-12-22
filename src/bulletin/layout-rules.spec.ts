@@ -155,10 +155,21 @@ describe('bulletin layout rules (FEAT-16a)', () => {
     expect(layoutError(l, refs)).toContain('at most 10');
     l.stickers = [s('x', { uploadId: 'b1' })];
     expect(layoutError(l, refs)).toContain("don't have");
-    l.stickers = [s('x', { x: B.grid.width - 47 })];
-    expect(layoutError(l, refs)).toContain('outside');
-    l.stickers = [s('x', { y: BOARD_HEIGHT - 48 })];
+    // FEAT-16h: up to 40 px past any edge.
+    l.stickers = [s('x', { x: -40, y: -40 })];
     expect(layoutError(l, refs)).toBeNull();
+    l.stickers = [s('x', { x: -41 })];
+    expect(layoutError(l, refs)).toContain('outside');
+    l.stickers = [s('x', { y: -41 })];
+    expect(layoutError(l, refs)).toContain('outside');
+    l.stickers = [s('x', { x: B.grid.width - 48 + 40 })];
+    expect(layoutError(l, refs)).toBeNull();
+    l.stickers = [s('x', { x: B.grid.width - 47 + 40 })];
+    expect(layoutError(l, refs)).toContain('outside');
+    l.stickers = [s('x', { y: BOARD_HEIGHT - 48 + 40 })];
+    expect(layoutError(l, refs)).toBeNull();
+    l.stickers = [s('x', { y: BOARD_HEIGHT - 47 + 40 })];
+    expect(layoutError(l, refs)).toContain('outside');
   });
 
   it('normalizeStored keeps a valid row and repairs a broken one', () => {
@@ -277,8 +288,8 @@ describe('bulletin widgets (FEAT-16g)', () => {
       version: 1,
     });
     expect(l.stickers[0]).toMatchObject({
-      x: B.grid.width - 48,
-      y: BOARD_HEIGHT - 48,
+      x: B.grid.width - 48 + 40,
+      y: BOARD_HEIGHT - 48 + 40,
     });
   });
 });

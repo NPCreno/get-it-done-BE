@@ -488,7 +488,14 @@ export const API_CONTRACT = {
     // drawn from the current theme's tokens, so all six modes keep contrast
     backgroundThemes: ['wash', 'warm', 'cool', 'deep'],
     backgroundPatterns: ['dots', 'grid', 'lines', 'confetti'],
-    sticker: { minSize: 48, maxSize: 240, rotateMax: 180, zMax: 50 },
+    // FEAT-16h: a sticker may stick out past the board's edge by up to `overhang` px
+    sticker: {
+      minSize: 48,
+      maxSize: 240,
+      rotateMax: 180,
+      zMax: 50,
+      overhang: 40,
+    },
     maxStickers: 10,
     uploadKinds: ['sticker', 'background'],
     // bytes, pixels per side, files kept per account, accepted types
