@@ -14,12 +14,13 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { AuthorizeGuard } from 'src/auth/guards/authorize.guard';
+import { InternalSecretGuard } from 'src/auth/guards/internal-secret.guard';
 import { AuthUserId } from 'src/auth/decorators/auth-user-id.decorator';
 import { hasValidInternalSecret } from 'src/auth/client-ip';
 import { API_CONTRACT } from 'src/common/api-contract';
 import { DashboardLayoutService } from './dashboard-layout.service';
 import { PutLayoutDto } from './dto/layout.dto';
-import { CreateUploadDto } from './dto/upload.dto';
+import { CreateUploadDto, ReferencedUploadsDto } from './dto/upload.dto';
 import { Layout } from './layout-rules';
 import { UploadOut, UploadsService } from './uploads.service';
 
@@ -88,5 +89,28 @@ export class UploadsController {
   ): Promise<{ status: 'success'; data: { url: string } }> {
     this.internalOnly(req);
     return { status: 'success', data: await this.uploads.remove(userId, id) };
+  }
+}
+
+/**
+ * OPS-11: the FE's daily storage sweep asks which files in the bulletin
+ * folder are still recorded, then deletes the rest once they are older than
+ * a day (unfinished uploads, failed deletes, purged accounts). No user token:
+ * the internal secret only. Answers addresses it was given, nothing more.
+ */
+@Controller('api/internal/uploads')
+@UseGuards(InternalSecretGuard)
+export class InternalUploadsController {
+  constructor(private readonly uploads: UploadsService) {}
+
+  @Post('referenced')
+  @HttpCode(200)
+  async referenced(
+    @Body() dto: ReferencedUploadsDto,
+  ): Promise<{ status: 'success'; data: { referenced: string[] } }> {
+    return {
+      status: 'success',
+      data: { referenced: await this.uploads.referenced(dto.urls) },
+    };
   }
 }

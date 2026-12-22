@@ -5,6 +5,7 @@ import { DashboardLayoutEntity } from './models/dashboard-layout.entity';
 import { UserUploadEntity } from './models/user-upload.entity';
 import {
   DashboardLayoutController,
+  InternalUploadsController,
   UploadsController,
 } from './bulletin.controller';
 import { DashboardLayoutService } from './dashboard-layout.service';
@@ -17,6 +18,10 @@ import { UploadsService } from './uploads.service';
     AuthModule,
   ],
   providers: [DashboardLayoutService, UploadsService],
-  controllers: [DashboardLayoutController, UploadsController],
+  controllers: [
+    DashboardLayoutController,
+    UploadsController,
+    InternalUploadsController,
+  ],
 })
 export class BulletinModule {}

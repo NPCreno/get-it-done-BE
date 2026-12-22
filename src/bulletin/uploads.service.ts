@@ -103,6 +103,20 @@ export class UploadsService {
   }
 
   /**
+   * OPS-11: the addresses among `urls` that a user_uploads row still points
+   * to (an account waiting for its 30-day purge still counts). The FE sweep
+   * deletes the other files in the bulletin folder once they are old enough.
+   */
+  async referenced(urls: string[]): Promise<string[]> {
+    if (!urls.length) return [];
+    const rows: { url: string }[] = await this.dataSource.query(
+      `SELECT DISTINCT "url" FROM "user_uploads" WHERE "url" = ANY($1::text[])`,
+      [urls],
+    );
+    return rows.map((r) => r.url);
+  }
+
+  /**
    * Deletes the record and takes it off the layout (its stickers, or the
    * background when it was this image), bumping the version so an open tab
    * reloads instead of saving it back. Answers the url so the caller can

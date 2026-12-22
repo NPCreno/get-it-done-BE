@@ -159,6 +159,10 @@ export const API_CONTRACT = {
     // FEAT-16b: DELETE -> {status, data: {url}}; also takes it off the
     // layout. Only the FE server route, which then deletes the file
     uploadDelete: '/uploads/:id',
+    // OPS-11: POST {urls: string[]} (at most bulletin.uploadSweep.referencedMax)
+    // -> {status, data: {referenced: string[]}}, the ones a record still uses.
+    // Only the FE server (X-Internal-Secret, no user token): its daily sweep
+    uploadsReferenced: '/internal/uploads/referenced',
   },
   /**
    * Dashboard (R6a, board 18). Completion time is `completedAt`; days are
@@ -505,6 +509,9 @@ export const API_CONTRACT = {
     // files live in the FE's Vercel Blob store under bulletin/<userId>/
     uploadHostSuffix: '.public.blob.vercel-storage.com',
     uploadPathPrefix: 'bulletin',
+    // OPS-11: the FE's daily sweep deletes files in the bulletin folder that
+    // no record uses and that are older than graceHours
+    uploadSweep: { referencedMax: 1000, graceHours: 24 },
     messages: {
       stale: 'Your layout changed somewhere else. Reload to see it.',
       uploadLimit:
