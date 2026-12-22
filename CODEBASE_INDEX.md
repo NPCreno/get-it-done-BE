@@ -57,9 +57,9 @@ One line per source file. Paths are relative to the repo root.
 - FEAT-15a: `board-filters.service.ts` (`BoardFiltersService` get/put, pure `normalizeSaved`; `board-filters.service.spec.ts`), `models/board-filter.entity.ts` (`BoardFilterEntity`, table `board_filters`), `dto/board-filters-dto.ts`
 
 ## bulletin (`src/bulletin/`) — FEAT-16a/b bulletin dashboard
-- `bulletin.module.ts` (`BulletinModule`), `bulletin.controller.ts` (`DashboardLayoutController` GET/PUT `/api/dashboard/layout`; `UploadsController` GET `/api/uploads`, POST and DELETE `/api/uploads/:id` only with the FE route's `X-Internal-Secret`)
+- `bulletin.module.ts` (`BulletinModule`), `bulletin.controller.ts` (`DashboardLayoutController` GET/PUT `/api/dashboard/layout`; `UploadsController` GET `/api/uploads`, POST and DELETE `/api/uploads/:id` only with the FE route's `X-Internal-Secret`; OPS-11 `InternalUploadsController` POST `/api/internal/uploads/referenced`, `InternalSecretGuard` only)
 - `layout-rules.ts`: pure `defaultLayout`, `wideError`, `layoutError`, `normalizeStored`, `completePhone` (API_CONTRACT.bulletin limits; `layout-rules.spec.ts`, also covers upload rules)
-- `dashboard-layout.service.ts` (`DashboardLayoutService` get/put with optimistic `version`, 409 when stale), `uploads.service.ts` (`UploadsService` list/create/remove; pure `uploadUrlError`, `uploadLimitError`; remove also strips the image from the layout)
+- `dashboard-layout.service.ts` (`DashboardLayoutService` get/put with optimistic `version`, 409 when stale), `uploads.service.ts` (`UploadsService` list/create/remove/`referenced` (OPS-11); pure `uploadUrlError`, `uploadLimitError`; remove also strips the image from the layout)
 - `models/dashboard-layout.entity.ts` (`dashboard_layouts`), `models/user-upload.entity.ts` (`user_uploads`), `dto/layout.dto.ts`, `dto/upload.dto.ts`; `../migrations/1764600000000-Bulletin.ts`; `../../test/bulletin.int-spec.ts`, `bulletin-migration.int-spec.ts`
 
 ## focus (`src/focus/`) — R3a focus sessions
@@ -136,7 +136,7 @@ One line per source file. Paths are relative to the repo root.
 - `ids.ts` — REF-14b `newId(prefix)`: `<prefix>-<uuid v4>` for every business id (user, PRJ, task, generatedTask, TMP, subTask, notif); `ids.spec.ts`
 - `api-contract.spec.ts`, `body-dtos.spec.ts` — unit specs
 - `../app.setup.ts` — `configureApp()` (helmet, CORS, global ValidationPipe, `WsAdapter`)
-- `../auth/token-user.ts` — `toTokenUser()` allowlist; `../auth/decorators/auth-user-id.decorator.ts` — `@AuthUserId()`; `../auth/decorators/current-user.decorator.ts` — `@CurrentUser()`; `../auth/guards/self-param.guard.ts` — `SelfParam()` (the one id comparison); `../auth/guards/admin-only.guard.ts`; `../common/controller-identity.spec.ts` — scans controllers
+- `../auth/token-user.ts` — `toTokenUser()` allowlist; `../auth/decorators/auth-user-id.decorator.ts` — `@AuthUserId()`; `../auth/decorators/current-user.decorator.ts` — `@CurrentUser()`; `../auth/guards/self-param.guard.ts` — `SelfParam()` (the one id comparison); `../auth/guards/admin-only.guard.ts`; `../auth/guards/internal-secret.guard.ts` — OPS-11 `InternalSecretGuard` (X-Internal-Secret, before validation; spec beside it); `../common/controller-identity.spec.ts` — scans controllers
 - `../auth/rehash-passwords.ts`, `../migrations/1762900000000-HashPlaintextPasswords.ts`, `../../scripts/rehash-plaintext-passwords.ts`, `../../scripts/export-contract.ts`
 - `../../test/` — `int-env.ts`, `int-db.ts`, `int-app.ts`, `int-auth.ts`, `authorization.int-spec.ts`, `api-contract.int-spec.ts`, `password-migration.int-spec.ts`, `catchup-migration.int-spec.ts`, `login-email-case.int-spec.ts` (BUG-01), `signup.int-spec.ts` (BUG-07 duplicate signup 409), `uuid-ids.int-spec.ts` (REF-14b), `dashboard-days.int-spec.ts` (R6a local days, pinned clock), `fixtures/responses/`
 
