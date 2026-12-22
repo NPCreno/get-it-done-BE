@@ -107,6 +107,12 @@ describe('API_CONTRACT.routes', () => {
     ['taskAssignee', TaskController, 'setAssignee', RequestMethod.PATCH],
     ['taskPosition', TaskController, 'moveTask', RequestMethod.PATCH],
     ['tasksStreak', TaskController, 'getStreakCount', RequestMethod.GET],
+    [
+      'tasksDistributionMonths',
+      TaskController,
+      'getTaskDistributionMonths',
+      RequestMethod.GET,
+    ],
     ['tasksToday', TaskController, 'getToday', RequestMethod.GET],
     ['tasksMonth', TaskController, 'getMonth', RequestMethod.GET],
     ['reviewMonth', ReviewController, 'getMonth', RequestMethod.GET],

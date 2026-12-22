@@ -339,6 +339,20 @@ export class TaskController {
     return data;
   }
 
+  /** The months of `year` with a distribution count (1-12, ascending). */
+  @UseGuards(AuthorizeGuard, SelfParam('user_id'))
+  @Get('task-distribution/:user_id/months')
+  async getTaskDistributionMonths(
+    @AuthUserId() userId: string,
+    @Query('year') year: string,
+    @Query('tz', OptionalTimeZonePipe) tz?: string,
+  ) {
+    if (!year || !/^\d{4}$/.test(year)) {
+      throw new BadRequestException('Invalid year');
+    }
+    return this.taskStatsService.getTaskDistributionMonths(userId, year, tz);
+  }
+
   @UseGuards(AuthorizeGuard, SelfParam('user_id'))
   @Get('calendar-heatmap/:user_id')
   async getCalendarHeatmap(

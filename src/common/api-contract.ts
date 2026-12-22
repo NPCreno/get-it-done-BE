@@ -139,6 +139,9 @@ export const API_CONTRACT = {
     tasksToday: '/tasks/today/:user_id',
     // R6a: GET ?month=YYYY-MM&tz= -> {status, data: dashboard.fields.month}
     tasksMonth: '/tasks/month/:user_id',
+    // GET ?year=YYYY&tz= -> {status, message, data: number[]}: the local
+    // months (1-12, ascending) whose task-distribution has a count
+    tasksDistributionMonths: '/tasks/task-distribution/:user_id/months',
     // RD-5a: GET ?month=YYYY-MM&tz= -> {status, data: review.fields.month}
     reviewMonth: '/review/month/:user_id',
     // FEAT-16a: GET -> {status, data: bulletin.fields.layout} (the default
