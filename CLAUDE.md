@@ -257,7 +257,7 @@ OAuth issuer (FEAT-07c): Render's automatic `RENDER_EXTERNAL_URL` (no setting to
 - `Dockerfile` is for local Compose and any Docker host; Render never uses it (REF-04). Stages `base` (pnpm), `build`, `deps` (`--prod`), `production`. Base pinned by tag and digest (`node:22.24.0-alpine3.25@sha256:…`; bump both together). Runtime holds `dist`, prod `node_modules`, `package.json` and `scripts/docker-start.sh`, owned by root, runs as `node` (uid 1000); npm, npx, corepack and yarn are removed. `HEALTHCHECK` fetches `GET /` with node. `NODE_ENV` is not set in the image. Compose's backend adds `read_only`, a `/tmp` tmpfs, `cap_drop: ALL` and `no-new-privileges`
 
 ## CI
-- GitHub Actions `.github/workflows/ci.yml` on every PR and on pushes to `master` and `staging`: job `check` (`pnpm install --frozen-lockfile`, `lint:check`, `typecheck`, `pnpm test`) and job `integration` (`pnpm test:int` against a `postgres:17` service container; no secrets, `int-env.ts` sets everything). `.git-blame-ignore-revs` lists the prettier commit.
+- GitHub Actions `.github/workflows/ci.yml` on every PR and on pushes to `master` and `staging`: job `check` (`pnpm install --frozen-lockfile`, `lint:check`, `typecheck`, `pnpm test`) and job `integration` (`pnpm test:int` against a `postgres:17` service container; no secrets, `int-env.ts` sets everything) and job `docker` (builds the image, checks uid 1000 and no npm/npx/pnpm; Render never builds it, so this is its only check). `.git-blame-ignore-revs` lists the prettier commit.
 - Test pyramid: unit specs (`*.spec.ts`, pure, no DB); integration (`test/*.int-spec.ts`, real Postgres, real HTTP); no e2e. New features add tests at the lowest level that covers them.
 
 ## CodeGraph
