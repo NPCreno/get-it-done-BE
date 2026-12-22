@@ -172,7 +172,7 @@ describe('AuthService refresh rotation (integration)', () => {
     expect(pair.access_expires_in).toBe(900);
   });
 
-  it('a legacy bcrypt row still refreshes once', async () => {
+  it('a legacy bcrypt row is rejected (SEC-11)', async () => {
     const jti = crypto.randomUUID();
     const token = jwt.sign(
       { sub: user.user_id, jti, type: 'refresh' },
@@ -190,8 +190,9 @@ describe('AuthService refresh rotation (integration)', () => {
         ip_address: null,
       }),
     );
-    const first = await auth.refresh(token, null);
-    expect(first.refresh_token).toBeTruthy();
+    await expect(auth.refresh(token, null)).rejects.toMatchObject({
+      response: { code: 'REFRESH_INVALID' },
+    });
   });
 
   it('guard rejects a refresh token used as Bearer', async () => {
