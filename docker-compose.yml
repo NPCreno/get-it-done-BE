@@ -35,6 +35,15 @@ services:
       postgres:
         condition: service_healthy
     restart: unless-stopped
+    # Least privilege: the image runs as the non-root node user; on top of that
+    # the root filesystem is read-only, no Linux capabilities, no setuid gains.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
 
 volumes:
   pgdata17:

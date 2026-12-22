@@ -94,7 +94,7 @@ Deleting a user cascades to projects, tasks, subtasks, notifications, recurring 
 - `OAuthMaintenanceService` runs daily at 04:00 (FEAT-07c cleanup); `AuthMaintenanceService` hourly.
 
 ## Database
-PostgreSQL through TypeORM (production: Neon). `synchronize` is on only when `DATABASE_SYNCHRONIZE === 'true'` (local development and tests). Production's schema came from synchronize before any migration ran; `src/migrations/1762700000000-CatchUpBaseline.ts` (OPS-04) creates what that baseline lacks (`notifications`), and the hand-written migrations after it run in one transaction on every Render start (`npm run start:render`). Locally, `npm run migration:run` / `migration:revert` / `migration:show` build first and use the same compiled CLI and `dist/data-source.js` (OPS-05). Task `id` is uuid, as in production.
+PostgreSQL through TypeORM (production: Neon). `synchronize` is on only when `DATABASE_SYNCHRONIZE === 'true'` (local development and tests). Production's schema came from synchronize before any migration ran; `src/migrations/1762700000000-CatchUpBaseline.ts` (OPS-04) creates what that baseline lacks (`notifications`), and the hand-written migrations after it run in one transaction on every Render start (`npm run start:render`). Locally, `pnpm migration:run` / `migration:revert` / `migration:show` build first and use the same compiled CLI and `dist/data-source.js` (OPS-05). Task `id` is uuid, as in production.
 
 ## Recurring tasks (BUG-09a)
 - A template is expanded into instances for a rolling 31-day window of local calendar dates in the owner's `user.timeZone` (UTC when unset), each due 23:59 local. The date rules are pure (`src/task/recurrence-dates.ts`, on R3a's `local-time.ts`); `TaskGeneratorService` does the I/O.
