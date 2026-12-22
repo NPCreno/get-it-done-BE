@@ -3,12 +3,12 @@
 ## Stack
 NestJS 11, TypeScript 5, Express platform, TypeORM 0.3, PostgreSQL
 
-Package manager: npm (`packageManager: npm@10.9.2`, `package-lock.json`), which is also what the Dockerfile and Render use. A migration to pnpm 11.28.9 like the FE is a separate follow-up (REF-03; on Render it also needs the build command changed); the old `pnpm@11.13.0` pin was a broken release.
+Package manager: pnpm 11.28.9 only, like the FE (REF-03: `packageManager: pnpm@11.28.9`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` with `allowBuilds`; no `package-lock.json`). Install with `pnpm install --frozen-lockfile`, never `--ignore-workspace` (that skips `allowBuilds` and fails on bcrypt). pnpm's `node_modules` is strict: anything `src` imports must be a direct dependency (`express` is, because `dist/app.setup.js` requires it). pnpm 11 refuses versions published less than a day ago (`minimumReleaseAge`), so a just-released dependency installs the next day. Node 22 everywhere (`.node-version`, CI, Docker; pnpm 11 needs >= 22.13). The old `pnpm@11.13.0` pin was a broken release.
 
 ## Deployment
-Render, a free Node web service (not Docker), auto-deploys `master`. Build: `npm install, npm run build`. Start: `npm run start:render`, which runs pending migrations (`dist/data-source.js`) and then `node dist/main`. The free instance has no Pre-Deploy Command and no shell, so migrations run on every start: one instance (no concurrent runs), applied migrations are skipped, and a failure rolls back the whole batch and fails the deploy (the previous build keeps serving). `NODE_ENV=production` is set in the Render environment. Database: Neon Postgres (use a Neon branch as the production copy for checks; never point tools at production). The frontend is a separate Next.js app on Vercel (repo `get-it-done-FE`).
+Render, a free Node web service (not Docker), auto-deploys `master`. Build: `npm install -g pnpm@11.28.9 && pnpm install --frozen-lockfile && pnpm build` (Render's Node image has no pnpm). Start: `npm run start:render` (npm only runs the script; no install happens at start), which runs pending migrations (`dist/data-source.js`) and then `node dist/main`. The free instance has no Pre-Deploy Command and no shell, so migrations run on every start: one instance (no concurrent runs), applied migrations are skipped, and a failure rolls back the whole batch and fails the deploy (the previous build keeps serving). `NODE_ENV=production` is set in the Render environment. Database: Neon Postgres (use a Neon branch as the production copy for checks; never point tools at production). The frontend is a separate Next.js app on Vercel (repo `get-it-done-FE`).
 - Production schema came from synchronize before any migration ran. `1762700000000-CatchUpBaseline` creates the missing `notifications` table (synchronize's exact DDL, a no-op where it exists) so the later migrations can run. `docs/migrations/2026-11-17-prod-drift.md` records the drift
-- `task_instance_entity.id` is `uuid` (as production has it). Nothing joins on it; everything uses `task_id`. A local database built before OPS-04 has an integer `id`: synchronize recreates it as uuid on the next start, or drop it and restore a fresh dump (`npm run db:restore`)
+- `task_instance_entity.id` is `uuid` (as production has it). Nothing joins on it; everything uses `task_id`. A local database built before OPS-04 has an integer `id`: synchronize recreates it as uuid on the next start, or drop it and restore a fresh dump (`pnpm db:restore`)
 
 ## Architecture
 - 12 modules: AppModule, AuthModule, UserModule, ProjectsModule, TaskModule, NotificationsModule, ChatModule, TokensModule, OAuthModule, McpModule, FocusModule, MailModule (FEAT-02a, imported by UserModule)
@@ -170,7 +170,7 @@ Business ids (`user_id`, `project_id`, `task_id`, `taskTemplate_id`, `taskSubIns
 ## Database
 - PostgreSQL through TypeORM, `autoLoadEntities: true`, connection from `DATABASE_URL`
 - `synchronize` is on only when `DATABASE_SYNCHRONIZE === 'true'` (local development only)
-- Migrations are hand-written (`src/migrations/`); prod's schema is not what `migration:generate` assumes, so do not use it. They run on every Render start through `npm run start:render` (compiled, `node node_modules/typeorm/cli.js migration:run -d dist/data-source.js`); locally `npm run migration:run`, `migration:revert` and `migration:show` do the same after `nest build` (OPS-05: ts-node could not resolve the `src/...` paths). `src/data-source.ts` serves the TypeORM CLI. All pending migrations share one transaction
+- Migrations are hand-written (`src/migrations/`); prod's schema is not what `migration:generate` assumes, so do not use it. They run on every Render start through `npm run start:render` on Render (compiled, `node node_modules/typeorm/cli.js migration:run -d dist/data-source.js`); locally `pnpm migration:run`, `migration:revert` and `migration:show` do the same after `nest build` (OPS-05: ts-node could not resolve the `src/...` paths). `src/data-source.ts` serves the TypeORM CLI. All pending migrations share one transaction
 
 ## Local database
 Postgres 17 runs in Docker (`docker-compose.dev.yml`, database only; the app runs natively with `pnpm start:dev`). It listens on `127.0.0.1:5433` because 5432 is often taken by a native Postgres. Defaults: user `postgres`, password `dev`, database `getitdone` (override with `POSTGRES_*` in `.env`).
@@ -194,7 +194,7 @@ Postgres 17 runs in Docker (`docker-compose.dev.yml`, database only; the app run
 - Notifications: `GET sse` and `DELETE clear/:user_id` are guarded and scoped to the token user
 - Awards are given once: `users.lifetime_completed_count` only goes up (+1 on a real transition to Complete, in the same transaction as the status change; never decremented), and each matched rule is recorded in `user_awards` (`awardKeyFor`, PK `(user_id, award_key)`) in the same transaction as its notification. Clearing notifications never touches the ledger. Streak awards are once per streak run. Known gap: no outbox, so a crash between commit and the `task.completed` listener loses that completion's awards
 - Signup (BUG-07): a duplicate email or username is 409 `That email or username is already taken.` (one message, does not say which); any other failure is 500 `Failed to create account.`. Never return database text, never log the email, username or Postgres `detail` (it holds the email)
-- Password changes are bcrypt-hashed (cost 12). Migration `HashPlaintextPasswords` fixes old plaintext rows; `npm run db:rehash-passwords` is the idempotent straggler script. bcrypt 6 ships prebuilt Node-API binaries (glibc and musl, no `tar`, no node-pre-gyp, no compiler in the image); `src/auth/bcrypt-compat.spec.ts` pins hashes made by 5.1.1
+- Password changes are bcrypt-hashed (cost 12). Migration `HashPlaintextPasswords` fixes old plaintext rows; `pnpm db:rehash-passwords` is the idempotent straggler script. bcrypt 6 ships prebuilt Node-API binaries (glibc and musl, no `tar`, no node-pre-gyp, no compiler in the image); `src/auth/bcrypt-compat.spec.ts` pins hashes made by 5.1.1
 - Tests: `pnpm test` (contract and body-DTO unit specs), `pnpm test:int` (authorization, contract, migration, auth). `WRITE_FIXTURES=1 pnpm test:int` rewrites `test/fixtures/responses/`
 
 ## MCP (FEAT-07a, `src/mcp/`)
@@ -244,16 +244,20 @@ OAuth issuer (FEAT-07c): Render's automatic `RENDER_EXTERNAL_URL` (no setting to
 ## Commands
 - `pnpm start:dev` — dev server with watch
 - `pnpm build` — production build
-- `npm test` — jest unit specs (`*.spec.ts`, pure, no DB)
+- `pnpm test` — jest unit specs (`*.spec.ts`, pure, no DB)
 - `pnpm test:int` — integration tests against the Docker Postgres (`getitdone_test`, created on demand); run `pnpm db:up` first
-- `npm run lint` — ESLint with auto-fix (local); `npm run lint:check` — no autofix, used by CI (errors fail, `no-unsafe-*` warnings are baseline debt)
-- `npm run typecheck` — `tsc -p tsconfig.check.json` over `src`, `test` and `scripts`
-- `npm run migration:run`, `migration:revert`, `migration:show` — build, then the compiled CLI on `dist/data-source.js` against `DATABASE_URL` (OPS-05); `migration:generate` — ts-node with `tsconfig-paths` (read-only use: add `--dr` for a dry run; migrations are hand-written)
-- `npm run start:render` — Render's start command: compiled `migration:run`, then `node dist/main` (after `npm run build`)
+- `pnpm lint` — ESLint with auto-fix (local); `pnpm lint:check` — no autofix, used by CI (errors fail, `no-unsafe-*` warnings are baseline debt)
+- `pnpm typecheck` — `tsc -p tsconfig.check.json` over `src`, `test` and `scripts`
+- `pnpm migration:run`, `migration:revert`, `migration:show` — build, then the compiled CLI on `dist/data-source.js` against `DATABASE_URL` (OPS-05); `migration:generate` — ts-node with `tsconfig-paths` (read-only use: add `--dr` for a dry run; migrations are hand-written)
+- `npm run start:render` (or `pnpm start:render`) — Render's start command: compiled `migration:run`, then `node dist/main` (after `pnpm build`)
+- `docker build -t get-it-done-be .` — the hardened local image (see Docker below)
 - Schema drift against a database (read-only): `node -r ts-node/register -r tsconfig-paths/register node_modules/typeorm/cli.js schema:log -d src/data-source.ts` (the entities import `src/...`, so plain `typeorm-ts-node-commonjs` fails)
 
+## Docker
+- `Dockerfile` is for local Compose and any Docker host; Render never uses it (REF-04). Stages `base` (pnpm), `build`, `deps` (`--prod`), `production`. Base pinned by tag and digest (`node:22.24.0-alpine3.25@sha256:…`; bump both together). Runtime holds `dist`, prod `node_modules`, `package.json` and `scripts/docker-start.sh`, owned by root, runs as `node` (uid 1000); npm, npx, corepack and yarn are removed. `HEALTHCHECK` fetches `GET /` with node. `NODE_ENV` is not set in the image. Compose's backend adds `read_only`, a `/tmp` tmpfs, `cap_drop: ALL` and `no-new-privileges`
+
 ## CI
-- GitHub Actions `.github/workflows/ci.yml` on every PR and on pushes to `master`: job `check` (`npm ci`, `lint:check`, `typecheck`, `npm test`) and job `integration` (`npm run test:int` against a `postgres:17` service container; no secrets, `int-env.ts` sets everything). `.git-blame-ignore-revs` lists the prettier commit.
+- GitHub Actions `.github/workflows/ci.yml` on every PR and on pushes to `master` and `staging`: job `check` (`pnpm install --frozen-lockfile`, `lint:check`, `typecheck`, `pnpm test`) and job `integration` (`pnpm test:int` against a `postgres:17` service container; no secrets, `int-env.ts` sets everything) and job `docker` (builds the image, checks uid 1000 and no npm/npx/pnpm; Render never builds it, so this is its only check). `.git-blame-ignore-revs` lists the prettier commit.
 - Test pyramid: unit specs (`*.spec.ts`, pure, no DB); integration (`test/*.int-spec.ts`, real Postgres, real HTTP); no e2e. New features add tests at the lowest level that covers them.
 
 ## CodeGraph

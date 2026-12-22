@@ -70,3 +70,13 @@ __tests__/
 db_dumps/
 *.dump
 scripts/.env.dump
+
+# Local tooling and docs: not needed to build or run the image
+.claude/
+.codegraph/
+codegraph.json
+docs/
+*.postman_collection.json
+postman-collection.json
+.github/
+*.md

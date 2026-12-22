@@ -6,7 +6,7 @@ This guide explains how to set up and run the Get It Done backend application us
 
 - Docker 20.10.0 or later
 - Docker Compose 2.0.0 or later
-- Node.js 18.x (for local development without Docker)
+- Node.js 22 and pnpm 11.28.9 (for local development without Docker)
 
 ## Quick Start
 
@@ -61,10 +61,23 @@ Build production image:
 docker build -t get-it-done-be:prod --target production .
 ```
 
-Run production container:
+Run production container (set `NODE_ENV=production` and `DATABASE_SYNCHRONIZE=false` in `.env`; the image sets neither):
 ```bash
-docker run -p 8000:8000 --env-file .env get-it-done-be:prod
+docker run -p 8000:8000 --env-file .env \
+  --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+  get-it-done-be:prod
 ```
+
+### Image hardening (REF-04)
+
+Render runs the Node runtime and never builds this image; it is for Compose and any Docker host.
+
+- Base pinned by tag and digest (`node:22.24.0-alpine3.25@sha256:…` in the `NODE_IMAGE` build arg). Bump both together.
+- Multi-stage: `build` compiles with all dependencies, `deps` installs `--prod` only, `production` copies `dist`, prod `node_modules`, `package.json` and `scripts/docker-start.sh`.
+- Runs as `node` (uid 1000). App files are owned by root, so the process can't rewrite its code.
+- npm, npx, corepack and yarn are removed from the runtime stage; no compilers or pnpm in it.
+- `HEALTHCHECK` fetches `GET /` with node every 30 s (60 s start period); `docker ps` shows `healthy`.
+- Compose's `backend` adds a read-only root filesystem, a `/tmp` tmpfs, `cap_drop: ALL` and `no-new-privileges`.
 
 ### Database Operations
 
@@ -114,7 +127,7 @@ The old volume is left untouched. No step below deletes a volume.
    `docker run --rm -d --name pg15-old -v <project>_pgdata:/var/lib/postgresql/data -e POSTGRES_PASSWORD=<old password> postgres:15`
    (find the exact volume name with `docker volume ls`).
 2. Dump it: `docker exec pg15-old pg_dump -U postgres -d getitdone > getitdone.sql`, then `docker stop pg15-old`.
-3. Start the new stack (`docker compose up -d postgres`) and restore into `127.0.0.1:5433` with `npm run db:restore` or `psql`.
+3. Start the new stack (`docker compose up -d postgres`) and restore into `127.0.0.1:5433` with `pnpm db:restore` or `psql`.
 
 ## Troubleshooting
 
