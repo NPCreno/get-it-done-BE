@@ -21,6 +21,7 @@ import { RecoveryController } from '../user/recovery.controller';
 import { PasswordResetController } from '../user/password-reset.controller';
 import {
   DashboardLayoutController,
+  InternalUploadsController,
   UploadsController,
 } from '../bulletin/bulletin.controller';
 
@@ -75,6 +76,7 @@ const controllers = [
   PasswordResetController,
   DashboardLayoutController,
   UploadsController,
+  InternalUploadsController,
 ];
 
 describe('@Body() DTOs', () => {
@@ -122,6 +124,7 @@ describe('@Body() DTOs', () => {
       'RecoverDto',
       'PasswordResetRequestDto',
       'PasswordResetConfirmDto',
+      'ReferencedUploadsDto',
     ]) {
       expect(names).toContain(n);
     }
