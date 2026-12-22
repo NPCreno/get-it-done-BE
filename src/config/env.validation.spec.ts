@@ -177,17 +177,50 @@ describe('validateEnv', () => {
     expect(r.warnings.join()).toContain('INTERNAL_API_SECRET');
   });
 
-  it('E12 production with short or equal secrets only warns', () => {
+  it('E12 production refuses short or equal JWT secrets (OPS-05)', () => {
     const short = validateEnv({ ...prod(), JWT_SECRET: 'short-secret' });
-    expect(short.errors).toEqual([]);
-    expect(short.warnings.join()).toContain('JWT_SECRET: shorter than 32');
+    expect(short.errors).toEqual([
+      'JWT_SECRET: must be at least 32 characters when NODE_ENV=production (generate with: openssl rand -base64 48)',
+    ]);
+    const shortRefresh = validateEnv({
+      ...prod(),
+      JWT_REFRESH_SECRET: 'x'.repeat(31),
+    });
+    expect(shortRefresh.errors.join()).toContain(
+      'JWT_REFRESH_SECRET: must be at least 32',
+    );
+    expect(
+      validateEnv({ ...prod(), JWT_SECRET: 'x'.repeat(32) }).errors,
+    ).toEqual([]);
     const same = validateEnv({
       ...prod(),
       JWT_REFRESH_SECRET: prod().JWT_SECRET,
     });
-    expect(same.errors).toEqual([]);
-    expect(same.warnings.join()).toContain('identical');
+    expect(same.errors).toEqual([
+      'JWT_REFRESH_SECRET: must differ from JWT_SECRET when NODE_ENV=production',
+    ]);
     expect(validateEnv(base()).warnings).toEqual([]);
+  });
+
+  it('E12b outside production short and equal secrets are allowed', () => {
+    const r = validateEnv({
+      ...base(),
+      JWT_SECRET: 'dev',
+      JWT_REFRESH_SECRET: 'dev',
+    });
+    expect(r.errors).toEqual([]);
+    expect(r.warnings).toEqual([]);
+  });
+
+  it('E12c production with a short INTERNAL_API_SECRET only warns', () => {
+    const r = validateEnv({ ...prod(), INTERNAL_API_SECRET: 'internal' });
+    expect(r.errors).toEqual([]);
+    expect(r.warnings.join()).toContain('INTERNAL_API_SECRET: shorter than 32');
+    const long = validateEnv({
+      ...prod(),
+      INTERNAL_API_SECRET: 'i'.repeat(32),
+    });
+    expect(long.warnings.join()).not.toContain('INTERNAL_API_SECRET');
   });
 
   it('E13 no value ever appears in a message', () => {
