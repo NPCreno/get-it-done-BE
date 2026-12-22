@@ -22,8 +22,8 @@ describe('InternalSecretGuard (OPS-11)', () => {
     expect(() =>
       guard.canActivate(ctx({ 'x-internal-secret': 'wrong-secret' })),
     ).toThrow(ForbiddenException);
-    expect(guard.canActivate(ctx({ 'x-internal-secret': 'right-secret' }))).toBe(
-      true,
-    );
+    expect(
+      guard.canActivate(ctx({ 'x-internal-secret': 'right-secret' })),
+    ).toBe(true);
   });
 });
