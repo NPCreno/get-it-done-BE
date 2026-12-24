@@ -21,6 +21,10 @@ import {
   InternalUploadsController,
   UploadsController,
 } from '../bulletin/bulletin.controller';
+import {
+  IdentitiesController,
+  SocialAuthController,
+} from '../social/social.controller';
 import { FeedbackController } from '../feedback/feedback.controller';
 import { API_CONTRACT } from './api-contract';
 
@@ -55,6 +59,8 @@ type Ctl =
   | typeof DashboardLayoutController
   | typeof UploadsController
   | typeof InternalUploadsController
+  | typeof SocialAuthController
+  | typeof IdentitiesController
   | typeof FeedbackController;
 
 function routeOf(controller: Ctl, method: string) {
@@ -206,6 +212,13 @@ describe('API_CONTRACT.routes', () => {
       RequestMethod.POST,
     ],
     ['authVerifyEmail', VerifyEmailController, 'confirm', RequestMethod.POST],
+    ['socialProviders', SocialAuthController, 'providers', RequestMethod.GET],
+    ['socialStart', SocialAuthController, 'start', RequestMethod.POST],
+    ['socialCallback', SocialAuthController, 'callback', RequestMethod.POST],
+    ['identitiesList', IdentitiesController, 'list', RequestMethod.GET],
+    ['identityStart', IdentitiesController, 'start', RequestMethod.POST],
+    ['identityCallback', IdentitiesController, 'callback', RequestMethod.POST],
+    ['identityRemove', IdentitiesController, 'remove', RequestMethod.DELETE],
     ['feedbackCreate', FeedbackController, 'create', RequestMethod.POST],
   ];
 

@@ -293,6 +293,50 @@ export const THROTTLER_DEFS: ThrottlerDef[] = [
     limit: 10,
     ttl: 15 * MIN,
   },
+  // FEAT-04a: sign in with Google or Discord (public, through the BFF like
+  // signup). Start and callback per attested client; unattested callers
+  // share one bucket. A callback can make an account, so it is tighter.
+  {
+    name: 'social-start-client-15m',
+    groups: ['socialStart'],
+    tracker: 'client',
+    runsFor: 'attested',
+    limit: 30,
+    ttl: 15 * MIN,
+  },
+  {
+    name: 'social-start-unattested-15m',
+    groups: ['socialStart'],
+    tracker: 'unattested',
+    runsFor: 'unattested',
+    limit: 30,
+    ttl: 15 * MIN,
+  },
+  {
+    name: 'social-callback-client-15m',
+    groups: ['socialCallback'],
+    tracker: 'client',
+    runsFor: 'attested',
+    limit: 20,
+    ttl: 15 * MIN,
+  },
+  {
+    name: 'social-callback-unattested-15m',
+    groups: ['socialCallback'],
+    tracker: 'unattested',
+    runsFor: 'unattested',
+    limit: 20,
+    ttl: 15 * MIN,
+  },
+  // FEAT-04d: connecting in Settings runs after AuthorizeGuard (token user).
+  {
+    name: 'social-link-user-15m',
+    groups: ['socialLink'],
+    tracker: 'user',
+    runsFor: 'user',
+    limit: 20,
+    ttl: 15 * MIN,
+  },
   // FEAT-06: feedback runs after AuthorizeGuard (token user).
   {
     name: 'feedback-user-1h',
@@ -313,6 +357,8 @@ export const THROTTLER_DEFS: ThrottlerDef[] = [
       'resetRequest',
       'resetConfirm',
       'verifyConfirm',
+      'socialStart',
+      'socialCallback',
     ],
     tracker: 'bff-noip',
     runsFor: 'noip',

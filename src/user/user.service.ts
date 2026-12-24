@@ -430,6 +430,23 @@ export class UserService {
   }
 
   /**
+   * FEAT-04a: a session for an account an outside sign-in (Google, Discord)
+   * proved, the same login response as the password forms.
+   */
+  async startSession(
+    entity: UserEntity,
+    ip: string | null | undefined,
+    rememberMe: boolean,
+  ) {
+    return this.issueSession(
+      this.toUser(entity),
+      { theme: entity.theme ?? null, appTheme: entity.appTheme ?? null },
+      ip,
+      rememberMe,
+    );
+  }
+
+  /**
    * Login: new token family, lifetimes reported from the signed tokens, and
    * the user's display preferences (RD-3a).
    */

@@ -17,6 +17,7 @@ import { McpModule } from './mcp/mcp.module';
 import { OAuthModule } from './oauth/oauth.module';
 import { FocusModule } from './focus/focus.module';
 import { BulletinModule } from './bulletin/bulletin.module';
+import { SocialModule } from './social/social.module';
 import { FeedbackModule } from './feedback/feedback.module';
 @Module({
   imports: [
@@ -42,6 +43,7 @@ import { FeedbackModule } from './feedback/feedback.module';
     McpModule,
     FocusModule,
     BulletinModule,
+    SocialModule,
     FeedbackModule,
     EventEmitterModule.forRoot(),
   ],

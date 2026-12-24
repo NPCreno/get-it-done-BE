@@ -24,6 +24,10 @@ import {
   InternalUploadsController,
   UploadsController,
 } from '../bulletin/bulletin.controller';
+import {
+  IdentitiesController,
+  SocialAuthController,
+} from '../social/social.controller';
 
 /**
  * Rule: every @Body() is a fully decorated class, or an explicitly documented
@@ -77,6 +81,8 @@ const controllers = [
   DashboardLayoutController,
   UploadsController,
   InternalUploadsController,
+  SocialAuthController,
+  IdentitiesController,
 ];
 
 describe('@Body() DTOs', () => {
@@ -125,6 +131,8 @@ describe('@Body() DTOs', () => {
       'PasswordResetRequestDto',
       'PasswordResetConfirmDto',
       'ReferencedUploadsDto',
+      'SocialStartDto',
+      'SocialCallbackDto',
     ]) {
       expect(names).toContain(n);
     }

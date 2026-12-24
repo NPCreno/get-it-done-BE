@@ -10,6 +10,17 @@ One line per source file. Paths are relative to the repo root.
 - `src/data-source.ts` — TypeORM CLI data source for migrations
 - `src/utc.ts` — R4a: `process.env.TZ = 'UTC'`, imported first by `main.ts` and `data-source.ts`; `utc.spec.ts`, `test/utc.int-spec.ts` + `test/tz-probe.ts`
 
+## social (`src/social/`, FEAT-04a/04d)
+- `social.module.ts` — `SocialModule` (imports `UserModule` for `UserService.startSession`)
+- `social.controller.ts` — `SocialAuthController` (`api/auth/social`: providers, start, callback) and `IdentitiesController` (`api/users/me/identities`: list, start, callback, remove)
+- `social.service.ts` — `SocialService`: sign in / connect by confirmed email / new account, Settings connect and disconnect, notifications
+- `social-state.service.ts` — `SocialStateService`: pending sign-ins in memory (once, 10 minutes)
+- `social-providers.ts` — Google and Discord: env credentials, consent URL, PKCE, code exchange + profile (`fetchProfile`), profile normalizers, username helpers; `social-providers.spec.ts`
+- `provider-param.pipe.ts` — `:provider` in `API_CONTRACT.social.providers` or 404
+- `dto/social.dto.ts` — `SocialStartDto`, `SocialCallbackDto`
+- `models/user-identity.entity.ts` — `UserIdentityEntity` (`user_identities`)
+- `../migrations/1764830000000-SocialIdentities.ts` — the table and `users."hasPassword"`; `test/social-identities-migration.int-spec.ts`; flows in `test/social.int-spec.ts`
+
 ## auth (`src/auth/`)
 - `auth.module.ts` — JWT module setup (`JWT_SECRET`, `JWT_ACCESS_EXPIRATION`)
 - `auth.controller.ts` — `POST /api/auth/refresh`, `POST /api/auth/logout`

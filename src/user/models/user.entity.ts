@@ -100,6 +100,14 @@ export class UserEntity {
   @Column({ type: 'varchar', length: 16, nullable: true, select: false })
   dashboardMode!: string | null;
 
+  /**
+   * FEAT-04a: false only for an account made by an outside sign-in (Google,
+   * Discord), until a password reset sets one. Such an account cannot remove
+   * its last connected sign-in. Hidden from entity reads.
+   */
+  @Column({ type: 'boolean', default: true, select: false })
+  hasPassword!: boolean;
+
   //role & permissions
   @Column()
   tier!: string;
