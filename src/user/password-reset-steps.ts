@@ -14,7 +14,8 @@ export const RESET_BCRYPT_COST = 12;
  * FEAT-02a email links), inside the caller's transaction after it has
  * proved the reset: the new password (bcrypt 12) and `passwordChangedAt`,
  * every refresh session ended (none kept: the caller is not signed in), and
- * one notification. Returns the inserted notification rows for the SSE push
+ * one notification. FEAT-04a: also `hasPassword` (an account made by an
+ * outside sign-in now has a password). Returns the inserted notification rows for the SSE push
  * after the commit.
  */
 export async function applyPasswordReset(
@@ -26,7 +27,8 @@ export async function applyPasswordReset(
 ): Promise<NotificationsEntity[]> {
   const hash: string = await bcrypt.hash(newPassword, RESET_BCRYPT_COST);
   await m.query(
-    `UPDATE "users" SET "password" = $2, "passwordChangedAt" = now()
+    `UPDATE "users" SET "password" = $2, "passwordChangedAt" = now(),
+            "hasPassword" = true
       WHERE "user_id" = $1`,
     [userId, hash],
   );
