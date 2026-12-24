@@ -55,6 +55,9 @@ Endpoint → implementing chain. All routes are under `/api`. "Guarded" means `A
 - `dashboardMode` (preferences) only picks legacy or bulletin; it never touches the layout
 - OPS-11 `POST /api/internal/uploads/referenced {urls}` (`InternalUploadsController`, `InternalSecretGuard`: X-Internal-Secret only, no user token, 403 before any body check; at most `bulletin.uploadSweep.referencedMax` = 1000 strings ≤ 500) → `{status, data: {referenced}}`, the given addresses a `user_uploads` row still uses (a soft-deleted account's count until the purge). The FE's daily sweep deletes the other `bulletin/` files older than 24 h
 
+## Feedback (FEAT-06, guarded) → `FeedbackController` → `FeedbackService`
+- `POST /api/feedback {category: bug|idea|other, message (3-2,000 after trim), page?: '/app/path' (≤ 200)}` → 201 `{status: 'success', message: 'Thanks! Your feedback was sent.', data: {id, createdAt}}`. Stored in `feedback` for the token's user (cascades with the account). 400 bad body, 401 no token, 429 + `Retry-After` past 10 an hour per user. No email or admin page: read the table
+
 ## Focus sessions (R3a, guarded) → `FocusController` → `FocusService`
 - `POST /api/focus-sessions {clientId, startedAt, endedAt, minutes, taskId?}` → `{status: 'success', data: {id, clientId, minutes, taskId, projectId, endedAt}}`, 201 when stored, 200 with the stored row when `clientId` was seen before (per user; the first answer wins). `startedAt`/`endedAt` ISO with a zone, `endedAt` after `startedAt`, at most 5 min ahead and 7 days back; `minutes` 1-180 and at most the span + 1. `taskId` must be a task the caller can use (`TaskAccessService.assertCanUseTask`, 404 `Task not found` otherwise); `projectId` is the task's. No rate-limit group (none fits; the plan adds no rule). Totals anywhere are the viewer's own sessions only
 
