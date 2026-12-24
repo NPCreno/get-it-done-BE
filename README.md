@@ -51,7 +51,6 @@ A robust backend API for a productivity and task management application, built w
 - **PostgreSQL** (database)
 - **JWT** (authentication)
 - **bcrypt** (password hashing)
-- **date-fns** and **date-fns-tz** (date utilities)
 - **Jest** (testing)
 - **ESLint** & **Prettier** (code quality)
 
