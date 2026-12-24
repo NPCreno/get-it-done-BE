@@ -19,6 +19,7 @@ import { FocusModule } from './focus/focus.module';
 import { BulletinModule } from './bulletin/bulletin.module';
 import { SocialModule } from './social/social.module';
 import { FeedbackModule } from './feedback/feedback.module';
+import { SearchModule } from './search/search.module';
 @Module({
   imports: [
     RateLimitModule,
@@ -45,6 +46,7 @@ import { FeedbackModule } from './feedback/feedback.module';
     BulletinModule,
     SocialModule,
     FeedbackModule,
+    SearchModule,
     EventEmitterModule.forRoot(),
   ],
   controllers: [AppController],

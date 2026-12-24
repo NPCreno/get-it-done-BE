@@ -26,6 +26,7 @@ import {
   SocialAuthController,
 } from '../social/social.controller';
 import { FeedbackController } from '../feedback/feedback.controller';
+import { SearchController } from '../search/search.controller';
 import { API_CONTRACT } from './api-contract';
 
 /**
@@ -61,7 +62,8 @@ type Ctl =
   | typeof InternalUploadsController
   | typeof SocialAuthController
   | typeof IdentitiesController
-  | typeof FeedbackController;
+  | typeof FeedbackController
+  | typeof SearchController;
 
 function routeOf(controller: Ctl, method: string) {
   const handler = Object.getOwnPropertyDescriptor(controller.prototype, method)
@@ -154,6 +156,7 @@ describe('API_CONTRACT.routes', () => {
       'referenced',
       RequestMethod.POST,
     ],
+    ['search', SearchController, 'search', RequestMethod.GET],
     [
       'accountPreferences',
       AccountController,

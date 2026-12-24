@@ -77,6 +77,10 @@ One line per source file. Paths are relative to the repo root.
 - `feedback.module.ts`, `feedback.controller.ts` (`POST /api/feedback`, 201, `@RateLimit('feedback')`), `feedback.service.ts` (`FeedbackService.create`)
 - `models/feedback.entity.ts` — `FeedbackEntity` (table `feedback`); `dto/create-feedback.dto.ts` (+ `create-feedback.dto.spec.ts`); `../migrations/1764860000000-Feedback.ts`; `../../test/feedback.int-spec.ts`, `feedback-migration.int-spec.ts`
 
+
+## search (`src/search/`) — FEAT-20a global search
+- `search.module.ts` (`SearchModule`), `search.controller.ts` (`SearchController` GET `/api/search`), `search.service.ts` (`SearchService.search`: the tasks and projects queries), `search-query.ts` (pure `parseSearchQuery`, `likeEscape`; `search-query.spec.ts`); `../../test/search.int-spec.ts`
+
 ## focus (`src/focus/`) — R3a focus sessions
 - `focus.module.ts`, `focus.controller.ts` (`POST /api/focus-sessions`, 201 new / 200 repeat), `focus.service.ts` (`FocusService.record`, idempotent on `(user_id, client_id)`, project from the task)
 - `models/focus-session.entity.ts` — `FocusSessionEntity` (table `focus_session_entity`)

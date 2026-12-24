@@ -146,7 +146,8 @@
     "uploadsList": "/uploads",
     "uploadCreate": "/uploads",
     "uploadDelete": "/uploads/:id",
-    "uploadsReferenced": "/internal/uploads/referenced"
+    "uploadsReferenced": "/internal/uploads/referenced",
+    "search": "/search"
   },
   "dashboard": {
     "monthPattern": "^\\d{4}-(0[1-9]|1[0-2])$",
@@ -216,6 +217,42 @@
         "key",
         "label",
         "earnedAt"
+      ]
+    }
+  },
+  "search": {
+    "queryMin": 2,
+    "queryMax": 100,
+    "queryWordsMax": 5,
+    "limitDefault": 8,
+    "limitMax": 20,
+    "messages": {
+      "queryTooLong": "q must be at most 100 characters.",
+      "badLimit": "limit must be a whole number from 1 to 20."
+    },
+    "fields": {
+      "result": [
+        "query",
+        "tasks",
+        "projects"
+      ],
+      "task": [
+        "task_id",
+        "title",
+        "status",
+        "priority",
+        "due_date",
+        "project_id",
+        "project_title",
+        "project_color",
+        "template_id"
+      ],
+      "project": [
+        "project_id",
+        "title",
+        "color",
+        "status",
+        "shared"
       ]
     }
   },

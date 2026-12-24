@@ -68,6 +68,13 @@ Endpoint → implementing chain. All routes are under `/api`. "Guarded" means `A
 ## Feedback (FEAT-06, guarded) → `FeedbackController` → `FeedbackService`
 - `POST /api/feedback {category: bug|idea|other, message (3-2,000 after trim), page?: '/app/path' (≤ 200)}` → 201 `{status: 'success', message: 'Thanks! Your feedback was sent.', data: {id, createdAt}}`. Stored in `feedback` for the token's user (cascades with the account). 400 bad body, 401 no token, 429 + `Retry-After` past 10 an hour per user. No email or admin page: read the table
 
+
+## Global search (FEAT-20a, guarded) → `SearchController` (`api/search`) → `SearchService`
+- `GET /api/search?q=&limit=` → `{status, data: {query, tasks, projects}}` (`API_CONTRACT.search.fields`). `q` trimmed, whitespace collapsed; under 2 characters answers empty lists (no query runs), over 100 is 400 `q must be at most 100 characters.`; `limit` 1-20 (default 8) caps each list, else 400 `limit must be a whole number from 1 to 20.` (`parseSearchQuery`)
+- Up to 5 distinct words, each a plain case-insensitive substring (LIKE wildcards escaped) of title + description; all must match
+- Tasks: not deleted, in no project or a live one, visible under FEAT-09a `accessibleTo` (creator, owner, member), so a member finds the shared project's tasks. A repeating series is one row (`ROW_NUMBER` over the template: earliest open occurrence, else the latest), with `template_id` = `taskTemplate_id`. Projects: live, owned or a member of, any status; `shared` = member, not owner
+- Order: title equal, starts with, contains, then description only; then open before Complete and due soonest (tasks), active before finished/archived (projects); then title. Two queries (run together), no index (ILIKE `%…%` scans the viewer's rows; add `pg_trgm` if it gets slow). Tests: `src/search/search-query.spec.ts`, `test/search.int-spec.ts`
+
 ## Focus sessions (R3a, guarded) → `FocusController` → `FocusService`
 - `POST /api/focus-sessions {clientId, startedAt, endedAt, minutes, taskId?}` → `{status: 'success', data: {id, clientId, minutes, taskId, projectId, endedAt}}`, 201 when stored, 200 with the stored row when `clientId` was seen before (per user; the first answer wins). `startedAt`/`endedAt` ISO with a zone, `endedAt` after `startedAt`, at most 5 min ahead and 7 days back; `minutes` 1-180 and at most the span + 1. `taskId` must be a task the caller can use (`TaskAccessService.assertCanUseTask`, 404 `Task not found` otherwise); `projectId` is the task's. No rate-limit group (none fits; the plan adds no rule). Totals anywhere are the viewer's own sessions only
 
