@@ -112,16 +112,13 @@ describe('EmailVerification migration (FEAT-13a)', () => {
     expect(await drift()).toEqual([]);
   });
 
-  it('EM2 existing accounts are marked confirmed; nothing else in users changes', async () => {
+  it('EM2 existing accounts stay unconfirmed; no user row changes', async () => {
     const before = await ds.query(`SELECT * FROM users ORDER BY id`);
     await ds.runMigrations();
     const after: Record<string, unknown>[] = await ds.query(
       `SELECT * FROM users ORDER BY id`,
     );
-    expect(after.map((r) => r.emailVerifiedAt)).toEqual([
-      expect.any(Date),
-      expect.any(Date),
-    ]);
+    expect(after.map((r) => r.emailVerifiedAt)).toEqual([null, null]);
     expect(after.map(({ emailVerifiedAt: _, ...rest }) => rest)).toEqual(
       before,
     );
@@ -198,6 +195,9 @@ describe('EmailVerification migration (FEAT-13a)', () => {
     expect(await columnExists()).toBe(false);
     expect((await ds.runMigrations()).map((m) => m.name)).toEqual([NAME]);
     expect(await tableExists()).toBe(true);
+    await ds.query(
+      `UPDATE users SET "emailVerifiedAt" = now() WHERE user_id = 'U'`,
+    );
     const first = await ds.query(
       `SELECT user_id, "emailVerifiedAt" FROM users ORDER BY id`,
     );

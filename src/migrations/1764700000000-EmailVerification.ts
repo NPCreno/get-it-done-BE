@@ -5,12 +5,11 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * email_verification_tokens: one-time links that confirm the account's
  * email, shaped like password_reset_tokens (SHA-256 of a 256-bit token,
  * unique; FK CASCADE; (user_id, createdAt) for the hourly cap). Adding a
- * nullable column takes no table rewrite. Accounts that exist when this runs
- * are marked confirmed ("emailVerifiedAt" = now()), so nobody already signed
- * up is asked to confirm; only rows with a NULL value change. IF NOT EXISTS,
- * so a synchronize-built database is a no-op apart from that backfill.
- * down() drops the table and the column (the backfill goes with it).
- * Hand-written; names match the entities.
+ * nullable column takes no table rewrite and changes no row: every account,
+ * existing ones included, starts unconfirmed (Rence, Dec 24); nothing is
+ * blocked by it. IF NOT EXISTS, so a synchronize-built database is a no-op.
+ * down() drops the table and the column. Hand-written; names match the
+ * entities.
  */
 export class EmailVerification1764700000000 implements MigrationInterface {
   name = 'EmailVerification1764700000000';
@@ -18,9 +17,6 @@ export class EmailVerification1764700000000 implements MigrationInterface {
   public async up(q: QueryRunner): Promise<void> {
     await q.query(
       `ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "emailVerifiedAt" TIMESTAMP WITH TIME ZONE NULL`,
-    );
-    await q.query(
-      `UPDATE "users" SET "emailVerifiedAt" = now() WHERE "emailVerifiedAt" IS NULL`,
     );
     await q.query(`CREATE TABLE IF NOT EXISTS "email_verification_tokens" (
       "id" uuid NOT NULL DEFAULT gen_random_uuid(),
