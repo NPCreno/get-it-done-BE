@@ -157,6 +157,10 @@ export const API_CONTRACT = {
     reviewMonth: '/review/month/:user_id',
     // FEAT-16a: GET -> {status, data: bulletin.fields.layout} (the default
     // layout with version 0 when never saved; stale entries dropped)
+    // FEAT-06: POST (website JWT) feedback.fields.body -> 201 {status,
+    // message: feedback.messages.received, data: feedback.fields.created};
+    // 429 + Retry-After past feedback.perHour
+    feedbackCreate: '/feedback',
     dashboardLayout: '/dashboard/layout',
     // FEAT-16a: PUT bulletin.fields.layout (replaces; version = the one read)
     // -> same as GET with version + 1. 409 messages.stale when it changed
@@ -776,6 +780,25 @@ export const API_CONTRACT = {
    * every link made for the account (signup included). Unverified accounts
    * are not blocked: the FE shows a banner.
    */
+  /**
+   * FEAT-06: in-app feedback. POST routes.feedbackCreate stores one row in
+   * `feedback` (the signed-in user, a category, the message and the page it
+   * was sent from). `page` is an app path, never a full URL.
+   */
+  feedback: {
+    categories: ['bug', 'idea', 'other'],
+    messageMin: 3,
+    messageMax: 2000,
+    pageMax: 200,
+    perHour: 10,
+    messages: {
+      received: 'Thanks! Your feedback was sent.',
+    },
+    fields: {
+      body: ['category', 'message', 'page'],
+      created: ['id', 'createdAt'],
+    },
+  },
   emailVerification: {
     linkHours: 24,
     requestsPerHour: 3,

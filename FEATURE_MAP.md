@@ -55,6 +55,10 @@ Endpoint → implementing chain. All routes are under `/api`. "Guarded" means `A
 - `dashboardMode` (preferences) only picks legacy or bulletin; it never touches the layout
 - OPS-11 `POST /api/internal/uploads/referenced {urls}` (`InternalUploadsController`, `InternalSecretGuard`: X-Internal-Secret only, no user token, 403 before any body check; at most `bulletin.uploadSweep.referencedMax` = 1000 strings ≤ 500) → `{status, data: {referenced}}`, the given addresses a `user_uploads` row still uses (a soft-deleted account's count until the purge). The FE's daily sweep deletes the other `bulletin/` files older than 24 h
 
+## Feedback (FEAT-06, guarded) → `FeedbackController` → `FeedbackService`
+- `POST /api/feedback {category: bug|idea|other, message (3-2,000 after trim), page?: '/app/path' (≤ 200)}` → 201 `{status: 'success', message: 'Thanks! Your feedback was sent.', data: {id, createdAt}}`. Stored in `feedback` for the token's user (cascades with the account). 400 bad body, 401 no token, 429 + `Retry-After` past 10 an hour per user. No email or admin page: read the table
+
+
 ## Global search (FEAT-20a, guarded) → `SearchController` (`api/search`) → `SearchService`
 - `GET /api/search?q=&limit=` → `{status, data: {query, tasks, projects}}` (`API_CONTRACT.search.fields`). `q` trimmed, whitespace collapsed; under 2 characters answers empty lists (no query runs), over 100 is 400 `q must be at most 100 characters.`; `limit` 1-20 (default 8) caps each list, else 400 `limit must be a whole number from 1 to 20.` (`parseSearchQuery`)
 - Up to 5 distinct words, each a plain case-insensitive substring (LIKE wildcards escaped) of title + description; all must match

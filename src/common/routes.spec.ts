@@ -21,6 +21,7 @@ import {
   InternalUploadsController,
   UploadsController,
 } from '../bulletin/bulletin.controller';
+import { FeedbackController } from '../feedback/feedback.controller';
 import { SearchController } from '../search/search.controller';
 import { API_CONTRACT } from './api-contract';
 
@@ -55,6 +56,7 @@ type Ctl =
   | typeof DashboardLayoutController
   | typeof UploadsController
   | typeof InternalUploadsController
+  | typeof FeedbackController
   | typeof SearchController;
 
 function routeOf(controller: Ctl, method: string) {
@@ -207,6 +209,7 @@ describe('API_CONTRACT.routes', () => {
       RequestMethod.POST,
     ],
     ['authVerifyEmail', VerifyEmailController, 'confirm', RequestMethod.POST],
+    ['feedbackCreate', FeedbackController, 'create', RequestMethod.POST],
   ];
 
   it('lists exactly the contract routes', () => {
