@@ -42,6 +42,8 @@ describe('throttler config (U4)', () => {
             'resetRequest',
             'resetConfirm',
             'verifyConfirm',
+            'socialStart',
+            'socialCallback',
           ].sort(),
         );
       } else {
@@ -84,6 +86,9 @@ describe('throttler config (U4)', () => {
     expect(running('recover')).toEqual(['recover-client-15m']);
     expect(running('resetRequest')).toEqual(['reset-request-client-15m']);
     expect(running('resetConfirm')).toEqual(['reset-confirm-client-15m']);
+    expect(running('socialStart')).toEqual(['social-start-client-15m']);
+    expect(running('socialCallback')).toEqual(['social-callback-client-15m']);
+    expect(running('socialLink')).toEqual(['social-link-user-15m']);
   });
 
   it('login throttlers are backstops: new limits, no identifier or per-socket limit (BUG-08)', () => {

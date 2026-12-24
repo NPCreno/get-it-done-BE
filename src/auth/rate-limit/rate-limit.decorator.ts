@@ -20,6 +20,9 @@ export type RateLimitGroup =
   | 'resetConfirm'
   | 'verifyResend'
   | 'verifyConfirm'
+  | 'socialStart'
+  | 'socialCallback'
+  | 'socialLink'
   | 'feedback';
 
 /** The only way a route is rate limited: there is no global guard. */

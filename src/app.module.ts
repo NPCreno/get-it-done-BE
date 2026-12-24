@@ -17,6 +17,7 @@ import { McpModule } from './mcp/mcp.module';
 import { OAuthModule } from './oauth/oauth.module';
 import { FocusModule } from './focus/focus.module';
 import { BulletinModule } from './bulletin/bulletin.module';
+import { SocialModule } from './social/social.module';
 import { FeedbackModule } from './feedback/feedback.module';
 import { SearchModule } from './search/search.module';
 @Module({
@@ -43,6 +44,7 @@ import { SearchModule } from './search/search.module';
     McpModule,
     FocusModule,
     BulletinModule,
+    SocialModule,
     FeedbackModule,
     SearchModule,
     EventEmitterModule.forRoot(),

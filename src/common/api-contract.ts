@@ -144,6 +144,29 @@ export const API_CONTRACT = {
     // emailVerification.fields.confirmBody -> 200 {status, data:
     // emailVerification.fields.confirmed}; every failure 400 messages.confirmFailed
     authVerifyEmail: '/auth/verify-email',
+    // FEAT-04a: public. GET -> {status, data: social.fields.providers}: the
+    // sign-in providers configured on this server (empty = hide the buttons)
+    socialProviders: '/auth/social/providers',
+    // FEAT-04a: public, through the FE server route (attested IP). POST
+    // social.fields.startBody -> {status, data: social.fields.started}; 404
+    // messages.unknownProvider for a provider that is not configured
+    socialStart: '/auth/social/:provider/start',
+    // FEAT-04a: public, through the FE server route. POST
+    // social.fields.callbackBody -> 200 {status, message, data: the login
+    // response + social.fields.signedIn}; 400 stateInvalid, 409 emailInUse,
+    // 400 emailUnverified, 502 providerFailed
+    socialCallback: '/auth/social/:provider/callback',
+    // FEAT-04d: GET (website JWT) -> {status, data: social.fields.connected}
+    identitiesList: '/users/me/identities',
+    // FEAT-04d: POST (website JWT) social.fields.startBody -> same as socialStart
+    identityStart: '/users/me/identities/:provider/start',
+    // FEAT-04d: POST (website JWT) social.fields.callbackBody -> 200 {status,
+    // message: messages.linked, data: social.fields.linked}; 409
+    // messages.identityTaken | messages.providerAlreadyLinked
+    identityCallback: '/users/me/identities/:provider/callback',
+    // FEAT-04d: DELETE (website JWT) -> 200 {status, message: messages.unlinked,
+    // data: social.fields.connected}; 400 messages.lastSignIn
+    identityRemove: '/users/me/identities/:provider',
     // R6a: GET ?tz= -> {status, message, data: dashboard.fields.streak}
     tasksStreak: '/tasks/streak/:user_id',
     // R6a: GET ?tz= -> {status, data: dashboard.fields.today}; RD-5a adds leftToday
@@ -780,6 +803,60 @@ export const API_CONTRACT = {
    * every link made for the account (signup included). Unverified accounts
    * are not blocked: the FE shows a banner.
    */
+  /**
+   * FEAT-04a/04d: sign in with Google or Discord (OAuth 2.0 authorization
+   * code; Google also PKCE). A provider is on only when its client id and
+   * secret are set on the server. The provider sends the browser back to
+   * FRONTEND_URL + callbackPath + '/<provider>' with `code` and `state`;
+   * the state works once, for stateMinutes, on this server instance only.
+   * Sign in: a connected account signs in; else an account whose email is
+   * confirmed and matches the provider's confirmed email is connected and
+   * signed in; else a new account is made (the provider must confirm the
+   * email). An existing account with an unconfirmed matching email is 409
+   * messages.emailInUse (sign in with the password, then connect in
+   * Settings). `hasPassword` is false for an account made this way until a
+   * password reset; such an account cannot remove its last connection.
+   */
+  social: {
+    providers: ['google', 'discord'],
+    callbackPath: '/auth/callback',
+    stateMinutes: 10,
+    stateMax: 64,
+    codeMax: 2048,
+    labels: { google: 'Google', discord: 'Discord' },
+    messages: {
+      unknownProvider: "That sign-in option isn't available.",
+      stateInvalid: 'This sign-in has expired. Please try again.',
+      providerFailed:
+        "We couldn't reach the sign-in service. Please try again.",
+      emailUnverified:
+        "That account has no confirmed email, so we can't make a Get It Done account with it.",
+      emailInUse:
+        'An account already uses this email. Sign in with your password, then connect this sign-in option in Settings.',
+      identityTaken:
+        'That account is already connected to another Get It Done account.',
+      providerAlreadyLinked:
+        'You already connected an account for this sign-in option. Disconnect it first.',
+      linked: 'Connected.',
+      unlinked: 'Disconnected.',
+      lastSignIn:
+        'This is your only way to sign in. Set a password first (Forgot password on the sign-in page), then disconnect it.',
+      wrongAccount: 'This sign-in was started by another account.',
+    },
+    fields: {
+      providers: ['providers'],
+      startBody: ['rememberMe'],
+      started: ['url', 'state'],
+      callbackBody: ['code', 'state'],
+      // outcome: signedIn (connected account) | linked (matched by confirmed
+      // email, now connected) | created (new account)
+      signedIn: ['outcome', 'provider'],
+      linked: ['provider', 'email'],
+      // items: [{provider, email, connectedAt}]; providers: the configured ones
+      connected: ['items', 'providers', 'hasPassword'],
+      connectedItem: ['provider', 'email', 'connectedAt'],
+    },
+  },
   /**
    * FEAT-06: in-app feedback. POST routes.feedbackCreate stores one row in
    * `feedback` (the signed-in user, a category, the message and the page it
