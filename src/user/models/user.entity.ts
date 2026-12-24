@@ -80,8 +80,8 @@ export class UserEntity {
   passwordChangedAt!: Date | null;
 
   /**
-   * FEAT-13a: when the email was confirmed with a link; null = not yet.
-   * Accounts made before FEAT-13a were marked confirmed by the migration.
+   * FEAT-13a: when the email was confirmed with a link; null = not yet
+   * (accounts made before FEAT-13a too).
    */
   @Column({ type: 'timestamptz', nullable: true, select: false })
   emailVerifiedAt!: Date | null;
