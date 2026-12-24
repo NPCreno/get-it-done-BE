@@ -1,4 +1,11 @@
-import { IsBoolean, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 import { API_CONTRACT } from 'src/common/api-contract';
 
 const S = API_CONTRACT.social;

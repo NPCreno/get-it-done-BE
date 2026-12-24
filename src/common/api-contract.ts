@@ -782,7 +782,8 @@ export const API_CONTRACT = {
     messages: {
       unknownProvider: "That sign-in option isn't available.",
       stateInvalid: 'This sign-in has expired. Please try again.',
-      providerFailed: "We couldn't reach the sign-in service. Please try again.",
+      providerFailed:
+        "We couldn't reach the sign-in service. Please try again.",
       emailUnverified:
         "That account has no confirmed email, so we can't make a Get It Done account with it.",
       emailInUse:

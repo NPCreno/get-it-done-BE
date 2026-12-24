@@ -144,7 +144,12 @@ describe('social sign-in (FEAT-04a/04d)', () => {
     expect(res.status).toBe(200);
     return res.body.data.state as string;
   };
-  const linkCallback = (u: TestUser, provider: string, code: string, state: string) =>
+  const linkCallback = (
+    u: TestUser,
+    provider: string,
+    code: string,
+    state: string,
+  ) =>
     request(server())
       .post(`/api/users/me/identities/${provider}/callback`)
       .set(bearer(u))
@@ -187,7 +192,9 @@ describe('social sign-in (FEAT-04a/04d)', () => {
     expect(url.searchParams.get('state')).toBe(g.state);
     expect(g.state).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(url.searchParams.get('code_challenge_method')).toBe('S256');
-    expect(url.searchParams.get('code_challenge')).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(url.searchParams.get('code_challenge')).toMatch(
+      /^[A-Za-z0-9_-]{43}$/,
+    );
     expect(url.searchParams.get('scope')).toBe('openid email profile');
 
     const d = new URL((await start('discord')).url);
@@ -248,13 +255,23 @@ describe('social sign-in (FEAT-04a/04d)', () => {
     const again = await callback('google', 'c-new', state);
     expect(again.status).toBe(400);
     expect(again.body.message).toBe(M.stateInvalid);
-    expect(logs.join('\n')).not.toMatch(/social\.new@example\.com|c-new|at-c-new/i);
+    expect(logs.join('\n')).not.toMatch(
+      /social\.new@example\.com|c-new|at-c-new/i,
+    );
   });
 
   it('SO4 a connected account signs in again; a taken username gets a suffix', async () => {
-    const first = await signIn('google', 'c-again-1', google('g-again', 'again@example.com'));
+    const first = await signIn(
+      'google',
+      'c-again-1',
+      google('g-again', 'again@example.com'),
+    );
     expect(first.body.data.outcome).toBe('created');
-    const second = await signIn('google', 'c-again-2', google('g-again', 'changed@example.com'));
+    const second = await signIn(
+      'google',
+      'c-again-2',
+      google('g-again', 'changed@example.com'),
+    );
     expect(second.status).toBe(200);
     expect(second.body.data.outcome).toBe('signedIn');
     const users = await q(
@@ -263,7 +280,11 @@ describe('social sign-in (FEAT-04a/04d)', () => {
     expect(users[0].n).toBe(1);
 
     // "again" is taken now: the next account with that handle is again_NNNN.
-    const other = await signIn('discord', 'c-again-3', discord('111222333', 'again2@example.com', 'again'));
+    const other = await signIn(
+      'discord',
+      'c-again-3',
+      discord('111222333', 'again2@example.com', 'again'),
+    );
     expect(other.body.data.outcome).toBe('created');
     const u = await q(
       `SELECT u.username FROM users u JOIN user_identities ui ON ui.user_id = u.user_id
@@ -274,15 +295,29 @@ describe('social sign-in (FEAT-04a/04d)', () => {
 
   it('SO5 an existing account is connected only when its email is confirmed', async () => {
     const u = await signupAndLogin(app, 'social_match');
-    const blocked = await signIn('google', 'c-match-1', google('g-match', u.email));
+    const blocked = await signIn(
+      'google',
+      'c-match-1',
+      google('g-match', u.email),
+    );
     expect(blocked.status).toBe(409);
     expect(blocked.body.message).toBe(M.emailInUse);
     expect(
-      (await q(`SELECT count(*)::int AS n FROM user_identities WHERE subject = 'g-match'`))[0].n,
+      (
+        await q(
+          `SELECT count(*)::int AS n FROM user_identities WHERE subject = 'g-match'`,
+        )
+      )[0].n,
     ).toBe(0);
 
-    await q(`UPDATE users SET "emailVerifiedAt" = now() WHERE user_id = $1`, [u.user_id]);
-    const linked = await signIn('google', 'c-match-2', google('g-match', u.email.toUpperCase()));
+    await q(`UPDATE users SET "emailVerifiedAt" = now() WHERE user_id = $1`, [
+      u.user_id,
+    ]);
+    const linked = await signIn(
+      'google',
+      'c-match-2',
+      google('g-match', u.email.toUpperCase()),
+    );
     expect(linked.status).toBe(200);
     expect(linked.body.data.outcome).toBe('linked');
     const row = await q(
@@ -302,17 +337,29 @@ describe('social sign-in (FEAT-04a/04d)', () => {
   });
 
   it('SO6 no confirmed email from the provider: no new account', async () => {
-    const res = await signIn('google', 'c-unv', google('g-unv', 'unverified@example.com', false));
+    const res = await signIn(
+      'google',
+      'c-unv',
+      google('g-unv', 'unverified@example.com', false),
+    );
     expect(res.status).toBe(400);
     expect(res.body.message).toBe(M.emailUnverified);
     expect(
-      (await q(`SELECT count(*)::int AS n FROM users WHERE email = 'unverified@example.com'`))[0].n,
+      (
+        await q(
+          `SELECT count(*)::int AS n FROM users WHERE email = 'unverified@example.com'`,
+        )
+      )[0].n,
     ).toBe(0);
   });
 
   it('SO7 the provider failing is 502 and makes nothing', async () => {
     failToken = true;
-    const res = await signIn('discord', 'c-fail', discord('999', 'fail@example.com', 'failer'));
+    const res = await signIn(
+      'discord',
+      'c-fail',
+      discord('999', 'fail@example.com', 'failer'),
+    );
     expect(res.status).toBe(502);
     expect(res.body.message).toBe(M.providerFailed);
   });
@@ -320,15 +367,24 @@ describe('social sign-in (FEAT-04a/04d)', () => {
   it('SO8 Settings: connect, taken by another account, wrong account, already connected', async () => {
     const a = await signupAndLogin(app, 'social_link_a');
     const b = await signupAndLogin(app, 'social_link_b');
-    profiles.set('c-link-a', discord('5550001', 'a-discord@example.com', 'adiscord'));
+    profiles.set(
+      'c-link-a',
+      discord('5550001', 'a-discord@example.com', 'adiscord'),
+    );
     const stateA = await linkStart(a, 'discord');
     const ok = await linkCallback(a, 'discord', 'c-link-a', stateA);
     expect(ok.status).toBe(200);
     expect(ok.body.message).toBe(M.linked);
-    expect(ok.body.data).toEqual({ provider: 'discord', email: 'a-discord@example.com' });
+    expect(ok.body.data).toEqual({
+      provider: 'discord',
+      email: 'a-discord@example.com',
+    });
 
     // The same Discord account from B.
-    profiles.set('c-link-b', discord('5550001', 'a-discord@example.com', 'adiscord'));
+    profiles.set(
+      'c-link-b',
+      discord('5550001', 'a-discord@example.com', 'adiscord'),
+    );
     const stateB = await linkStart(b, 'discord');
     const taken = await linkCallback(b, 'discord', 'c-link-b', stateB);
     expect(taken.status).toBe(409);
@@ -359,7 +415,11 @@ describe('social sign-in (FEAT-04a/04d)', () => {
   });
 
   it('SO9 disconnect: idempotent; never the last sign-in of an account with no password', async () => {
-    const created = await signIn('discord', 'c-only', discord('7770001', 'only@example.com', 'onlyone'));
+    const created = await signIn(
+      'discord',
+      'c-only',
+      discord('7770001', 'only@example.com', 'onlyone'),
+    );
     const token = created.body.data.access_token as string;
     const last = await request(server())
       .delete('/api/users/me/identities/discord')

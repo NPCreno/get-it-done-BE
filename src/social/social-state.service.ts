@@ -38,9 +38,10 @@ export class SocialStateService {
     return Date.now();
   }
 
-  create(
-    e: Omit<SocialStateEntry, 'verifier' | 'expiresAt'>,
-  ): { state: string; verifier: string } {
+  create(e: Omit<SocialStateEntry, 'verifier' | 'expiresAt'>): {
+    state: string;
+    verifier: string;
+  } {
     this.prune();
     const state = randomToken();
     const verifier = randomToken();
@@ -73,7 +74,8 @@ export class SocialStateService {
 
   private prune(): void {
     const now = this.now();
-    for (const [k, e] of this.entries) if (e.expiresAt <= now) this.entries.delete(k);
+    for (const [k, e] of this.entries)
+      if (e.expiresAt <= now) this.entries.delete(k);
     while (this.entries.size >= MAX_ENTRIES) {
       const oldest = this.entries.keys().next().value;
       if (oldest === undefined) break;

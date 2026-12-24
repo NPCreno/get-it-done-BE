@@ -13,8 +13,7 @@ export const SOCIAL_PROVIDERS: readonly SocialProvider[] =
 
 export function isSocialProvider(v: unknown): v is SocialProvider {
   return (
-    typeof v === 'string' &&
-    (SOCIAL_PROVIDERS as readonly string[]).includes(v)
+    typeof v === 'string' && (SOCIAL_PROVIDERS as readonly string[]).includes(v)
   );
 }
 
@@ -149,7 +148,8 @@ export function normalizeGoogle(raw: unknown): SocialProfile | null {
     subject,
     email,
     emailVerified:
-      email !== null && (r.email_verified === true || r.email_verified === 'true'),
+      email !== null &&
+      (r.email_verified === true || r.email_verified === 'true'),
     name: str(r.name).replace(CONTROL, '').trim(),
     handle: email ? email.split('@')[0] : '',
   };
@@ -254,7 +254,10 @@ export async function fetchProfile(
   let raw: unknown;
   try {
     const res = await fetch(e.profile, {
-      headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        Accept: 'application/json',
+      },
       signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
     });
     if (!res.ok) throw new ProviderError(`profile ${res.status}`);
