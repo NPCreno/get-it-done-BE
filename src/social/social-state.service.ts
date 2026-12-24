@@ -3,12 +3,13 @@ import { Injectable } from '@nestjs/common';
 import { API_CONTRACT } from 'src/common/api-contract';
 import { randomToken, SocialProvider } from './social-providers';
 
-export type SocialMode = 'login' | 'link';
+/** login: sign in; link: connect in Settings; delete: prove the account to delete it. */
+export type SocialMode = 'login' | 'link' | 'delete';
 
 export interface SocialStateEntry {
   provider: SocialProvider;
   mode: SocialMode;
-  /** link mode: the account that started it. */
+  /** link and delete modes: the account that started it. */
   userId: string | null;
   rememberMe: boolean;
   /** PKCE verifier (Google); kept here, never sent to the browser. */

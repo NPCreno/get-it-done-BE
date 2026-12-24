@@ -52,6 +52,6 @@ import {
     AccountEmailVerificationController,
     VerifyEmailController,
   ],
-  exports: [UserService],
+  exports: [UserService, AccountService],
 })
 export class UserModule {}

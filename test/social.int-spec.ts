@@ -447,6 +447,62 @@ describe('social sign-in (FEAT-04a/04d)', () => {
     expect(unknown.status).toBe(404);
   });
 
+  it('SO11 delete with the connected provider instead of a password', async () => {
+    const made = await signIn(
+      'google',
+      'c-del-1',
+      google('g-del', 'delete-me@example.com'),
+    );
+    expect(made.body.data.outcome).toBe('created');
+    const token = made.body.data.access_token as string;
+    const startDelete = async () => {
+      const res = await request(server())
+        .post('/api/users/me/delete/google/start')
+        .set(asBearer(token))
+        .send({});
+      expect(res.status).toBe(200);
+      return res.body.data.state as string;
+    };
+    const confirm = (code: string, state: string) =>
+      request(server())
+        .post('/api/users/me/delete/google')
+        .set(asBearer(token))
+        .send({ code, state });
+
+    // Another Google account is not this one's.
+    profiles.set('c-del-other', google('g-someone-else', 'x@example.com'));
+    const wrong = await confirm('c-del-other', await startDelete());
+    expect(wrong.status).toBe(403);
+    expect(wrong.body.message).toBe(M.wrongIdentity);
+
+    // A Settings (link) state does not delete.
+    const linkState = (
+      await request(server())
+        .post('/api/users/me/identities/google/start')
+        .set(asBearer(token))
+        .send({})
+    ).body.data.state as string;
+    profiles.set('c-del-2', google('g-del', 'delete-me@example.com'));
+    expect((await confirm('c-del-2', linkState)).status).toBe(400);
+
+    const ok = await confirm('c-del-2', await startDelete());
+    expect(ok.status).toBe(200);
+    expect(typeof ok.body.data.deletedAt).toBe('string');
+    expect(typeof ok.body.data.purgeAfter).toBe('string');
+    const row = await q(
+      `SELECT "deletedAt" IS NOT NULL AS deleted FROM users
+        WHERE email = 'delete-me@example.com'`,
+    );
+    expect(row).toEqual([{ deleted: true }]);
+    // The deleted account no longer signs in with Google.
+    const again = await signIn(
+      'google',
+      'c-del-3',
+      google('g-del', 'delete-me@example.com'),
+    );
+    expect(again.status).toBe(409);
+  });
+
   it('SO10 a bad body is 400 before any provider call', async () => {
     const res = await request(server())
       .post('/api/auth/social/google/callback')

@@ -24,6 +24,7 @@ import {
 import {
   IdentitiesController,
   SocialAuthController,
+  SocialDeleteController,
 } from '../social/social.controller';
 import { FeedbackController } from '../feedback/feedback.controller';
 import { SearchController } from '../search/search.controller';
@@ -62,6 +63,7 @@ type Ctl =
   | typeof InternalUploadsController
   | typeof SocialAuthController
   | typeof IdentitiesController
+  | typeof SocialDeleteController
   | typeof FeedbackController
   | typeof SearchController;
 
@@ -222,6 +224,18 @@ describe('API_CONTRACT.routes', () => {
     ['identityStart', IdentitiesController, 'start', RequestMethod.POST],
     ['identityCallback', IdentitiesController, 'callback', RequestMethod.POST],
     ['identityRemove', IdentitiesController, 'remove', RequestMethod.DELETE],
+    [
+      'accountDeleteSocialStart',
+      SocialDeleteController,
+      'start',
+      RequestMethod.POST,
+    ],
+    [
+      'accountDeleteSocial',
+      SocialDeleteController,
+      'confirm',
+      RequestMethod.POST,
+    ],
     ['feedbackCreate', FeedbackController, 'create', RequestMethod.POST],
   ];
 

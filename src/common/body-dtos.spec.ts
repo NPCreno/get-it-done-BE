@@ -27,6 +27,7 @@ import {
 import {
   IdentitiesController,
   SocialAuthController,
+  SocialDeleteController,
 } from '../social/social.controller';
 
 /**
@@ -83,6 +84,7 @@ const controllers = [
   InternalUploadsController,
   SocialAuthController,
   IdentitiesController,
+  SocialDeleteController,
 ];
 
 describe('@Body() DTOs', () => {

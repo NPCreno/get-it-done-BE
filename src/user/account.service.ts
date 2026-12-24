@@ -279,10 +279,24 @@ export class AccountService {
     userId: string,
     dto: DeleteAccountDto,
   ): Promise<{ deletedAt: string; purgeAfter: string }> {
-    const { deletedAt, left } = await this.dataSource.transaction(async (m) => {
+    return this.deleteAccount(userId, async (m) => {
       const hash = await this.passwordHash(m, userId);
       if (!(await this.matches(dto.password, hash)))
         throw new BadRequestException(PASSWORD_WRONG);
+    });
+  }
+
+  /**
+   * FEAT-04a: the same self-delete for an account the caller has just
+   * proved with an outside sign-in (Google, Discord) instead of a password.
+   * `verify` runs inside the transaction first and throws to refuse.
+   */
+  async deleteAccount(
+    userId: string,
+    verify: (m: EntityManager) => Promise<void>,
+  ): Promise<{ deletedAt: string; purgeAfter: string }> {
+    const { deletedAt, left } = await this.dataSource.transaction(async (m) => {
+      await verify(m);
 
       const deleted = updatedRows<{ deletedAt: Date }>(
         await m.query(

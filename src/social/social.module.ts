@@ -9,6 +9,7 @@ import { SocialStateService } from './social-state.service';
 import {
   IdentitiesController,
   SocialAuthController,
+  SocialDeleteController,
 } from './social.controller';
 
 /** FEAT-04a/04d: sign in with Google or Discord; Settings connections. */
@@ -19,6 +20,10 @@ import {
     AuthModule,
   ],
   providers: [SocialService, SocialStateService],
-  controllers: [SocialAuthController, IdentitiesController],
+  controllers: [
+    SocialAuthController,
+    IdentitiesController,
+    SocialDeleteController,
+  ],
 })
 export class SocialModule {}

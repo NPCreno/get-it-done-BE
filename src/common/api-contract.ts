@@ -167,6 +167,13 @@ export const API_CONTRACT = {
     // FEAT-04d: DELETE (website JWT) -> 200 {status, message: messages.unlinked,
     // data: social.fields.connected}; 400 messages.lastSignIn
     identityRemove: '/users/me/identities/:provider',
+    // FEAT-04a: POST (website JWT, no body) -> {status, data: social.fields.started}:
+    // a provider sign-in that proves the account before deleting it
+    accountDeleteSocialStart: '/users/me/delete/:provider/start',
+    // FEAT-04a: POST (website JWT) social.fields.callbackBody -> 200 {status,
+    // data: account.fields.deleted}; 403 messages.wrongIdentity when the
+    // provider account is not the one connected here; then log out
+    accountDeleteSocial: '/users/me/delete/:provider',
     // R6a: GET ?tz= -> {status, message, data: dashboard.fields.streak}
     tasksStreak: '/tasks/streak/:user_id',
     // R6a: GET ?tz= -> {status, data: dashboard.fields.today}; RD-5a adds leftToday
@@ -815,7 +822,9 @@ export const API_CONTRACT = {
    * email). An existing account with an unconfirmed matching email is 409
    * messages.emailInUse (sign in with the password, then connect in
    * Settings). `hasPassword` is false for an account made this way until a
-   * password reset; such an account cannot remove its last connection.
+   * password reset (Settings sends the reset email for it); such an account
+   * cannot remove its last connection, and deletes itself by signing in with
+   * a connected provider again (routes.accountDeleteSocial*).
    */
   social: {
     providers: ['google', 'discord'],
@@ -840,8 +849,10 @@ export const API_CONTRACT = {
       linked: 'Connected.',
       unlinked: 'Disconnected.',
       lastSignIn:
-        'This is your only way to sign in. Set a password first (Forgot password on the sign-in page), then disconnect it.',
+        'This is your only way to sign in. Set a password first (Settings, Password), then disconnect it.',
       wrongAccount: 'This sign-in was started by another account.',
+      wrongIdentity:
+        "That isn't the account connected to this Get It Done account.",
     },
     fields: {
       providers: ['providers'],
