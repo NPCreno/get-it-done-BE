@@ -179,7 +179,7 @@ export const deleteProject = defineTool({
   name: 'delete_project',
   title: 'Delete a project',
   description:
-    'Deletes one of your projects and its tasks (a soft delete: they disappear from lists and can be restored by support).',
+    'Deletes one of your projects and its tasks. They go to your Trash on the website for 30 days (restore there), then are removed for good.',
   input: z.object({ project_id: projectId }).strict(),
   output: z.object({ project_id: z.string(), deleted: z.literal(true) }),
   annotations: {

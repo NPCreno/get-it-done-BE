@@ -24,6 +24,7 @@ export type ProjectStatus = (typeof API_CONTRACT.projects.statuses)[number];
  */
 @Entity()
 @Index('IDX_project_user_status', ['user_id', 'status'])
+@Index('IDX_project_trash', ['trash_id'])
 @Check('CHK_project_status', `"status" IN ('active', 'finished', 'archived')`)
 export class ProjectEntity {
   @PrimaryGeneratedColumn()
@@ -61,6 +62,10 @@ export class ProjectEntity {
 
   @DeleteDateColumn({ type: 'timestamp', nullable: true })
   deletedAt!: Date;
+
+  /** FEAT-21a: the trash entry this row was deleted with. Hidden from reads. */
+  @Column({ type: 'uuid', nullable: true, select: false })
+  trash_id!: string | null;
 
   @ManyToOne(() => UserEntity, (user) => user.projects, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'user_id', referencedColumnName: 'user_id' })

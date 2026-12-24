@@ -149,7 +149,11 @@
     "uploadCreate": "/uploads",
     "uploadDelete": "/uploads/:id",
     "uploadsReferenced": "/internal/uploads/referenced",
-    "search": "/search"
+    "search": "/search",
+    "trashList": "/trash",
+    "trashRestore": "/trash/:id/restore",
+    "trashDelete": "/trash/:id",
+    "trashPurge": "/internal/trash/purge"
   },
   "dashboard": {
     "monthPattern": "^\\d{4}-(0[1-9]|1[0-2])$",
@@ -1134,6 +1138,42 @@
       "created": [
         "id",
         "createdAt"
+      ]
+    }
+  },
+  "trash": {
+    "days": 30,
+    "kinds": [
+      "task",
+      "series",
+      "project"
+    ],
+    "listMax": 200,
+    "messages": {
+      "notFound": "That item is no longer in the trash.",
+      "restored": "Restored.",
+      "deleted": "Deleted for good.",
+      "parentInTrash": "Its project is in the trash. Restore the project first.",
+      "seriesInTrash": "Its repeating task is in the trash. Restore the repeating task first."
+    },
+    "fields": {
+      "item": [
+        "id",
+        "kind",
+        "title",
+        "trashedAt",
+        "purgeAt",
+        "project_id",
+        "project_title",
+        "due_date",
+        "count"
+      ],
+      "restored": [
+        "id",
+        "kind",
+        "project_id",
+        "task_id",
+        "template_id"
       ]
     }
   },

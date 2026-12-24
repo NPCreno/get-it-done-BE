@@ -222,13 +222,17 @@ export class TaskController {
   async softDeleteOne(
     @Param('task_id') task_id: string,
     @AuthUserId() userId: string,
+    @Query('skip') skip?: string,
   ): Promise<{
     status: string;
     message: string;
-    data?: TaskInstanceEntity | null;
+    data?: (TaskInstanceEntity & { trash_id: string | null }) | null;
     error?: any;
   }> {
-    return this.taskService.softDeleteOne(task_id, userId);
+    // FEAT-21a: ?skip=true (a missed repeating day) keeps it out of the trash.
+    return this.taskService.softDeleteOne(task_id, userId, {
+      skip: skip === 'true',
+    });
   }
 
   /** SUB-01: rename a subtask. */
@@ -276,6 +280,7 @@ export class TaskController {
     data?: {
       deletedInstances: TaskInstanceEntity[];
       deletedTemplate: TaskTemplateEntity | null;
+      trash_id: string;
     } | null;
     error?: any;
   }> {

@@ -163,6 +163,7 @@ export class ProjectsController {
   ): Promise<{
     status: string;
     message: string;
+    data?: { project_id: string; trash_id: string };
     error?: any;
   }> {
     return this.projectsService.softDeleteOne(project_id, userId);

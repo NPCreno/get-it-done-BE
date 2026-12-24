@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { TaskInstanceEntity } from './models/taskInstance.entity';
 import { TaskTemplateEntity } from './models/taskTemplate.entity';
 import {
@@ -15,6 +15,7 @@ import {
 } from './task-access.service';
 import { TaskAssignService } from './task-assign.service';
 import { lockBoards } from './board-lock';
+import { TrashService } from 'src/trash/trash.service';
 
 @Injectable()
 export class TaskRecurrenceService {
@@ -24,6 +25,7 @@ export class TaskRecurrenceService {
     @InjectRepository(TaskInstanceEntity)
     private readonly taskInstanceRepository: Repository<TaskInstanceEntity>,
     private readonly assign: TaskAssignService,
+    private readonly trash: TrashService,
   ) {}
 
   async deleteRecurringTasks(
@@ -36,6 +38,7 @@ export class TaskRecurrenceService {
     data?: {
       deletedInstances: TaskInstanceEntity[];
       deletedTemplate: TaskTemplateEntity | null;
+      trash_id: string;
     } | null;
     error?: any;
   }> {
@@ -49,7 +52,7 @@ export class TaskRecurrenceService {
       // Get the template with required fields in a single query
       const template = await queryRunner.manager.findOne(TaskTemplateEntity, {
         where: { taskTemplate_id },
-        select: ['id', 'taskTemplate_id', 'user_id', 'project_id'],
+        select: ['id', 'taskTemplate_id', 'user_id', 'project_id', 'title'],
       });
 
       if (!template) {
@@ -107,54 +110,23 @@ export class TaskRecurrenceService {
         `Found ${allTasks.length} total tasks for template ${taskTemplate_id}`,
       );
 
-      let deletedInstances: TaskInstanceEntity[] = [];
-
-      if (includeCompleted) {
-        // Delete all instances - template deletion with SET NULL will handle this automatically
-        deletedInstances = allTasks;
-        this.logger.debug(
-          `Will delete all ${allTasks.length} tasks along with template`,
-        );
-      } else {
-        // Only delete non-completed tasks manually
-        const tasksToDelete = allTasks.filter(
-          (task) => task.status !== 'Complete',
-        );
-        const tasksToKeep = allTasks.filter(
-          (task) => task.status === 'Complete',
-        );
-
-        this.logger.debug(
-          `Will delete ${tasksToDelete.length} non-completed tasks, keeping ${tasksToKeep.length} completed tasks`,
-        );
-
-        if (tasksToDelete.length > 0) {
-          // Delete non-completed tasks first
-          await queryRunner.manager.delete(TaskInstanceEntity, {
-            id: In(tasksToDelete.map((t) => t.id)),
-          });
-          this.logger.debug(
-            `Successfully deleted ${tasksToDelete.length} non-completed tasks`,
-          );
-        }
-
-        deletedInstances = tasksToDelete;
-      }
-
-      // Delete the template
-      // With SET NULL constraint:
-      // - If includeCompleted=true: remaining instances (if any) will have template set to null
-      // - If includeCompleted=false: completed tasks will have template set to null and become standalone
-      const deleteResult = await queryRunner.manager.delete(
-        TaskTemplateEntity,
-        { taskTemplate_id },
+      // FEAT-21a: the series goes to the caller's trash. Its open copies (and
+      // with includeCompleted the done ones too) go with the template; done
+      // copies that stay become standalone, as the old hard delete left them.
+      const deletedInstances = includeCompleted
+        ? allTasks
+        : allTasks.filter((task) => task.status !== 'Complete');
+      const kept = allTasks.filter((t) => !deletedInstances.includes(t));
+      const trashId = await this.trash.trashSeries(
+        queryRunner.manager,
+        template,
+        deletedInstances.map((t) => t.id),
+        kept.map((t) => t.id),
+        tokenUserId,
       );
-
-      if (deleteResult.affected === 0) {
-        throw new Error(`Failed to delete template ${taskTemplate_id}`);
-      }
-
-      this.logger.debug(`Successfully deleted template ${taskTemplate_id}`);
+      this.logger.debug(
+        `Moved template ${taskTemplate_id} and ${deletedInstances.length} tasks to the trash`,
+      );
 
       // Commit the transaction
       await queryRunner.commitTransaction();
@@ -167,6 +139,7 @@ export class TaskRecurrenceService {
         data: {
           deletedInstances,
           deletedTemplate: template,
+          trash_id: trashId,
         },
       };
     } catch (error: any) {

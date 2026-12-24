@@ -22,6 +22,7 @@ import {
 import { TaskAssignService } from './task-assign.service';
 import { TaskFieldEdits, TaskPositionService } from './task-position.service';
 import { NotificationsEntity } from 'src/notifications/models/notifications.entity';
+import { TrashService } from 'src/trash/trash.service';
 
 @Injectable()
 export class TaskService {
@@ -36,6 +37,7 @@ export class TaskService {
     private readonly access: TaskAccessService,
     private readonly assign: TaskAssignService,
     private readonly positions: TaskPositionService,
+    private readonly trash: TrashService,
   ) {}
 
   async createBulkTasks(
@@ -295,20 +297,29 @@ export class TaskService {
     }
   }
 
+  /**
+   * FEAT-21a: moves the task to the caller's trash (`data.trash_id`, for an
+   * Undo). `skip` (a missed repeating day) hides it without a trash entry.
+   */
   async softDeleteOne(
     task_id: string,
     tokenUserId: string,
+    opts: { skip?: boolean } = {},
   ): Promise<{
     status: string;
     message: string;
-    data?: TaskInstanceEntity | null;
+    data?: (TaskInstanceEntity & { trash_id: string | null }) | null;
     error?: any;
   }> {
     try {
       // FEAT-09a D1: the project owner or the task's creator (403 otherwise).
       const task = await this.access.assertCanUseTask(task_id, tokenUserId);
       TaskAccessService.assertCanDelete(task);
-      await this.taskInstanceRepository.softDelete({ task_id });
+      const trashId = opts.skip
+        ? (await this.taskInstanceRepository.softDelete({ task_id }), null)
+        : await this.taskInstanceRepository.manager.transaction((m) =>
+            this.trash.trashTask(m, task, tokenUserId),
+          );
       this.assign.tasksChanged(task.project_id, tokenUserId);
 
       const deletedTask = await this.taskInstanceRepository.findOne({
@@ -319,7 +330,7 @@ export class TaskService {
       return {
         status: 'success',
         message: 'Task deleted successfully',
-        data: deletedTask,
+        data: deletedTask && { ...deletedTask, trash_id: trashId },
       };
     } catch (error: any) {
       rethrowAccess(error);

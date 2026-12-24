@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { TrashModule } from 'src/trash/trash.module';
 import { ProjectsController } from './projects.controller';
 import { ProjectsService } from './projects.service';
 import { ProjectOverviewService } from './project-overview.service';
@@ -24,6 +25,7 @@ import { BoardFiltersService } from './board-filters.service';
       BoardFilterEntity,
     ]),
     AuthModule,
+    TrashModule,
     TaskModule,
   ],
   providers: [ProjectsService, ProjectOverviewService, BoardFiltersService],
