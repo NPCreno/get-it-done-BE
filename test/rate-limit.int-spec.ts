@@ -211,6 +211,16 @@ describe('rate limiting and helmet (SEC-09)', () => {
     );
   });
 
+  it('UX-01: the site origin may read Retry-After (CORS expose)', async () => {
+    const r = await request(server(app))
+      .get('/')
+      .set('Origin', 'http://localhost:3000');
+    expect(r.headers['access-control-allow-origin']).toBe(
+      'http://localhost:3000',
+    );
+    expect(r.headers['access-control-expose-headers']).toBe('Retry-After');
+  });
+
   it('T8: helmet headers on 200, 401, 429 and the CORS preflight', async () => {
     const ok = await request(server(app)).get('/');
     const unauth = await request(server(app)).get('/api/user/getAll');

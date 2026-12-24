@@ -70,12 +70,15 @@ export function configureApp(app: INestApplication): void {
       cb: (err: Error | null, allow?: boolean) => void,
     ) => cb(null, isSiteOrigin(origin)),
     credentials: true,
+    // UX-01: the site reads a 429's Retry-After to say how long to wait.
+    exposedHeaders: ['Retry-After'],
   };
   const publicCors: CorsOptions = {
     origin: '*',
     credentials: false,
     methods: ['GET', 'POST', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'MCP-Protocol-Version'],
+    exposedHeaders: ['Retry-After'],
     maxAge: 600,
   };
   app.enableCors(
