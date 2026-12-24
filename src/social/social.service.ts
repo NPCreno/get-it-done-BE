@@ -6,6 +6,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
@@ -18,6 +19,7 @@ import { newId } from 'src/common/ids';
 import { UserEntity } from 'src/user/models/user.entity';
 import { UserService } from 'src/user/user.service';
 import { AccountService } from 'src/user/account.service';
+import { EmailVerificationService } from 'src/user/email-verification.service';
 import { RESET_BCRYPT_COST } from 'src/user/password-reset-steps';
 import { insertScheduled } from 'src/notifications/schedule/notification-insert';
 import {
@@ -48,6 +50,13 @@ import { SocialMode, SocialStateService } from './social-state.service';
 const S = API_CONTRACT.social;
 const M = S.messages;
 const USERNAME_TRIES = 6;
+
+/**
+ * FEAT-04c: providers whose email we may make a new, unconfirmed account
+ * with although they don't confirm it (Facebook sends no such flag). Such
+ * an email still never connects to an existing account.
+ */
+const UNCONFIRMED_SIGNUP: ReadonlySet<SocialProvider> = new Set(['facebook']);
 
 export type SignInOutcome = 'signedIn' | 'linked' | 'created';
 
@@ -98,10 +107,10 @@ class EmailInUse extends Error {}
 class IdentityTaken extends Error {}
 
 /**
- * FEAT-04a/04d: sign in with Google or Discord, and connect or disconnect
- * them in Settings. The provider proves a `subject` (its user id); the
- * email is used once, to match an existing account whose email is
- * confirmed (never an unconfirmed one: someone could have signed up with
+ * FEAT-04a/04d: sign in with Google or Discord (FEAT-04c: Facebook), and
+ * connect or disconnect them in Settings. The provider proves a `subject`
+ * (its user id); the email is used once, to match an existing account whose
+ * email is confirmed (never an unconfirmed one: someone could have signed up with
  * another person's address). Logs carry the provider, the outcome and the
  * user id only; never a code, token, verifier, email or name.
  */
@@ -117,6 +126,7 @@ export class SocialService {
     private readonly account: AccountService,
     private readonly states: SocialStateService,
     private readonly events: EventEmitter2,
+    @Optional() private readonly verification?: EmailVerificationService,
   ) {}
 
   /** Overridable clock for notifications. */
@@ -195,6 +205,7 @@ export class SocialService {
       userId: string;
       outcome: SignInOutcome;
       inserted: NotificationsEntity[];
+      unconfirmed?: boolean;
     } | null = null;
     // A parallel sign-up can take the username between our check and the
     // insert: try again with new candidates.
@@ -216,6 +227,9 @@ export class SocialService {
     }
     if (!result) throw new ConflictException(M.stateInvalid);
     this.emit(result.userId, result.inserted);
+    // FEAT-04c: an account made with an email nobody confirmed gets the
+    // FEAT-13 confirmation link, like a signup.
+    if (result.unconfirmed) this.verification?.sendForNewAccount(result.userId);
 
     const entity = await this.users.findOne({
       where: { user_id: result.userId },
@@ -243,6 +257,7 @@ export class SocialService {
     userId: string;
     outcome: SignInOutcome;
     inserted: NotificationsEntity[];
+    unconfirmed?: boolean;
   }> {
     const known: { user_id: string; live: boolean }[] = await m.query(
       `SELECT ui."user_id", (u."deletedAt" IS NULL) AS "live"
@@ -262,7 +277,11 @@ export class SocialService {
       return { userId: known[0].user_id, outcome: 'signedIn', inserted: [] };
     }
 
-    if (!p.email || !p.emailVerified)
+    if (!p.email)
+      throw new BadRequestException(
+        UNCONFIRMED_SIGNUP.has(provider) ? M.emailMissing : M.emailUnverified,
+      );
+    if (!p.emailVerified && !UNCONFIRMED_SIGNUP.has(provider))
       throw new BadRequestException(M.emailUnverified);
 
     const sameEmail: {
@@ -277,7 +296,8 @@ export class SocialService {
     );
     if (sameEmail.length > 0) {
       const u = sameEmail[0];
-      if (!u.live || !u.verified) throw new EmailInUse();
+      // An email the provider didn't confirm never connects an account.
+      if (!p.emailVerified || !u.live || !u.verified) throw new EmailInUse();
       const taken: unknown[] = await m.query(
         `SELECT 1 FROM "user_identities" WHERE "user_id" = $1 AND "provider" = $2`,
         [u.user_id, provider],
@@ -290,10 +310,19 @@ export class SocialService {
 
     const userId = await this.createAccount(m, p);
     await this.insertIdentity(m, userId, provider, p, false);
-    return { userId, outcome: 'created', inserted: [] };
+    return {
+      userId,
+      outcome: 'created',
+      inserted: [],
+      unconfirmed: !p.emailVerified,
+    };
   }
 
-  /** A new account: confirmed email, no usable password (hasPassword false). */
+  /**
+   * A new account with no usable password (hasPassword false). The email is
+   * confirmed when the provider confirmed it; else (FEAT-04c Facebook) it
+   * starts unconfirmed.
+   */
   private async createAccount(
     m: EntityManager,
     p: SocialProfile,
@@ -318,8 +347,16 @@ export class SocialService {
       `INSERT INTO "users"
          ("user_id", "fullname", "username", "email", "password", "tier",
           "role", "status", "emailVerifiedAt", "hasPassword")
-       VALUES ($1, $2, $3, $4, $5, 'free', 'standard', 'active', now(), false)`,
-      [userId, fullnameFor(p.name, username), username, p.email, hash],
+       VALUES ($1, $2, $3, $4, $5, 'free', 'standard', 'active',
+               CASE WHEN $6::boolean THEN now() END, false)`,
+      [
+        userId,
+        fullnameFor(p.name, username),
+        username,
+        p.email,
+        hash,
+        p.emailVerified,
+      ],
     );
     return userId;
   }

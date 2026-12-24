@@ -15,7 +15,7 @@ One line per source file. Paths are relative to the repo root.
 - `social.controller.ts` — `SocialAuthController` (`api/auth/social`: providers, start, callback) and `IdentitiesController` (`api/users/me/identities`: list, start, callback, remove)
 - `social.service.ts` — `SocialService`: sign in / connect by confirmed email / new account, Settings connect and disconnect, notifications
 - `social-state.service.ts` — `SocialStateService`: pending sign-ins in memory (once, 10 minutes)
-- `social-providers.ts` — Google and Discord: env credentials, consent URL, PKCE, code exchange + profile (`fetchProfile`), profile normalizers, username helpers; `social-providers.spec.ts`
+- `social-providers.ts` — Google, Discord and Facebook (FEAT-04c, GET token exchange, `appsecret_proof`): env credentials, consent URL, PKCE, code exchange + profile (`fetchProfile`), profile normalizers, username helpers; `social-providers.spec.ts`
 - `provider-param.pipe.ts` — `:provider` in `API_CONTRACT.social.providers` or 404
 - `dto/social.dto.ts` — `SocialStartDto`, `SocialCallbackDto`
 - `models/user-identity.entity.ts` — `UserIdentityEntity` (`user_identities`)

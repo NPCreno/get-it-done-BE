@@ -27,6 +27,7 @@ import {
 import type { NotificationsEntity } from 'src/notifications/models/notifications.entity';
 import { normalizeEmail } from './identifier';
 import { applyPasswordReset } from './password-reset-steps';
+import { insertScheduled } from 'src/notifications/schedule/notification-insert';
 
 const PR = API_CONTRACT.passwordReset;
 export const RESET_REQUESTED = PR.messages.requested;
@@ -48,6 +49,26 @@ export function passwordResetByEmailNotification(
     message: 'Your password was reset with an email link.',
     actionTarget: SETTINGS_LINK,
     dedupeKey: `info:password-reset-email:${tokenId}`,
+    createdAt: at,
+  };
+}
+
+/**
+ * FEAT-04c: the email reset link was used on an account whose email nobody
+ * had confirmed, so its outside sign-ins (Google, Discord, Facebook) were
+ * disconnected: the inbox owner takes the account back.
+ */
+export function signInsDisconnectedNotification(
+  tokenId: string,
+  at: Date,
+): ScheduledNotification {
+  return {
+    type: 'info',
+    title: 'Sign-ins disconnected',
+    message:
+      'Your password was reset with an email link, so the sign-in options connected to your account were disconnected. You can connect them again in Settings.',
+    actionTarget: SETTINGS_LINK,
+    dedupeKey: `info:signins-disconnected:${tokenId}`,
     createdAt: at,
   };
 }
@@ -222,6 +243,23 @@ export class PasswordResetService implements OnModuleDestroy {
       newPassword,
       passwordResetByEmailNotification(id, now),
     );
+    // FEAT-04c: on an account whose email was never confirmed, an outside
+    // sign-in may belong to someone who used this address without owning
+    // it. The link proves the inbox, so those sign-ins are disconnected.
+    const cut: unknown[] = await m.query(
+      `DELETE FROM "user_identities" ui
+        USING "users" u
+        WHERE u."user_id" = ui."user_id" AND ui."user_id" = $1
+          AND u."emailVerifiedAt" IS NULL
+        RETURNING ui."id"`,
+      [userId],
+    );
+    if (cut.length > 0)
+      inserted.push(
+        ...(await insertScheduled(m, userId, [
+          signInsDisconnectedNotification(id, now),
+        ])),
+      );
     return { userId, inserted };
   }
 

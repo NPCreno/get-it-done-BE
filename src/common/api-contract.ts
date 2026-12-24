@@ -825,14 +825,20 @@ export const API_CONTRACT = {
    * password reset (Settings sends the reset email for it); such an account
    * cannot remove its last connection, and deletes itself by signing in with
    * a connected provider again (routes.accountDeleteSocial*).
+   * FEAT-04c Facebook: Facebook confirms no email for us, so a Facebook
+   * email never connects to an existing account (409 messages.emailInUse);
+   * a new account made with it starts unconfirmed (the FEAT-13 banner and
+   * link), and no email at all is 400 messages.emailMissing. An email reset
+   * link used on an unconfirmed account disconnects its outside sign-ins
+   * (whoever owns the inbox takes the account back).
    */
   social: {
-    providers: ['google', 'discord'],
+    providers: ['google', 'discord', 'facebook'],
     callbackPath: '/auth/callback',
     stateMinutes: 10,
     stateMax: 64,
     codeMax: 2048,
-    labels: { google: 'Google', discord: 'Discord' },
+    labels: { google: 'Google', discord: 'Discord', facebook: 'Facebook' },
     messages: {
       unknownProvider: "That sign-in option isn't available.",
       stateInvalid: 'This sign-in has expired. Please try again.',
@@ -840,6 +846,8 @@ export const API_CONTRACT = {
         "We couldn't reach the sign-in service. Please try again.",
       emailUnverified:
         "That account has no confirmed email, so we can't make a Get It Done account with it.",
+      emailMissing:
+        "That account didn't share an email, so we can't make a Get It Done account with it. Sign up with your email, then connect it in Settings.",
       emailInUse:
         'An account already uses this email. Sign in with your password, then connect this sign-in option in Settings.',
       identityTaken:

@@ -292,10 +292,12 @@ export function validateEnv(raw: NodeJS.ProcessEnv): EnvResult {
       err('BREVO_SANDBOX', 'must be exactly "true" or "false"');
   }
 
-  // FEAT-04a: sign in with Google / Discord, optional. Both halves or neither.
+  // FEAT-04a/04c: sign in with Google / Discord / Facebook, optional. Both
+  // halves or neither.
   for (const [label, id, secret] of [
     ['Google', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
     ['Discord', 'DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET'],
+    ['Facebook', 'FACEBOOK_CLIENT_ID', 'FACEBOOK_CLIENT_SECRET'],
   ] as const) {
     const hasId = (raw[id]?.trim() ?? '') !== '';
     const hasSecret = (raw[secret]?.trim() ?? '') !== '';
