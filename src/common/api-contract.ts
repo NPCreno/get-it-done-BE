@@ -174,6 +174,8 @@ export const API_CONTRACT = {
     // -> {status, data: {referenced: string[]}}, the ones a record still uses.
     // Only the FE server (X-Internal-Secret, no user token): its daily sweep
     uploadsReferenced: '/internal/uploads/referenced',
+    // FEAT-20a: GET ?q=&limit= -> {status, data: search.fields.result}
+    search: '/search',
   },
   /**
    * Dashboard (R6a, board 18). Completion time is `completedAt`; days are
@@ -232,6 +234,45 @@ export const API_CONTRACT = {
       previous: ['month', 'total'],
       project: ['project_id', 'name', 'count'],
       award: ['key', 'label', 'earnedAt'],
+    },
+  },
+  /**
+   * Global search (FEAT-20a). `q` is trimmed and inner whitespace collapsed;
+   * shorter than queryMin answers empty lists, longer than queryMax is 400
+   * messages.queryTooLong. Words (at most queryWordsMax) must all appear in
+   * the title or description, case-insensitive, as plain substrings.
+   * `limit` (default limitDefault) caps each list. Tasks: every live task the
+   * viewer may see (FEAT-09a access), in a live project or none; a repeating
+   * series is one row (its next open occurrence, else its latest). Projects:
+   * live projects the viewer owns or is a member of, any status; shared =
+   * the viewer is a member, not the owner. Both lists: title equal, then
+   * title starts with, then title contains, then description only; open
+   * before done (tasks) and active before finished/archived (projects).
+   */
+  search: {
+    queryMin: 2,
+    queryMax: 100,
+    queryWordsMax: 5,
+    limitDefault: 8,
+    limitMax: 20,
+    messages: {
+      queryTooLong: 'q must be at most 100 characters.',
+      badLimit: 'limit must be a whole number from 1 to 20.',
+    },
+    fields: {
+      result: ['query', 'tasks', 'projects'],
+      task: [
+        'task_id',
+        'title',
+        'status',
+        'priority',
+        'due_date',
+        'project_id',
+        'project_title',
+        'project_color',
+        'template_id',
+      ],
+      project: ['project_id', 'title', 'color', 'status', 'shared'],
     },
   },
   /**

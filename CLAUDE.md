@@ -11,7 +11,7 @@ Render, a free Node web service (not Docker), auto-deploys `master`. Build: `npm
 - `task_instance_entity.id` is `uuid` (as production has it). Nothing joins on it; everything uses `task_id`. A local database built before OPS-04 has an integer `id`: synchronize recreates it as uuid on the next start, or drop it and restore a fresh dump (`pnpm db:restore`)
 
 ## Architecture
-- 12 modules: AppModule, AuthModule, UserModule, ProjectsModule, TaskModule, NotificationsModule, ChatModule, TokensModule, OAuthModule, McpModule, FocusModule, MailModule (FEAT-02a, imported by UserModule)
+- 12 modules: AppModule, AuthModule, UserModule, ProjectsModule, TaskModule, NotificationsModule, ChatModule, TokensModule, OAuthModule, McpModule, FocusModule, MailModule (FEAT-02a, imported by UserModule); also BulletinModule and FEAT-20a SearchModule
 - 1 guard: `AuthorizeGuard` (Bearer JWT checked with `JwtService.verifyAsync`). This is the security boundary
 - 1 pipe: `StatusValidationPipe` (allows `Pending`, `Complete`, `Overdue`)
 - Event-driven notifications through `@nestjs/event-emitter` (`task.completed`)
@@ -31,6 +31,7 @@ Render, a free Node web service (not Docker), auto-deploys `master`. Build: `npm
 - `tokens` — FEAT-07a personal access tokens (`/api/tokens`, website JWT): list, create, revoke; `verify`/`touch` for the MCP verifier
 - `oauth` — FEAT-07c OAuth for MCP connectors: metadata, DCR, consent API (website JWT), token (PKCE, rotating refresh tokens), revoke, connected apps, daily cleanup
 - `mcp` — FEAT-07a MCP server: 23 tools over the same services as the REST routes (FEAT-07e adds `list_project_members` and `assign_task`; assigning, also `create_task`'s `assignee`, goes through `TaskAssignService.setAssignee`)
+- `search` — FEAT-20a `GET /api/search?q=&limit=`: the viewer's tasks (FEAT-09a access, a repeating series once) and projects (owned or shared) by title and description words; see `FEATURE_MAP.md`
 - `chat` — FEAT-05: project sharing by username (`project_members`), project chat messages (`chat_messages`), WebSocket rooms; FEAT-08a unread counts (`chat_reads`) with a `chat` event on the notifications SSE stream
 
 ## Key files
@@ -236,12 +237,13 @@ Optional `MCP_ALLOWED_ORIGINS` (FEAT-07a): comma-separated origins allowed to ca
 OAuth issuer (FEAT-07c): Render's automatic `RENDER_EXTERNAL_URL` (no setting to add), else optional `PUBLIC_API_URL` (an origin only, else boot fails), else `http://localhost:<PORT>`. Production with neither only warns.
 `NODE_ENV`, `FRONTEND_URL_ALLOW_LOCAL`, `MCP_ALLOWED_ORIGINS`, `BREVO_API_KEY`, `MAIL_FROM_EMAIL`, `MAIL_FROM_NAME`, `BREVO_SANDBOX`, `PUBLIC_API_URL` (`RENDER_EXTERNAL_URL` from Render), `DATABASE_URL`, `DATABASE_SYNCHRONIZE`, `JWT_SECRET`, `JWT_ACCESS_EXPIRATION`, `JWT_REFRESH_SECRET`, `JWT_REFRESH_EXPIRATION`, `JWT_REFRESH_EXPIRATION_SHORT`, `REFRESH_REUSE_GRACE_SECONDS`, `INTERNAL_API_SECRET`, `FRONTEND_URL`, `PORT`
 
-## API endpoints (74)
+## API endpoints (75)
 - `GET /` — health check (1)
 - `/api/auth` — `POST refresh`, `POST logout`, FEAT-12a `POST recover` (public), FEAT-02a `GET password-reset`, `POST password-reset/request`, `POST password-reset/confirm` (public), FEAT-13a `POST verify-email` (public) (7)
 - `/api/user` — create, loginEmail, loginUsername, get/:id, getAll, delete :id, :id/hard, update/:user_id (8)
 - `/api/projects` — getAll, getAll/:user_id, :project_id (get, patch, delete), create, :project_id/hard, R3a `overview` and `:project_id/summary`, FEAT-15a `:project_id/filters` (GET, PUT) (11)
 - `/api/focus-sessions` — R3a `POST` (1)
+- `/api/search` — FEAT-20a `GET ?q=&limit=` (`{query, tasks, projects}`, `API_CONTRACT.search`) (1)
 - `/api/review` — RD-5a `GET month/:user_id?month=YYYY-MM&tz=` (month in review: R6a's month view + `daysInMonth`, `longestRun`, `previous`, `projects`, `awards`) (1)
 - `/api/users/me` — R4a `GET preferences`, `PATCH preferences` (RD-5a adds `monthReviewSeen`), `POST password`, `POST delete`, FEAT-12a `GET recovery-codes`, `POST recovery-codes`, FEAT-13a `GET email-verification`, `POST email-verification/resend` (8)
 - `/api/tasks` — 22 endpoints (FEAT-09a adds `PATCH :task_id/assignee`, R6a `GET today/:user_id` and `GET month/:user_id`, FEAT-15a `PATCH :task_id/position`), see `FEATURE_MAP.md`

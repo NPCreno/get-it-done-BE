@@ -21,6 +21,7 @@ import {
   InternalUploadsController,
   UploadsController,
 } from '../bulletin/bulletin.controller';
+import { SearchController } from '../search/search.controller';
 import { API_CONTRACT } from './api-contract';
 
 /**
@@ -53,7 +54,8 @@ type Ctl =
   | typeof VerifyEmailController
   | typeof DashboardLayoutController
   | typeof UploadsController
-  | typeof InternalUploadsController;
+  | typeof InternalUploadsController
+  | typeof SearchController;
 
 function routeOf(controller: Ctl, method: string) {
   const handler = Object.getOwnPropertyDescriptor(controller.prototype, method)
@@ -146,6 +148,7 @@ describe('API_CONTRACT.routes', () => {
       'referenced',
       RequestMethod.POST,
     ],
+    ['search', SearchController, 'search', RequestMethod.GET],
     [
       'accountPreferences',
       AccountController,
