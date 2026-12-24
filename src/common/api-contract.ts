@@ -133,6 +133,17 @@ export const API_CONTRACT = {
     // passwordReset.fields.confirmBody -> 200 {status, data: {}}; every
     // failure 400 messages.confirmFailed
     authPasswordResetConfirm: '/auth/password-reset/confirm',
+    // FEAT-13a: GET (website JWT) -> {status, data: emailVerification.fields.status}
+    accountEmailVerification: '/users/me/email-verification',
+    // FEAT-13a: POST (website JWT, no body) -> 202 {status, message:
+    // messages.sent | messages.alreadyVerified, data:
+    // emailVerification.fields.resent}; 429 messages.capped + Retry-After at
+    // the hourly cap; 503 messages.unavailable when email is off
+    accountEmailVerificationResend: '/users/me/email-verification/resend',
+    // FEAT-13a: public, through the FE server route (attested IP). POST
+    // emailVerification.fields.confirmBody -> 200 {status, data:
+    // emailVerification.fields.confirmed}; every failure 400 messages.confirmFailed
+    authVerifyEmail: '/auth/verify-email',
     // R6a: GET ?tz= -> {status, message, data: dashboard.fields.streak}
     tasksStreak: '/tasks/streak/:user_id',
     // R6a: GET ?tz= -> {status, data: dashboard.fields.today}; RD-5a adds leftToday
@@ -717,6 +728,33 @@ export const API_CONTRACT = {
    * client. A success sets the password, ends every session and adds a
    * notification.
    */
+  /**
+   * FEAT-13a: email verification. A link (FRONTEND_URL + linkPath +
+   * '#token=...') is sent on signup and on resend; it works once for
+   * linkHours, and a newer link ends the older ones. requestsPerHour counts
+   * every link made for the account (signup included). Unverified accounts
+   * are not blocked: the FE shows a banner.
+   */
+  emailVerification: {
+    linkHours: 24,
+    requestsPerHour: 3,
+    tokenMax: 64,
+    linkPath: '/verify-email',
+    messages: {
+      sent: 'A new confirmation link is on its way. Check your inbox.',
+      alreadyVerified: 'Your email is already confirmed.',
+      capped: "You've asked for 3 links this hour. Try again later.",
+      unavailable: "Email confirmation isn't available right now.",
+      confirmFailed:
+        'This confirmation link is invalid or has expired. Sign in and ask for a new one.',
+    },
+    fields: {
+      status: ['verified', 'emailEnabled'],
+      confirmBody: ['token'],
+      confirmed: ['alreadyVerified'],
+      resent: ['alreadyVerified'],
+    },
+  },
   passwordReset: {
     linkMinutes: 30,
     requestsPerHour: 3,

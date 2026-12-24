@@ -1,0 +1,12 @@
+Hi {{firstName}},
+
+Welcome to Get It Done. Confirm this is your email so we know it reaches you. The link works once and expires in {{expiresInHours}} hours. If you ask for another link, this one stops working.
+
+Confirm your email:
+{{verifyUrl}}
+
+If you didn't sign up for Get It Done, ignore this email.
+
+--
+Get It Done
+You're getting this because of your Get It Done account.

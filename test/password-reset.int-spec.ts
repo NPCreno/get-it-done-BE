@@ -14,6 +14,7 @@ import { bearer, signupAndLogin, TestUser } from './int-auth';
 import { queryDb } from './int-db';
 import { PasswordResetService } from '../src/user/password-reset.service';
 import { AuthMaintenanceService } from '../src/auth/auth-maintenance.service';
+import { EmailVerificationService } from '../src/user/email-verification.service';
 
 const q = (sql: string, params: unknown[] = []) =>
   queryDb(BASE_URL, API_TEST_DB, sql, params);
@@ -105,6 +106,11 @@ describe('password reset by email (FEAT-02a)', () => {
           logs.push(args.map(String).join(' '));
         });
     app = await createTestApp();
+    // FEAT-13a: signup queues a confirmation email; this suite counts reset
+    // emails only (email-verification.int-spec.ts covers that one).
+    jest
+      .spyOn(app.get(EmailVerificationService), 'sendForNewAccount')
+      .mockImplementation(() => undefined);
   }, 60000);
   afterAll(async () => {
     await app?.close();

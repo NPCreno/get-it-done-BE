@@ -50,6 +50,13 @@ export class AuthMaintenanceService {
     } catch (error: any) {
       this.logger.warn(`Reset link cleanup failed: ${error?.message}`);
     }
+    try {
+      const removed = await this.cleanupVerificationTokens();
+      if (removed)
+        this.logger.log(`Deleted ${removed} expired verification links`);
+    } catch (error: any) {
+      this.logger.warn(`Verification link cleanup failed: ${error?.message}`);
+    }
   }
 
   /** Returns how many rows were deleted. `now` is injectable for tests. */
@@ -60,5 +67,18 @@ export class AuthMaintenanceService {
       [cutoff.toISOString()],
     );
     return affected;
+  }
+
+  /**
+   * FEAT-13a: email-confirmation links that expired more than
+   * RESET_TOKEN_KEEP_DAYS ago. Returns how many rows were deleted.
+   */
+  async cleanupVerificationTokens(now = new Date()): Promise<number> {
+    const cutoff = new Date(now.getTime() - RESET_TOKEN_KEEP_DAYS * 86_400_000);
+    const [, affected]: [unknown, number] = await this.dataSource.query(
+      `DELETE FROM "email_verification_tokens" WHERE "expiresAt" < $1`,
+      [cutoff.toISOString()],
+    );
+    return affected ?? 0;
   }
 }

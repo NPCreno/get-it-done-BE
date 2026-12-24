@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { mailConfig } from './mail-config';
-import { passwordResetEmail } from './password-reset-email';
+import { EmailContent, passwordResetEmail } from './password-reset-email';
+import { verifyEmail } from './verify-email';
 
 export const BREVO_SEND_URL = 'https://api.brevo.com/v3/smtp/email';
 export const MAIL_TIMEOUT_MS = 10_000;
@@ -21,17 +22,48 @@ export class MailService {
   }
 
   /** Resolves true when Brevo accepted the message; never throws. */
-  async sendPasswordReset(
+  sendPasswordReset(to: string, name: string, link: string): Promise<boolean> {
+    return this.send(
+      to,
+      name,
+      () => passwordResetEmail(name, link),
+      'password-reset',
+      'reset',
+    );
+  }
+
+  /** FEAT-13a: the email-confirmation link. Never throws. */
+  sendEmailVerification(
     to: string,
     name: string,
     link: string,
   ): Promise<boolean> {
+    return this.send(
+      to,
+      name,
+      () => verifyEmail(name, link),
+      'email-verification',
+      'verify',
+    );
+  }
+
+  /**
+   * One POST to Brevo. `label` starts every log line (`reset email sent
+   * status= messageId=`); `tag` is Brevo's tag for the message.
+   */
+  private async send(
+    to: string,
+    name: string,
+    build: () => EmailContent,
+    tag: string,
+    label: string,
+  ): Promise<boolean> {
     const config = mailConfig();
     if (!config.enabled) {
-      this.logger.warn('reset email failed status=disabled');
+      this.logger.warn(`${label} email failed status=disabled`);
       return false;
     }
-    const content = passwordResetEmail(name, link);
+    const content = build();
     const headers: Record<string, string> = {
       'api-key': config.apiKey,
       accept: 'application/json',
@@ -44,7 +76,7 @@ export class MailService {
       subject: content.subject,
       htmlContent: content.htmlContent,
       textContent: content.textContent,
-      tags: ['password-reset'],
+      tags: [tag],
     });
 
     let res: Response;
@@ -57,20 +89,20 @@ export class MailService {
       });
     } catch (error) {
       // AbortSignal.timeout rejects with a DOMException named TimeoutError.
-      const name = (error as { name?: unknown } | null)?.name;
-      const timedOut = name === 'TimeoutError' || name === 'AbortError';
+      const errName = (error as { name?: unknown } | null)?.name;
+      const timedOut = errName === 'TimeoutError' || errName === 'AbortError';
       this.logger.warn(
-        `reset email failed status=${timedOut ? 'timeout' : 'network'}`,
+        `${label} email failed status=${timedOut ? 'timeout' : 'network'}`,
       );
       return false;
     }
     if (!res.ok) {
-      this.logger.warn(`reset email failed status=${res.status}`);
+      this.logger.warn(`${label} email failed status=${res.status}`);
       return false;
     }
     const messageId = await this.messageIdOf(res);
     this.logger.log(
-      `reset email sent status=${res.status} messageId=${messageId}`,
+      `${label} email sent status=${res.status} messageId=${messageId}`,
     );
     return true;
   }

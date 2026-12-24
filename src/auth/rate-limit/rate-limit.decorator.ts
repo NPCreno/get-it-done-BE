@@ -17,7 +17,9 @@ export type RateLimitGroup =
   | 'accountPassword'
   | 'recover'
   | 'resetRequest'
-  | 'resetConfirm';
+  | 'resetConfirm'
+  | 'verifyResend'
+  | 'verifyConfirm';
 
 /** The only way a route is rate limited: there is no global guard. */
 export const RateLimit = (group: RateLimitGroup) =>

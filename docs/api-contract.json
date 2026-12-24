@@ -125,6 +125,9 @@
     "authPasswordReset": "/auth/password-reset",
     "authPasswordResetRequest": "/auth/password-reset/request",
     "authPasswordResetConfirm": "/auth/password-reset/confirm",
+    "accountEmailVerification": "/users/me/email-verification",
+    "accountEmailVerificationResend": "/users/me/email-verification/resend",
+    "authVerifyEmail": "/auth/verify-email",
     "tasksStreak": "/tasks/streak/:user_id",
     "tasksToday": "/tasks/today/:user_id",
     "tasksMonth": "/tasks/month/:user_id",
@@ -994,6 +997,34 @@
       ],
       "recovered": [
         "remaining"
+      ]
+    }
+  },
+  "emailVerification": {
+    "linkHours": 24,
+    "requestsPerHour": 3,
+    "tokenMax": 64,
+    "linkPath": "/verify-email",
+    "messages": {
+      "sent": "A new confirmation link is on its way. Check your inbox.",
+      "alreadyVerified": "Your email is already confirmed.",
+      "capped": "You've asked for 3 links this hour. Try again later.",
+      "unavailable": "Email confirmation isn't available right now.",
+      "confirmFailed": "This confirmation link is invalid or has expired. Sign in and ask for a new one."
+    },
+    "fields": {
+      "status": [
+        "verified",
+        "emailEnabled"
+      ],
+      "confirmBody": [
+        "token"
+      ],
+      "confirmed": [
+        "alreadyVerified"
+      ],
+      "resent": [
+        "alreadyVerified"
       ]
     }
   },

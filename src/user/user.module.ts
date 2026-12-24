@@ -16,6 +16,12 @@ import { MailModule } from 'src/mail/mail.module';
 import { PasswordResetTokenEntity } from './models/password-reset-token.entity';
 import { PasswordResetService } from './password-reset.service';
 import { PasswordResetController } from './password-reset.controller';
+import { EmailVerificationTokenEntity } from './models/email-verification-token.entity';
+import { EmailVerificationService } from './email-verification.service';
+import {
+  AccountEmailVerificationController,
+  VerifyEmailController,
+} from './email-verification.controller';
 
 @Module({
   imports: [
@@ -23,6 +29,7 @@ import { PasswordResetController } from './password-reset.controller';
       UserEntity,
       RecoveryCodeEntity,
       PasswordResetTokenEntity,
+      EmailVerificationTokenEntity,
     ]),
     AuthModule,
     MailModule,
@@ -35,12 +42,15 @@ import { PasswordResetController } from './password-reset.controller';
     RecoverAttemptsService,
     RecoveryCodesService,
     PasswordResetService,
+    EmailVerificationService,
   ],
   controllers: [
     UserController,
     AccountController,
     RecoveryController,
     PasswordResetController,
+    AccountEmailVerificationController,
+    VerifyEmailController,
   ],
   exports: [UserService],
 })
