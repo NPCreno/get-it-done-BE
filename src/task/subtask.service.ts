@@ -251,4 +251,44 @@ export class SubTaskService {
       };
     }
   }
+  /**
+   * SUB-01: rename a subtask. Anyone who can use the parent task may rename
+   * it (the same people who may add one). A stranger gets the missing 404.
+   */
+  async renameSubTask(
+    taskSubInstance_id: string,
+    title: string,
+    userId: string,
+  ): Promise<{
+    status: 'success';
+    message: string;
+    data: { taskSubInstance_id: string; title: string };
+  }> {
+    const subTask = await this.taskSubInstanceRepository.findOne({
+      where: { taskSubInstance_id },
+      relations: ['instance'],
+      select: {
+        id: true,
+        taskSubInstance_id: true,
+        instance: { task_id: true },
+      },
+    });
+    const taskId = subTask?.instance?.task_id;
+    if (!subTask || !taskId) throw new NotFoundException(SUBTASK_NOT_FOUND);
+    const parent = await this.access
+      .assertCanUseTask(taskId, userId)
+      .catch(() => {
+        throw new NotFoundException(SUBTASK_NOT_FOUND);
+      });
+    await this.taskSubInstanceRepository.update(
+      { taskSubInstance_id },
+      { title },
+    );
+    this.assign.tasksChanged(parent.project_id, userId);
+    return {
+      status: 'success',
+      message: 'Subtask renamed',
+      data: { taskSubInstance_id, title },
+    };
+  }
 }

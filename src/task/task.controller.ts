@@ -29,6 +29,7 @@ import { AuthUserId } from 'src/auth/decorators/auth-user-id.decorator';
 import { ParseArrayPipe } from '@nestjs/common';
 import { TaskSubInstanceEntity } from './models/taskSubInstance.entity';
 import { CreateTaskSubInstanceDto } from './dto/create-task-subInstance-dto';
+import { RenameSubTaskDto } from './dto/rename-subtask-dto';
 import { SetAssigneeDto } from './dto/set-assignee-dto';
 import { MoveTaskDto } from './dto/move-task-dto';
 import { MovedTask, TaskPositionService } from './task-position.service';
@@ -228,6 +229,17 @@ export class TaskController {
     error?: any;
   }> {
     return this.taskService.softDeleteOne(task_id, userId);
+  }
+
+  /** SUB-01: rename a subtask. */
+  @UseGuards(AuthorizeGuard)
+  @Patch('/subTask/:subTask_id')
+  async renameSubTask(
+    @Param('subTask_id') subTask_id: string,
+    @Body() dto: RenameSubTaskDto,
+    @AuthUserId() userId: string,
+  ) {
+    return this.subTaskService.renameSubTask(subTask_id, dto.title, userId);
   }
 
   @UseGuards(AuthorizeGuard)
