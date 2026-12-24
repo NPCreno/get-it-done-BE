@@ -172,6 +172,30 @@ describe('shared tasks (FEAT-09a)', () => {
       .patch(`/api/tasks/update-subtask-status/${subId}/status/Complete`)
       .set(bearer(C));
     expect(st.body.status).toBe('success');
+    // SUB-01: any member renames; the title is trimmed; a stranger gets 404
+    const ren = await request(server())
+      .patch(`/api/tasks/subTask/${subId}`)
+      .set(bearer(C))
+      .send({ title: '  C renamed  ' });
+    expect([ren.status, ren.body.data?.title]).toEqual([200, 'C renamed']);
+    const short = await request(server())
+      .patch(`/api/tasks/subTask/${subId}`)
+      .set(bearer(C))
+      .send({ title: ' x ' });
+    expect(short.status).toBe(400);
+    const renS = await request(server())
+      .patch(`/api/tasks/subTask/${subId}`)
+      .set(bearer(S))
+      .send({ title: 'Stranger' });
+    expect([renS.status, renS.body.message]).toEqual([
+      404,
+      'Subtask not found',
+    ]);
+    const after = await q<{ title: string }>(
+      'SELECT title FROM task_sub_instance_entity WHERE "taskSubInstance_id" = $1',
+      [subId],
+    );
+    expect(after[0].title).toBe('C renamed');
     // C is neither the owner, the parent's creator nor the sub-task's creator
     const delC = await request(server())
       .delete(`/api/tasks/subTask/${subId}`)
