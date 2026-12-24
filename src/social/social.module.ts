@@ -19,6 +19,10 @@ import {
     AuthModule,
   ],
   providers: [SocialService, SocialStateService],
-  controllers: [SocialAuthController, IdentitiesController],
+  controllers: [
+    SocialAuthController,
+    IdentitiesController,
+    SocialDeleteController,
+  ],
 })
 export class SocialModule {}

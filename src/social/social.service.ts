@@ -17,6 +17,7 @@ import { API_CONTRACT } from 'src/common/api-contract';
 import { newId } from 'src/common/ids';
 import { UserEntity } from 'src/user/models/user.entity';
 import { UserService } from 'src/user/user.service';
+import { AccountService } from 'src/user/account.service';
 import { RESET_BCRYPT_COST } from 'src/user/password-reset-steps';
 import { insertScheduled } from 'src/notifications/schedule/notification-insert';
 import {
@@ -113,6 +114,7 @@ export class SocialService {
     @InjectRepository(UserEntity)
     private readonly users: Repository<UserEntity>,
     private readonly userService: UserService,
+    private readonly account: AccountService,
     private readonly states: SocialStateService,
     private readonly events: EventEmitter2,
   ) {}
@@ -393,6 +395,38 @@ export class SocialService {
     this.emit(userId, inserted);
     this.logger.log(`social link provider=${provider} user=${userId}`);
     return { provider, email: profile.email };
+  }
+
+  /**
+   * Self-delete proved by the provider instead of a password: the provider
+   * account must be the one connected to this user (same subject). The rest
+   * is AccountService's self-delete (soft delete, every session and token
+   * revoked, shared projects left).
+   */
+  async deleteCallback(
+    userId: string,
+    provider: SocialProvider,
+    code: string,
+    state: string,
+  ): Promise<{ deletedAt: string; purgeAfter: string }> {
+    this.creds(provider);
+    const entry = this.states.consume(state, provider, 'delete');
+    if (!entry) throw new BadRequestException(M.stateInvalid);
+    if (entry.userId !== userId) throw new ForbiddenException(M.wrongAccount);
+    const profile = await this.profileFor(provider, code, entry.verifier);
+    const result = await this.account.deleteAccount(userId, async (m) => {
+      const mine: unknown[] = await m.query(
+        `SELECT 1 FROM "user_identities" ui
+           JOIN "users" u ON u."user_id" = ui."user_id"
+          WHERE ui."user_id" = $1 AND ui."provider" = $2 AND ui."subject" = $3
+            AND u."deletedAt" IS NULL
+          FOR UPDATE OF u`,
+        [userId, provider, profile.subject],
+      );
+      if (mine.length === 0) throw new ForbiddenException(M.wrongIdentity);
+    });
+    this.logger.log(`social delete provider=${provider} user=${userId}`);
+    return result;
   }
 
   async list(userId: string): Promise<{

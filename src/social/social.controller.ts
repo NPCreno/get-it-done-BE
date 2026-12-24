@@ -127,3 +127,48 @@ export class IdentitiesController {
     };
   }
 }
+
+/**
+ * FEAT-04a: delete the account by signing in with a connected provider
+ * again, for an account with no password (any account may use it). Start
+ * makes a one-time state bound to the token user; the callback checks the
+ * provider account is the connected one, then self-deletes like
+ * POST /api/users/me/delete. Same limit as the password check.
+ */
+@Controller('api/users/me/delete')
+@UseGuards(AuthorizeGuard)
+export class SocialDeleteController {
+  constructor(private readonly social: SocialService) {}
+
+  @RateLimit('accountPassword')
+  @Post(':provider/start')
+  @HttpCode(200)
+  start(
+    @AuthUserId() userId: string,
+    @Param('provider', ProviderParamPipe) provider: SocialProvider,
+  ) {
+    return {
+      status: 'success' as const,
+      data: this.social.start(provider, 'delete', userId, false),
+    };
+  }
+
+  @RateLimit('accountPassword')
+  @Post(':provider')
+  @HttpCode(200)
+  async confirm(
+    @AuthUserId() userId: string,
+    @Param('provider', ProviderParamPipe) provider: SocialProvider,
+    @Body() dto: SocialCallbackDto,
+  ) {
+    return {
+      status: 'success' as const,
+      data: await this.social.deleteCallback(
+        userId,
+        provider,
+        dto.code,
+        dto.state,
+      ),
+    };
+  }
+}
