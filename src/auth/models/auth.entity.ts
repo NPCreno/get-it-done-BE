@@ -33,7 +33,7 @@ export class AuthTokenEntity {
   })
   user?: UserEntity;
 
-  /** sha256 hex of the refresh token (legacy rows: bcrypt hash, starts with `$2`). */
+  /** sha256 hex of the refresh token. */
   @Column({ type: 'text' })
   token!: string;
 

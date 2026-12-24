@@ -191,22 +191,33 @@ export function validateEnv(raw: NodeJS.ProcessEnv): EnvResult {
   // Secrets
   if (!raw.JWT_SECRET) err('JWT_SECRET', 'required');
   if (!raw.JWT_REFRESH_SECRET) err('JWT_REFRESH_SECRET', 'required');
+  // OPS-05: in production a short or shared JWT secret refuses to boot (a
+  // guessable HS256 key lets anyone mint a session). Other modes keep short
+  // dev and test secrets working.
   if (isProd) {
     for (const k of ['JWT_SECRET', 'JWT_REFRESH_SECRET'] as const) {
       const v = raw[k];
       if (v && v.length < MIN_SECRET_LENGTH)
-        warnings.push(
-          `${k}: shorter than ${MIN_SECRET_LENGTH} characters; rotate it to a longer random value`,
+        err(
+          k,
+          `must be at least ${MIN_SECRET_LENGTH} characters when NODE_ENV=production (generate with: openssl rand -base64 48)`,
         );
     }
     if (raw.JWT_SECRET && raw.JWT_SECRET === raw.JWT_REFRESH_SECRET)
-      warnings.push(
-        'JWT_SECRET and JWT_REFRESH_SECRET are identical; use two different secrets',
+      err(
+        'JWT_REFRESH_SECRET',
+        'must differ from JWT_SECRET when NODE_ENV=production',
       );
   }
   if (!raw.INTERNAL_API_SECRET)
     warnings.push(
       'INTERNAL_API_SECRET is not set: client IPs will not be recorded.',
+    );
+  else if (isProd && raw.INTERNAL_API_SECRET.length < MIN_SECRET_LENGTH)
+    // A warning, not an error: the FE holds the same value, so both sides
+    // must change together before this can be enforced.
+    warnings.push(
+      `INTERNAL_API_SECRET: shorter than ${MIN_SECRET_LENGTH} characters; rotate it (Render and Vercel together) to a longer random value`,
     );
 
   // Expiries

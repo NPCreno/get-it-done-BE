@@ -1,4 +1,6 @@
 import {
+  ArrayMaxSize,
+  IsArray,
   IsIn,
   IsInt,
   IsString,
@@ -41,4 +43,16 @@ export class CreateUploadDto {
   @Min(1)
   @Max(MAX_PIXELS)
   height!: number;
+}
+
+/**
+ * POST /api/internal/uploads/referenced (OPS-11), from the FE's daily
+ * storage sweep only: which of these file addresses are still recorded.
+ */
+export class ReferencedUploadsDto {
+  @IsArray()
+  @ArrayMaxSize(B.uploadSweep.referencedMax)
+  @IsString({ each: true })
+  @MaxLength(500, { each: true })
+  urls!: string[];
 }
