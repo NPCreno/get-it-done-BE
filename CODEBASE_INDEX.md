@@ -73,6 +73,10 @@ One line per source file. Paths are relative to the repo root.
 - `dashboard-layout.service.ts` (`DashboardLayoutService` get/put with optimistic `version`, 409 when stale), `uploads.service.ts` (`UploadsService` list/create/remove/`referenced` (OPS-11); pure `uploadUrlError`, `uploadLimitError`; remove also strips the image from the layout)
 - `models/dashboard-layout.entity.ts` (`dashboard_layouts`), `models/user-upload.entity.ts` (`user_uploads`), `dto/layout.dto.ts`, `dto/upload.dto.ts`; `../migrations/1764600000000-Bulletin.ts`; `../../test/bulletin.int-spec.ts`, `bulletin-migration.int-spec.ts`
 
+## feedback (`src/feedback/`) — FEAT-06 in-app feedback
+- `feedback.module.ts`, `feedback.controller.ts` (`POST /api/feedback`, 201, `@RateLimit('feedback')`), `feedback.service.ts` (`FeedbackService.create`)
+- `models/feedback.entity.ts` — `FeedbackEntity` (table `feedback`); `dto/create-feedback.dto.ts` (+ `create-feedback.dto.spec.ts`); `../migrations/1764860000000-Feedback.ts`; `../../test/feedback.int-spec.ts`, `feedback-migration.int-spec.ts`
+
 ## focus (`src/focus/`) — R3a focus sessions
 - `focus.module.ts`, `focus.controller.ts` (`POST /api/focus-sessions`, 201 new / 200 repeat), `focus.service.ts` (`FocusService.record`, idempotent on `(user_id, client_id)`, project from the task)
 - `models/focus-session.entity.ts` — `FocusSessionEntity` (table `focus_session_entity`)

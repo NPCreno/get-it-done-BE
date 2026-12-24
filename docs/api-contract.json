@@ -140,6 +140,7 @@
     "tasksMonth": "/tasks/month/:user_id",
     "tasksDistributionMonths": "/tasks/task-distribution/:user_id/months",
     "reviewMonth": "/review/month/:user_id",
+    "feedbackCreate": "/feedback",
     "dashboardLayout": "/dashboard/layout",
     "dashboardLayoutUpdate": "/dashboard/layout",
     "uploadsList": "/uploads",
@@ -1065,6 +1066,31 @@
         "provider",
         "email",
         "connectedAt"
+      ]
+    }
+  },
+  "feedback": {
+    "categories": [
+      "bug",
+      "idea",
+      "other"
+    ],
+    "messageMin": 3,
+    "messageMax": 2000,
+    "pageMax": 200,
+    "perHour": 10,
+    "messages": {
+      "received": "Thanks! Your feedback was sent."
+    },
+    "fields": {
+      "body": [
+        "category",
+        "message",
+        "page"
+      ],
+      "created": [
+        "id",
+        "createdAt"
       ]
     }
   },

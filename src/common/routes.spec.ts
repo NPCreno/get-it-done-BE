@@ -25,6 +25,7 @@ import {
   IdentitiesController,
   SocialAuthController,
 } from '../social/social.controller';
+import { FeedbackController } from '../feedback/feedback.controller';
 import { API_CONTRACT } from './api-contract';
 
 /**
@@ -59,7 +60,8 @@ type Ctl =
   | typeof UploadsController
   | typeof InternalUploadsController
   | typeof SocialAuthController
-  | typeof IdentitiesController;
+  | typeof IdentitiesController
+  | typeof FeedbackController;
 
 function routeOf(controller: Ctl, method: string) {
   const handler = Object.getOwnPropertyDescriptor(controller.prototype, method)
@@ -217,6 +219,7 @@ describe('API_CONTRACT.routes', () => {
     ['identityStart', IdentitiesController, 'start', RequestMethod.POST],
     ['identityCallback', IdentitiesController, 'callback', RequestMethod.POST],
     ['identityRemove', IdentitiesController, 'remove', RequestMethod.DELETE],
+    ['feedbackCreate', FeedbackController, 'create', RequestMethod.POST],
   ];
 
   it('lists exactly the contract routes', () => {

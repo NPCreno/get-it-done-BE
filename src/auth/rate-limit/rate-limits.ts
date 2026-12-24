@@ -337,6 +337,15 @@ export const THROTTLER_DEFS: ThrottlerDef[] = [
     limit: 20,
     ttl: 15 * MIN,
   },
+  // FEAT-06: feedback runs after AuthorizeGuard (token user).
+  {
+    name: 'feedback-user-1h',
+    groups: ['feedback'],
+    tracker: 'user',
+    runsFor: 'user',
+    limit: API_CONTRACT.feedback.perHour,
+    ttl: HOUR,
+  },
   {
     name: 'bff-noip-1m',
     groups: [
