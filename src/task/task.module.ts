@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { TrashModule } from 'src/trash/trash.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { TaskInstanceEntity } from './models/taskInstance.entity';
 import { TaskTemplateEntity } from './models/taskTemplate.entity';
@@ -35,6 +36,7 @@ import { TaskPositionService } from './task-position.service';
       TaskSubInstanceEntity,
     ]),
     AuthModule,
+    TrashModule,
     UserModule,
     // FEAT-09a: ChatAccessService.assertCanChat is "owner or member".
     ChatModule,

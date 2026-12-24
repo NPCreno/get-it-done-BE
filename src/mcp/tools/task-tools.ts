@@ -506,7 +506,7 @@ export const deleteTask = defineTool({
   name: 'delete_task',
   title: 'Delete a task',
   description:
-    "Deletes a task (a soft delete: it disappears from lists and can be restored by support). In a shared project only its owner or the task's creator may delete it.",
+    "Deletes a task. It goes to your Trash on the website for 30 days (restore there), then is removed for good. In a shared project only its owner or the task's creator may delete it.",
   input: z.object({ task_id: taskId }).strict(),
   output: Deleted.extend({ task_id: z.string() }),
   annotations: {

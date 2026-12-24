@@ -27,6 +27,7 @@ import { TaskSubInstanceEntity } from './taskSubInstance.entity';
 @Index('idx_task_assignee', { synchronize: false })
 @Index('IDX_task_project_completed', ['project', 'completedAt'])
 @Index('IDX_task_project_position', ['project', 'position'])
+@Index('IDX_task_instance_trash', ['trash_id'])
 /**
  * BUG-09a: one generated instance per template and local date. Soft-deleted
  * rows count too, so a deleted occurrence is never recreated. Rows without a
@@ -137,4 +138,11 @@ export class TaskInstanceEntity {
 
   @DeleteDateColumn({ type: 'timestamp', nullable: true })
   deletedAt!: Date;
+
+  /**
+   * FEAT-21a: the trash entry this row was deleted with (null for a live row
+   * and for a skipped repeating day). Hidden from reads.
+   */
+  @Column({ type: 'uuid', nullable: true, select: false })
+  trash_id!: string | null;
 }

@@ -15,6 +15,7 @@ import { TaskTemplateEntity } from 'src/task/models/taskTemplate.entity';
 import { TaskQueryService } from 'src/task/task-query.service';
 import { SanitizedProject } from './interfaces/sanitizedProject';
 import { newId } from 'src/common/ids';
+import { TrashService } from 'src/trash/trash.service';
 
 @Injectable()
 export class ProjectsService {
@@ -26,6 +27,7 @@ export class ProjectsService {
     private readonly taskInstanceRepository: Repository<TaskInstanceEntity>,
     @InjectRepository(TaskTemplateEntity)
     private readonly taskTemplateRepository: Repository<TaskTemplateEntity>,
+    private readonly trash: TrashService,
   ) {}
 
   async findOne(
@@ -240,6 +242,7 @@ export class ProjectsService {
   ): Promise<{
     status: string;
     message: string;
+    data?: { project_id: string; trash_id: string };
     error?: any;
   }> {
     try {
@@ -252,24 +255,11 @@ export class ProjectsService {
       if (project.user_id !== tokenUserId) {
         throw new UnauthorizedException('Access denied: Not your data.');
       }
-      project.deletedAt = new Date();
-      await this.projectsRepository.save(project);
-
-      // Soft-delete related TaskTemplates
-      await this.taskTemplateRepository
-        .createQueryBuilder()
-        .softDelete()
-        .where('project_id = :project_id', { project_id })
-        .execute();
-      console.log('deleting related task templates');
-
-      // Soft-delete related TaskInstances
-      await this.taskInstanceRepository
-        .createQueryBuilder()
-        .softDelete()
-        .where('project_id = :project_id', { project_id })
-        .execute();
-      console.log('deleting related task instances');
+      // FEAT-21a: the project with its live templates and tasks goes to the
+      // owner's trash in one transaction (rows deleted earlier keep theirs).
+      const trashId = await this.projectsRepository.manager.transaction((m) =>
+        this.trash.trashProject(m, project, tokenUserId),
+      );
 
       const updatedProject = await this.projectsRepository.findOne({
         where: { project_id },
@@ -281,6 +271,7 @@ export class ProjectsService {
       return {
         status: 'success',
         message: `Project with ID ${project_id} soft deleted successfully`,
+        data: { project_id, trash_id: trashId },
         error: null,
       };
     } catch (error) {

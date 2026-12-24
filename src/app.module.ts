@@ -20,6 +20,7 @@ import { BulletinModule } from './bulletin/bulletin.module';
 import { SocialModule } from './social/social.module';
 import { FeedbackModule } from './feedback/feedback.module';
 import { SearchModule } from './search/search.module';
+import { TrashModule } from './trash/trash.module';
 @Module({
   imports: [
     RateLimitModule,
@@ -47,6 +48,7 @@ import { SearchModule } from './search/search.module';
     SocialModule,
     FeedbackModule,
     SearchModule,
+    TrashModule,
     EventEmitterModule.forRoot(),
   ],
   controllers: [AppController],

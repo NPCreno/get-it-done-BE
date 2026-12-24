@@ -210,6 +210,20 @@ export const API_CONTRACT = {
     uploadsReferenced: '/internal/uploads/referenced',
     // FEAT-20a: GET ?q=&limit= -> {status, data: search.fields.result}
     search: '/search',
+    // FEAT-21a: GET -> {status, data: {items: trash.fields.item[], days}}
+    // the caller's trash, newest first (at most trash.listMax)
+    trashList: '/trash',
+    // FEAT-21a: POST (no body) -> {status, message: trash.messages.restored,
+    // data: trash.fields.restored}; 404 trash.messages.notFound; 409
+    // trash.messages.parentInTrash / seriesInTrash
+    trashRestore: '/trash/:id/restore',
+    // FEAT-21a: DELETE -> {status, message: trash.messages.deleted, data:
+    // {id}} (gone for good); 404 trash.messages.notFound
+    trashDelete: '/trash/:id',
+    // FEAT-21a: POST (no body) -> {status, data: {purged}}. Only the FE
+    // server (X-Internal-Secret, no user token): its daily cron, since
+    // Render's free instance sleeps through the hourly one
+    trashPurge: '/internal/trash/purge',
   },
   /**
    * Dashboard (R6a, board 18). Completion time is `completedAt`; days are
@@ -893,6 +907,42 @@ export const API_CONTRACT = {
     fields: {
       body: ['category', 'message', 'page'],
       created: ['id', 'createdAt'],
+    },
+  },
+  /**
+   * FEAT-21a: deleting a task, a repeating series (delete all) or a project
+   * moves it to the deleter's trash for `days`; after that it is removed for
+   * good (hourly while awake, plus the FE's daily cron). Delete answers carry
+   * `trash_id` for an Undo (= restore). Sub-tasks and a skipped repeating day
+   * never go to the trash.
+   */
+  trash: {
+    days: 30,
+    kinds: ['task', 'series', 'project'],
+    listMax: 200,
+    messages: {
+      notFound: 'That item is no longer in the trash.',
+      restored: 'Restored.',
+      deleted: 'Deleted for good.',
+      parentInTrash: 'Its project is in the trash. Restore the project first.',
+      seriesInTrash:
+        'Its repeating task is in the trash. Restore the repeating task first.',
+    },
+    fields: {
+      // project_title: the task's project (tasks and series), or null;
+      // count: tasks deleted with it (series and project), else null
+      item: [
+        'id',
+        'kind',
+        'title',
+        'trashedAt',
+        'purgeAt',
+        'project_id',
+        'project_title',
+        'due_date',
+        'count',
+      ],
+      restored: ['id', 'kind', 'project_id', 'task_id', 'template_id'],
     },
   },
   emailVerification: {

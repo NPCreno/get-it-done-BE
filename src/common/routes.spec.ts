@@ -28,6 +28,10 @@ import {
 } from '../social/social.controller';
 import { FeedbackController } from '../feedback/feedback.controller';
 import { SearchController } from '../search/search.controller';
+import {
+  InternalTrashController,
+  TrashController,
+} from '../trash/trash.controller';
 import { API_CONTRACT } from './api-contract';
 
 /**
@@ -65,7 +69,9 @@ type Ctl =
   | typeof IdentitiesController
   | typeof SocialDeleteController
   | typeof FeedbackController
-  | typeof SearchController;
+  | typeof SearchController
+  | typeof TrashController
+  | typeof InternalTrashController;
 
 function routeOf(controller: Ctl, method: string) {
   const handler = Object.getOwnPropertyDescriptor(controller.prototype, method)
@@ -159,6 +165,10 @@ describe('API_CONTRACT.routes', () => {
       RequestMethod.POST,
     ],
     ['search', SearchController, 'search', RequestMethod.GET],
+    ['trashList', TrashController, 'list', RequestMethod.GET],
+    ['trashRestore', TrashController, 'restore', RequestMethod.POST],
+    ['trashDelete', TrashController, 'remove', RequestMethod.DELETE],
+    ['trashPurge', InternalTrashController, 'purge', RequestMethod.POST],
     [
       'accountPreferences',
       AccountController,

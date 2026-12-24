@@ -1,5 +1,6 @@
 import {
   Column,
+  Index,
   CreateDateColumn,
   DeleteDateColumn,
   Entity,
@@ -14,6 +15,7 @@ import { UserEntity } from 'src/user/models/user.entity';
 import { ProjectEntity } from 'src/projects/models/projects.entity';
 
 @Entity()
+@Index('IDX_task_template_trash', ['trash_id'])
 export class TaskTemplateEntity {
   @PrimaryGeneratedColumn()
   id!: number;
@@ -82,6 +84,10 @@ export class TaskTemplateEntity {
 
   @DeleteDateColumn({ type: 'timestamp', nullable: true })
   deletedAt!: Date;
+
+  /** FEAT-21a: the trash entry this row was deleted with. Hidden from reads. */
+  @Column({ type: 'uuid', nullable: true, select: false })
+  trash_id!: string | null;
 
   @OneToMany(() => TaskInstanceEntity, (instance) => instance.template)
   instances!: TaskInstanceEntity[];

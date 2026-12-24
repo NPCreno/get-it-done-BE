@@ -15,6 +15,8 @@ import {
 import { TaskTemplateEntity } from './models/taskTemplate.entity';
 import { newGeneratedTaskId } from './task-ids';
 import { Occurrence, occurrences, windowDates } from './recurrence-dates';
+import { OnEvent } from '@nestjs/event-emitter';
+import { SERIES_RESTORED, SeriesRestoredEvent } from 'src/trash/trash.service';
 
 export interface GeneratorResult {
   templates: number;
@@ -99,6 +101,16 @@ export class TaskGeneratorService implements OnModuleInit, OnModuleDestroy {
       `Recurring run: ${total.templates} templates, ${total.created} instances created, ${total.repaired} repaired`,
     );
     return total;
+  }
+
+  /** FEAT-21a: a series came back from the trash; fill its dates now. */
+  @OnEvent(SERIES_RESTORED, { async: true })
+  async onSeriesRestored(e: SeriesRestoredEvent): Promise<void> {
+    try {
+      await this.generateForTemplate(e.templateId);
+    } catch (error) {
+      this.logger.error(`restored series fill failed: ${msg(error)}`);
+    }
   }
 
   /** One template only (a recurring create). */
