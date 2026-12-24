@@ -80,6 +80,13 @@ export class UserEntity {
   passwordChangedAt!: Date | null;
 
   /**
+   * FEAT-13a: when the email was confirmed with a link; null = not yet.
+   * Accounts made before FEAT-13a were marked confirmed by the migration.
+   */
+  @Column({ type: 'timestamptz', nullable: true, select: false })
+  emailVerifiedAt!: Date | null;
+
+  /**
    * RD-5a: the month (YYYY-MM, user's zone) the "month in review" card was
    * last opened or dismissed; null = never.
    */

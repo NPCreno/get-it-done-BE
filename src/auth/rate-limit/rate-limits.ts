@@ -266,6 +266,33 @@ export const THROTTLER_DEFS: ThrottlerDef[] = [
     limit: 10,
     ttl: 15 * MIN,
   },
+  // FEAT-13a: resend runs after AuthorizeGuard (token user); the service
+  // also caps links per account (3 an hour). The confirm is public, through
+  // the BFF like the reset confirm (a 256-bit token cannot be guessed).
+  {
+    name: 'verify-resend-user-15m',
+    groups: ['verifyResend'],
+    tracker: 'user',
+    runsFor: 'user',
+    limit: 10,
+    ttl: 15 * MIN,
+  },
+  {
+    name: 'verify-confirm-client-15m',
+    groups: ['verifyConfirm'],
+    tracker: 'client',
+    runsFor: 'attested',
+    limit: 10,
+    ttl: 15 * MIN,
+  },
+  {
+    name: 'verify-confirm-unattested-15m',
+    groups: ['verifyConfirm'],
+    tracker: 'unattested',
+    runsFor: 'unattested',
+    limit: 10,
+    ttl: 15 * MIN,
+  },
   {
     name: 'bff-noip-1m',
     groups: [
@@ -276,6 +303,7 @@ export const THROTTLER_DEFS: ThrottlerDef[] = [
       'recover',
       'resetRequest',
       'resetConfirm',
+      'verifyConfirm',
     ],
     tracker: 'bff-noip',
     runsFor: 'noip',

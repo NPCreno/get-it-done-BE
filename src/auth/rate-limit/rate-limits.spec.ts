@@ -41,6 +41,7 @@ describe('throttler config (U4)', () => {
             'recover',
             'resetRequest',
             'resetConfirm',
+            'verifyConfirm',
           ].sort(),
         );
       } else {

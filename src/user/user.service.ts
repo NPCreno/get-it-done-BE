@@ -6,6 +6,7 @@ import {
   InternalServerErrorException,
   Logger,
   NotFoundException,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -21,6 +22,7 @@ import { newId } from 'src/common/ids';
 import { identityLocked } from './identity-rule';
 import { identifierKey } from 'src/auth/rate-limit/identifier-key';
 import { LoginAttemptsService } from 'src/auth/rate-limit/login-attempts.service';
+import { EmailVerificationService } from './email-verification.service';
 
 /**
  * RD-3a: the login response is the token pair plus the two display
@@ -48,6 +50,8 @@ export class UserService {
     private readonly userRepository: Repository<UserEntity>,
     private readonly authService: AuthService,
     private readonly loginAttempts: LoginAttemptsService,
+    // FEAT-13a: optional so unit specs can build the service without it.
+    @Optional() private readonly verification?: EmailVerificationService,
   ) {}
 
   /**
@@ -88,6 +92,9 @@ export class UserService {
 
       // Save the new user with the hashed password
       const savedUser = await this.userRepository.save(newUser);
+      // FEAT-13a: the confirmation email goes after the answer; a mail
+      // problem never fails the signup.
+      this.verification?.sendForNewAccount(user_id);
 
       // Remove password and the internal identityChangedAt from the returned
       // object. BUG-10: signup leaves identityChangedAt null (never changed).

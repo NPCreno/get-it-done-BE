@@ -13,6 +13,10 @@ import { ReviewController } from '../task/review.controller';
 import { RecoveryController } from '../user/recovery.controller';
 import { PasswordResetController } from '../user/password-reset.controller';
 import {
+  AccountEmailVerificationController,
+  VerifyEmailController,
+} from '../user/email-verification.controller';
+import {
   DashboardLayoutController,
   InternalUploadsController,
   UploadsController,
@@ -45,6 +49,8 @@ type Ctl =
   | typeof ReviewController
   | typeof RecoveryController
   | typeof PasswordResetController
+  | typeof AccountEmailVerificationController
+  | typeof VerifyEmailController
   | typeof DashboardLayoutController
   | typeof UploadsController
   | typeof InternalUploadsController;
@@ -185,6 +191,19 @@ describe('API_CONTRACT.routes', () => {
       'confirm',
       RequestMethod.POST,
     ],
+    [
+      'accountEmailVerification',
+      AccountEmailVerificationController,
+      'status',
+      RequestMethod.GET,
+    ],
+    [
+      'accountEmailVerificationResend',
+      AccountEmailVerificationController,
+      'resend',
+      RequestMethod.POST,
+    ],
+    ['authVerifyEmail', VerifyEmailController, 'confirm', RequestMethod.POST],
   ];
 
   it('lists exactly the contract routes', () => {

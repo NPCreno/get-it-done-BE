@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { getMetadataStorage } from 'class-validator';
+import { VerifyEmailDto } from '../user/dto/email-verification.dto';
 import { API_CONTRACT } from './api-contract';
 import { CreateTaskDto } from '../task/dto/create-task-dto';
 import { UpdateTaskDto } from '../task/dto/update-task-dto';
@@ -189,6 +190,29 @@ describe('API contract', () => {
     expect([...new Set(props)].sort()).toEqual(
       [...R.fields.recoverBody].sort(),
     );
+  });
+
+  it('email verification: the numbers, messages and routes (FEAT-13a)', () => {
+    const E = API_CONTRACT.emailVerification;
+    expect(E.linkHours).toBe(24);
+    expect(E.requestsPerHour).toBe(3);
+    expect(E.linkPath).toBe('/verify-email');
+    expect(E.messages.capped).toContain(String(E.requestsPerHour));
+    expect(E.fields).toEqual({
+      status: ['verified', 'emailEnabled'],
+      confirmBody: ['token'],
+      confirmed: ['alreadyVerified'],
+      resent: ['alreadyVerified'],
+    });
+    expect(API_CONTRACT.routes.accountEmailVerification).toBe(
+      '/users/me/email-verification',
+    );
+    expect(API_CONTRACT.routes.accountEmailVerificationResend).toBe(
+      '/users/me/email-verification/resend',
+    );
+    expect(API_CONTRACT.routes.authVerifyEmail).toBe('/auth/verify-email');
+    expect(constraint(VerifyEmailDto, 'token', 'maxLength')).toBe(E.tokenMax);
+    expect(E.tokenMax).toBeGreaterThanOrEqual(43);
   });
 
   it('password reset: the numbers, messages and DTO limits (FEAT-02a)', () => {
