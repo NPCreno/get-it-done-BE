@@ -1,9 +1,10 @@
-import { createHash, randomBytes } from 'crypto';
+import { createHash, createHmac, randomBytes } from 'crypto';
 import { API_CONTRACT } from 'src/common/api-contract';
 
 /**
- * FEAT-04a: the outside sign-in providers (Google, Discord). Pure helpers
- * plus the two HTTP calls each provider needs (code exchange, profile).
+ * FEAT-04a: the outside sign-in providers (Google, Discord; FEAT-04c
+ * Facebook). Pure helpers plus the two HTTP calls each provider needs (code
+ * exchange, profile).
  * Never log a code, token, verifier, secret or email.
  */
 export type SocialProvider = (typeof API_CONTRACT.social.providers)[number];
@@ -29,6 +30,7 @@ export const PROVIDER_ENV: Record<
 > = {
   google: { id: 'GOOGLE_CLIENT_ID', secret: 'GOOGLE_CLIENT_SECRET' },
   discord: { id: 'DISCORD_CLIENT_ID', secret: 'DISCORD_CLIENT_SECRET' },
+  facebook: { id: 'FACEBOOK_CLIENT_ID', secret: 'FACEBOOK_CLIENT_SECRET' },
 };
 
 export function credentialsFor(
@@ -74,6 +76,9 @@ export function pkceChallenge(verifier: string): string {
   return createHash('sha256').update(verifier).digest('base64url');
 }
 
+/** FEAT-04c: the Graph API version every Facebook call is pinned to. */
+export const FACEBOOK_GRAPH_VERSION = 'v27.0';
+
 const ENDPOINTS: Record<
   SocialProvider,
   { authorize: string; token: string; profile: string; scope: string }
@@ -89,6 +94,14 @@ const ENDPOINTS: Record<
     token: 'https://discord.com/api/oauth2/token',
     profile: 'https://discord.com/api/users/@me',
     scope: 'identify email',
+  },
+  // FEAT-04c: Facebook Login, manual flow. email + public_profile only, so
+  // no App Review. The token exchange is a GET (Meta's documented form).
+  facebook: {
+    authorize: `https://www.facebook.com/${FACEBOOK_GRAPH_VERSION}/dialog/oauth`,
+    token: `https://graph.facebook.com/${FACEBOOK_GRAPH_VERSION}/oauth/access_token`,
+    profile: `https://graph.facebook.com/${FACEBOOK_GRAPH_VERSION}/me`,
+    scope: 'email,public_profile',
   },
 };
 
@@ -172,6 +185,92 @@ export function normalizeDiscord(raw: unknown): SocialProfile | null {
   };
 }
 
+/**
+ * FEAT-04c: Facebook /me?fields=id,name,email. Facebook sends no "email
+ * confirmed" flag, so emailVerified is always false: a Facebook email never
+ * connects to an existing account, and an account it makes starts
+ * unconfirmed. `email` is missing when the person has none (or declined it).
+ */
+export function normalizeFacebook(raw: unknown): SocialProfile | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const r = raw as Record<string, unknown>;
+  const subject = str(r.id);
+  if (!/^\d{1,30}$/.test(subject)) return null;
+  const email = cleanEmail(r.email);
+  const name = str(r.name).replace(CONTROL, '').trim();
+  return {
+    subject,
+    email,
+    emailVerified: false,
+    name,
+    handle: name || (email ? email.split('@')[0] : ''),
+  };
+}
+
+/** Graph API appsecret_proof: HMAC-SHA256 of the access token, app secret key. */
+export function appSecretProof(accessToken: string, appSecret: string): string {
+  return createHmac('sha256', appSecret).update(accessToken).digest('hex');
+}
+
+/** The token request: Google and Discord a form POST, Facebook a GET. */
+export function tokenRequest(
+  provider: SocialProvider,
+  creds: ProviderCredentials,
+  opts: { code: string; verifier: string; redirectUri: string },
+): { url: string; init: RequestInit } {
+  const e = ENDPOINTS[provider];
+  const form = new URLSearchParams({
+    grant_type: 'authorization_code',
+    code: opts.code,
+    redirect_uri: opts.redirectUri,
+    client_id: creds.clientId,
+    client_secret: creds.clientSecret,
+  });
+  if (provider === 'google') form.set('code_verifier', opts.verifier);
+  if (provider === 'facebook') {
+    form.delete('grant_type');
+    return {
+      url: `${e.token}?${form.toString()}`,
+      init: { method: 'GET', headers: { Accept: 'application/json' } },
+    };
+  }
+  return {
+    url: e.token,
+    init: {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Accept: 'application/json',
+      },
+      body: form.toString(),
+    },
+  };
+}
+
+/** The profile URL; Facebook names its fields and adds appsecret_proof. */
+export function profileUrl(
+  provider: SocialProvider,
+  creds: ProviderCredentials,
+  accessToken: string,
+): string {
+  const e = ENDPOINTS[provider];
+  if (provider !== 'facebook') return e.profile;
+  const q = new URLSearchParams({
+    fields: 'id,name,email',
+    appsecret_proof: appSecretProof(accessToken, creds.clientSecret),
+  });
+  return `${e.profile}?${q.toString()}`;
+}
+
+const NORMALIZE: Record<
+  SocialProvider,
+  (raw: unknown) => SocialProfile | null
+> = {
+  google: normalizeGoogle,
+  discord: normalizeDiscord,
+  facebook: normalizeFacebook,
+};
+
 const { limits, patterns } = API_CONTRACT;
 const USERNAME_RE = new RegExp(patterns.username);
 
@@ -222,24 +321,11 @@ export async function fetchProfile(
   creds: ProviderCredentials,
   opts: { code: string; verifier: string; redirectUri: string },
 ): Promise<SocialProfile> {
-  const e = ENDPOINTS[provider];
-  const form = new URLSearchParams({
-    grant_type: 'authorization_code',
-    code: opts.code,
-    redirect_uri: opts.redirectUri,
-    client_id: creds.clientId,
-    client_secret: creds.clientSecret,
-  });
-  if (provider === 'google') form.set('code_verifier', opts.verifier);
+  const token = tokenRequest(provider, creds, opts);
   let accessToken: string;
   try {
-    const res = await fetch(e.token, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-        Accept: 'application/json',
-      },
-      body: form.toString(),
+    const res = await fetch(token.url, {
+      ...token.init,
       signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
     });
     if (!res.ok) throw new ProviderError(`token ${res.status}`);
@@ -253,7 +339,7 @@ export async function fetchProfile(
   }
   let raw: unknown;
   try {
-    const res = await fetch(e.profile, {
+    const res = await fetch(profileUrl(provider, creds, accessToken), {
       headers: {
         Authorization: `Bearer ${accessToken}`,
         Accept: 'application/json',
@@ -266,8 +352,7 @@ export async function fetchProfile(
     if (err instanceof ProviderError) throw err;
     throw new ProviderError('profile network');
   }
-  const profile =
-    provider === 'google' ? normalizeGoogle(raw) : normalizeDiscord(raw);
+  const profile = NORMALIZE[provider](raw);
   if (!profile) throw new ProviderError('profile body');
   return profile;
 }

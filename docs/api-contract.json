@@ -1050,7 +1050,8 @@
   "social": {
     "providers": [
       "google",
-      "discord"
+      "discord",
+      "facebook"
     ],
     "callbackPath": "/auth/callback",
     "stateMinutes": 10,
@@ -1058,13 +1059,15 @@
     "codeMax": 2048,
     "labels": {
       "google": "Google",
-      "discord": "Discord"
+      "discord": "Discord",
+      "facebook": "Facebook"
     },
     "messages": {
       "unknownProvider": "That sign-in option isn't available.",
       "stateInvalid": "This sign-in has expired. Please try again.",
       "providerFailed": "We couldn't reach the sign-in service. Please try again.",
       "emailUnverified": "That account has no confirmed email, so we can't make a Get It Done account with it.",
+      "emailMissing": "That account didn't share an email, so we can't make a Get It Done account with it. Sign up with your email, then connect it in Settings.",
       "emailInUse": "An account already uses this email. Sign in with your password, then connect this sign-in option in Settings.",
       "identityTaken": "That account is already connected to another Get It Done account.",
       "providerAlreadyLinked": "You already connected an account for this sign-in option. Disconnect it first.",
