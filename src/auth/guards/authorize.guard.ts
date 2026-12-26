@@ -7,6 +7,7 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { AuthenticatedRequest } from '../Interfaces/authenticatedRequest';
 import { verifyAccessToken } from '../verify-access-token';
+import { touchActivity } from 'src/analytics/usage';
 
 @Injectable()
 export class AuthorizeGuard implements CanActivate {
@@ -34,6 +35,8 @@ export class AuthorizeGuard implements CanActivate {
       });
     }
     request['user'] = payload;
+    // ANL-01: at most one write a UTC day per user, after the answer starts.
+    touchActivity(payload.sub);
     return true;
   }
 }

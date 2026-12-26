@@ -47,7 +47,14 @@ export class SocialAuthController {
   ) {
     return {
       status: 'success' as const,
-      data: this.social.start(provider, 'login', null, dto.rememberMe === true),
+      data: this.social.start(
+        provider,
+        'login',
+        null,
+        dto.rememberMe === true,
+        dto.ref ?? null,
+        dto.campaign ?? null,
+      ),
     };
   }
 

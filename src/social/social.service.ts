@@ -149,6 +149,8 @@ export class SocialService {
     mode: SocialMode,
     userId: string | null,
     rememberMe: boolean,
+    ref: string | null = null,
+    campaign: string | null = null,
   ): { url: string; state: string } {
     const creds = this.creds(provider);
     const { state, verifier } = this.states.create({
@@ -156,6 +158,8 @@ export class SocialService {
       mode,
       userId,
       rememberMe: mode === 'login' && rememberMe,
+      ref: mode === 'login' ? ref : null,
+      campaign: mode === 'login' ? campaign : null,
     });
     return {
       url: authorizeUrl(provider, creds, {
@@ -212,7 +216,10 @@ export class SocialService {
     for (let attempt = 0; attempt < 3 && !result; attempt++) {
       try {
         result = await this.dataSource.transaction((m) =>
-          this.resolveLogin(m, provider, profile),
+          this.resolveLogin(m, provider, profile, {
+            ref: entry.ref ?? null,
+            campaign: entry.campaign ?? null,
+          }),
         );
       } catch (err) {
         if (err instanceof EmailInUse)
@@ -253,6 +260,10 @@ export class SocialService {
     m: EntityManager,
     provider: SocialProvider,
     p: SocialProfile,
+    tags: { ref: string | null; campaign: string | null } = {
+      ref: null,
+      campaign: null,
+    },
   ): Promise<{
     userId: string;
     outcome: SignInOutcome;
@@ -308,7 +319,7 @@ export class SocialService {
       return { userId: u.user_id, outcome: 'linked', inserted };
     }
 
-    const userId = await this.createAccount(m, p);
+    const userId = await this.createAccount(m, p, provider, tags);
     await this.insertIdentity(m, userId, provider, p, false);
     return {
       userId,
@@ -326,6 +337,8 @@ export class SocialService {
   private async createAccount(
     m: EntityManager,
     p: SocialProfile,
+    provider: SocialProvider,
+    tags: { ref: string | null; campaign: string | null },
   ): Promise<string> {
     const candidates = usernameCandidates(p.handle || p.name, USERNAME_TRIES);
     const used: { username: string }[] = await m.query(
@@ -346,9 +359,10 @@ export class SocialService {
     await m.query(
       `INSERT INTO "users"
          ("user_id", "fullname", "username", "email", "password", "tier",
-          "role", "status", "emailVerifiedAt", "hasPassword")
+          "role", "status", "emailVerifiedAt", "hasPassword",
+          "signupMethod", "signupRef", "signupCampaign")
        VALUES ($1, $2, $3, $4, $5, 'free', 'standard', 'active',
-               CASE WHEN $6::boolean THEN now() END, false)`,
+               CASE WHEN $6::boolean THEN now() END, false, $7, $8, $9)`,
       [
         userId,
         fullnameFor(p.name, username),
@@ -356,6 +370,9 @@ export class SocialService {
         p.email,
         hash,
         p.emailVerified,
+        provider,
+        tags.ref,
+        tags.campaign,
       ],
     );
     return userId;

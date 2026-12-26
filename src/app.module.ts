@@ -21,6 +21,7 @@ import { SocialModule } from './social/social.module';
 import { FeedbackModule } from './feedback/feedback.module';
 import { SearchModule } from './search/search.module';
 import { TrashModule } from './trash/trash.module';
+import { AnalyticsModule } from './analytics/analytics.module';
 @Module({
   imports: [
     RateLimitModule,
@@ -49,6 +50,7 @@ import { TrashModule } from './trash/trash.module';
     FeedbackModule,
     SearchModule,
     TrashModule,
+    AnalyticsModule,
     EventEmitterModule.forRoot(),
   ],
   controllers: [AppController],

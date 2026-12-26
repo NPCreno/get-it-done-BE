@@ -6,7 +6,9 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { Transform } from 'class-transformer';
 import { API_CONTRACT } from 'src/common/api-contract';
+import { refTransform } from 'src/analytics/signup-ref';
 
 const S = API_CONTRACT.social;
 
@@ -16,6 +18,20 @@ export class SocialStartDto {
   @IsOptional()
   @IsBoolean()
   rememberMe?: boolean;
+
+  /** ANL-01, login only: the campaign tag a new account is counted under. */
+  @IsOptional()
+  @Transform(refTransform)
+  @IsString()
+  @Matches(new RegExp(API_CONTRACT.analytics.refPattern))
+  ref?: string;
+
+  /** ANL-01: the utm_campaign it came with; dropped when it doesn't fit. */
+  @IsOptional()
+  @Transform(refTransform)
+  @IsString()
+  @Matches(new RegExp(API_CONTRACT.analytics.refPattern))
+  campaign?: string;
 }
 
 /**

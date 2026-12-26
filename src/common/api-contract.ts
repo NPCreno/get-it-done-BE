@@ -224,6 +224,24 @@ export const API_CONTRACT = {
     // server (X-Internal-Secret, no user token): its daily cron, since
     // Render's free instance sleeps through the hourly one
     trashPurge: '/internal/trash/purge',
+    // ANL-01: admin analytics, aggregates only. Only the FE server, after it
+    // checked a Payload admin (X-Internal-Secret, no user token).
+    // GET ?days= (1..analytics.daysMax, default analytics.daysDefault) or
+    // ?from=&to=, plus ?compare=1 -> {status, data: analytics.fields.growth}
+    analyticsGrowth: '/internal/analytics/growth',
+    // GET ?days= -> {status, data: analytics.fields.engagement}
+    analyticsEngagement: '/internal/analytics/engagement',
+    // GET ?days= -> {status, data: analytics.fields.health}
+    analyticsHealth: '/internal/analytics/health',
+    // GET range + ?category=&q=&offset=&limit= -> {status, data:
+    // analytics.fields.feedback} newest first. No writer, no page
+    analyticsFeedback: '/internal/analytics/feedback',
+    // POST (no body) -> {status, data: {id, read: true}}; 404
+    // analytics.messages.feedbackNotFound
+    analyticsFeedbackRead: '/internal/analytics/feedback/:id/read',
+    // POST (no body) -> {status, data: {days}}: rolls up closed UTC days into
+    // daily_stats (idempotent). The FE's daily cron, since Render sleeps
+    analyticsRollup: '/internal/analytics/rollup',
   },
   /**
    * Dashboard (R6a, board 18). Completion time is `completedAt`; days are
@@ -943,6 +961,166 @@ export const API_CONTRACT = {
         'count',
       ],
       restored: ['id', 'kind', 'project_id', 'task_id', 'template_id'],
+    },
+  },
+  /**
+   * ANL-01: the admin analytics dashboard. Counts and trends only: no
+   * per-user rows, emails, ids, IPs, task text or anyone's own activity.
+   * Days are UTC dates. A group of 1 to minGroup-1 people (a source, a
+   * method, a cohort, a feature) shows no number (null, `small: true`);
+   * totals still count them. `ref` is the source saved at signup (?ref=,
+   * utm_source or the referring site), `campaign` its utm_campaign.
+   * Range: `days` (1..daysMax, ending today) or `from` + `to` (UTC dates,
+   * to <= today, at most daysMax days); `compare=1` adds the same-length
+   * window just before as `previous*`.
+   */
+  analytics: {
+    daysDefault: 30,
+    daysMax: 365,
+    rollupBackfillDays: 730,
+    minGroup: 5,
+    cohortWeeks: 8,
+    retentionDays: [1, 7, 30],
+    activationHours: 24,
+    feedbackLimitDefault: 20,
+    feedbackLimitMax: 100,
+    feedbackQueryMax: 100,
+    jobRunsMax: 10,
+    jobRunsKeepDays: 90,
+    refMax: 40,
+    refPattern: '^[a-z0-9][a-z0-9._-]{0,39}$',
+    signupMethods: ['email', 'google', 'discord', 'facebook'],
+    emailKinds: ['verify', 'reset'],
+    jobs: ['trash_purge', 'analytics_rollup'],
+    // daily_counters events (bumped where they happen; never a user id)
+    events: [
+      'active_user',
+      'login_failed',
+      'rate_limited',
+      'email_sent_verify',
+      'email_failed_verify',
+      'email_sent_reset',
+      'email_failed_reset',
+      'search',
+      'trash_purge_run',
+      'trash_purged',
+    ],
+    features: [
+      'bulletin',
+      'legacy',
+      'boards',
+      'repeating',
+      'pomodoro',
+      'search',
+    ],
+    messages: {
+      badRange:
+        'Pick days 1-365, or from and to (YYYY-MM-DD, at most 365 days, not after today).',
+      feedbackNotFound: 'That feedback no longer exists.',
+    },
+    fields: {
+      range: ['from', 'to', 'days'],
+      // every analytics answer (feedback too) carries these
+      meta: ['range', 'previousRange', 'asOf', 'closedThrough'],
+      growth: [
+        'range',
+        'previousRange',
+        'asOf',
+        'closedThrough',
+        'totals',
+        'previousTotals',
+        'series',
+        'previousSeries',
+        'methods',
+        'sources',
+        'campaigns',
+      ],
+      totals: [
+        'users',
+        'usersAtStart',
+        'verified',
+        'verifiedRate',
+        'signupsInRange',
+      ],
+      growthDay: ['date', 'signups'],
+      // count null + small true: a group of 1..minGroup-1
+      method: ['method', 'count', 'rate', 'verifiedRate', 'small'],
+      // the last row may be {ref: 'other', count: null, groups: n}: small groups
+      source: ['ref', 'count', 'rate', 'groups'],
+      engagement: [
+        'range',
+        'previousRange',
+        'asOf',
+        'closedThrough',
+        'active',
+        'previousActive',
+        'series',
+        'previousSeries',
+        'activation',
+        'previousActivation',
+        'retention',
+        'features',
+      ],
+      active: ['dau', 'wau', 'mau', 'stickiness'],
+      engagementDay: [
+        'date',
+        'dau',
+        'wau',
+        'mau',
+        'tasksCreated',
+        'tasksCompleted',
+      ],
+      activation: ['cohort', 'activated', 'rate'],
+      // day share null: not reached yet, or small (then small: true)
+      cohort: ['week', 'size', 'day1', 'day7', 'day30', 'small'],
+      // users: active users in range using it, rate over active users;
+      // search: a count of search requests in range, users null
+      feature: ['key', 'users', 'rate', 'count', 'small'],
+      health: [
+        'range',
+        'previousRange',
+        'asOf',
+        'closedThrough',
+        'series',
+        'previousSeries',
+        'email',
+        'runs',
+        'storage',
+      ],
+      healthDay: [
+        'date',
+        'loginFailed',
+        'rateLimited',
+        'emailSent',
+        'emailFailed',
+        'trashPurgeRuns',
+        'trashPurged',
+      ],
+      email: ['kind', 'sent', 'failed', 'failRate'],
+      runs: ['job', 'inRange', 'ok', 'failed', 'latest'],
+      run: ['startedAt', 'items', 'ms', 'ok'],
+      storage: [
+        'stickers',
+        'backgrounds',
+        'uploadBytes',
+        'uploadCapBytes',
+        'databaseBytes',
+        'databaseCapBytes',
+        'maxStickersPerUser',
+      ],
+      feedback: [
+        'range',
+        'previousRange',
+        'asOf',
+        'closedThrough',
+        'total',
+        'counts',
+        'unread',
+        'newInRange',
+        'previousNewInRange',
+        'items',
+      ],
+      feedbackItem: ['id', 'category', 'message', 'createdAt', 'read'],
     },
   },
   emailVerification: {

@@ -153,7 +153,13 @@
     "trashList": "/trash",
     "trashRestore": "/trash/:id/restore",
     "trashDelete": "/trash/:id",
-    "trashPurge": "/internal/trash/purge"
+    "trashPurge": "/internal/trash/purge",
+    "analyticsGrowth": "/internal/analytics/growth",
+    "analyticsEngagement": "/internal/analytics/engagement",
+    "analyticsHealth": "/internal/analytics/health",
+    "analyticsFeedback": "/internal/analytics/feedback",
+    "analyticsFeedbackRead": "/internal/analytics/feedback/:id/read",
+    "analyticsRollup": "/internal/analytics/rollup"
   },
   "dashboard": {
     "monthPattern": "^\\d{4}-(0[1-9]|1[0-2])$",
@@ -1174,6 +1180,229 @@
         "project_id",
         "task_id",
         "template_id"
+      ]
+    }
+  },
+  "analytics": {
+    "daysDefault": 30,
+    "daysMax": 365,
+    "rollupBackfillDays": 730,
+    "minGroup": 5,
+    "cohortWeeks": 8,
+    "retentionDays": [
+      1,
+      7,
+      30
+    ],
+    "activationHours": 24,
+    "feedbackLimitDefault": 20,
+    "feedbackLimitMax": 100,
+    "feedbackQueryMax": 100,
+    "jobRunsMax": 10,
+    "jobRunsKeepDays": 90,
+    "refMax": 40,
+    "refPattern": "^[a-z0-9][a-z0-9._-]{0,39}$",
+    "signupMethods": [
+      "email",
+      "google",
+      "discord",
+      "facebook"
+    ],
+    "emailKinds": [
+      "verify",
+      "reset"
+    ],
+    "jobs": [
+      "trash_purge",
+      "analytics_rollup"
+    ],
+    "events": [
+      "active_user",
+      "login_failed",
+      "rate_limited",
+      "email_sent_verify",
+      "email_failed_verify",
+      "email_sent_reset",
+      "email_failed_reset",
+      "search",
+      "trash_purge_run",
+      "trash_purged"
+    ],
+    "features": [
+      "bulletin",
+      "legacy",
+      "boards",
+      "repeating",
+      "pomodoro",
+      "search"
+    ],
+    "messages": {
+      "badRange": "Pick days 1-365, or from and to (YYYY-MM-DD, at most 365 days, not after today).",
+      "feedbackNotFound": "That feedback no longer exists."
+    },
+    "fields": {
+      "range": [
+        "from",
+        "to",
+        "days"
+      ],
+      "meta": [
+        "range",
+        "previousRange",
+        "asOf",
+        "closedThrough"
+      ],
+      "growth": [
+        "range",
+        "previousRange",
+        "asOf",
+        "closedThrough",
+        "totals",
+        "previousTotals",
+        "series",
+        "previousSeries",
+        "methods",
+        "sources",
+        "campaigns"
+      ],
+      "totals": [
+        "users",
+        "usersAtStart",
+        "verified",
+        "verifiedRate",
+        "signupsInRange"
+      ],
+      "growthDay": [
+        "date",
+        "signups"
+      ],
+      "method": [
+        "method",
+        "count",
+        "rate",
+        "verifiedRate",
+        "small"
+      ],
+      "source": [
+        "ref",
+        "count",
+        "rate",
+        "groups"
+      ],
+      "engagement": [
+        "range",
+        "previousRange",
+        "asOf",
+        "closedThrough",
+        "active",
+        "previousActive",
+        "series",
+        "previousSeries",
+        "activation",
+        "previousActivation",
+        "retention",
+        "features"
+      ],
+      "active": [
+        "dau",
+        "wau",
+        "mau",
+        "stickiness"
+      ],
+      "engagementDay": [
+        "date",
+        "dau",
+        "wau",
+        "mau",
+        "tasksCreated",
+        "tasksCompleted"
+      ],
+      "activation": [
+        "cohort",
+        "activated",
+        "rate"
+      ],
+      "cohort": [
+        "week",
+        "size",
+        "day1",
+        "day7",
+        "day30",
+        "small"
+      ],
+      "feature": [
+        "key",
+        "users",
+        "rate",
+        "count",
+        "small"
+      ],
+      "health": [
+        "range",
+        "previousRange",
+        "asOf",
+        "closedThrough",
+        "series",
+        "previousSeries",
+        "email",
+        "runs",
+        "storage"
+      ],
+      "healthDay": [
+        "date",
+        "loginFailed",
+        "rateLimited",
+        "emailSent",
+        "emailFailed",
+        "trashPurgeRuns",
+        "trashPurged"
+      ],
+      "email": [
+        "kind",
+        "sent",
+        "failed",
+        "failRate"
+      ],
+      "runs": [
+        "job",
+        "inRange",
+        "ok",
+        "failed",
+        "latest"
+      ],
+      "run": [
+        "startedAt",
+        "items",
+        "ms",
+        "ok"
+      ],
+      "storage": [
+        "stickers",
+        "backgrounds",
+        "uploadBytes",
+        "uploadCapBytes",
+        "databaseBytes",
+        "databaseCapBytes",
+        "maxStickersPerUser"
+      ],
+      "feedback": [
+        "range",
+        "previousRange",
+        "asOf",
+        "closedThrough",
+        "total",
+        "counts",
+        "unread",
+        "newInRange",
+        "previousNewInRange",
+        "items"
+      ],
+      "feedbackItem": [
+        "id",
+        "category",
+        "message",
+        "createdAt",
+        "read"
       ]
     }
   },

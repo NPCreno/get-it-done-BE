@@ -1,3 +1,4 @@
+import { bumpUsage, timedJob } from 'src/analytics/usage';
 import {
   ConflictException,
   Injectable,
@@ -396,7 +397,12 @@ export class TrashService {
    * instance is awake, and the FE's daily cron calls it through the internal
    * route. Returns how many entries went.
    */
-  async purge(): Promise<number> {
+  /** ANL-01: each run is recorded in job_runs (analytics Health). */
+  purge(): Promise<number> {
+    return timedJob('trash_purge', () => this.purgeOnce());
+  }
+
+  private async purgeOnce(): Promise<number> {
     const cutoff = this.cutoff();
     let total = 0;
     for (;;) {
@@ -420,6 +426,9 @@ export class TrashService {
       if (batch.length < PURGE_BATCH) break;
     }
     if (total > 0) this.logger.log(`purged ${total} trash item(s)`);
+    // ANL-01: health counters (runs and items, no ids).
+    bumpUsage('trash_purge_run');
+    bumpUsage('trash_purged', total);
     return total;
   }
 

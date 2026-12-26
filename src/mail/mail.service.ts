@@ -1,3 +1,4 @@
+import { bumpUsage } from 'src/analytics/usage';
 import { Injectable, Logger } from '@nestjs/common';
 import { mailConfig } from './mail-config';
 import { EmailContent, passwordResetEmail } from './password-reset-email';
@@ -94,17 +95,26 @@ export class MailService {
       this.logger.warn(
         `${label} email failed status=${timedOut ? 'timeout' : 'network'}`,
       );
+      this.countEmail(label, false);
       return false;
     }
     if (!res.ok) {
       this.logger.warn(`${label} email failed status=${res.status}`);
+      this.countEmail(label, false);
       return false;
     }
     const messageId = await this.messageIdOf(res);
     this.logger.log(
       `${label} email sent status=${res.status} messageId=${messageId}`,
     );
+    this.countEmail(label, true);
     return true;
+  }
+
+  /** ANL-01: per-kind sent/failed counts for analytics Health. */
+  private countEmail(label: string, sent: boolean): void {
+    if (label !== 'verify' && label !== 'reset') return;
+    bumpUsage(`email_${sent ? 'sent' : 'failed'}_${label}`);
   }
 
   /** Brevo answers {messageId} (or {messageIds} in sandbox); else "none". */

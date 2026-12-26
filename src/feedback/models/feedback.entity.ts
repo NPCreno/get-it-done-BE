@@ -39,6 +39,10 @@ export class FeedbackEntity {
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
 
+  /** ANL-01: when an admin marked it read in analytics; null = unread. */
+  @Column({ type: 'timestamptz', nullable: true, select: false })
+  readAt!: Date | null;
+
   @ManyToOne(() => UserEntity, { onDelete: 'CASCADE' })
   @JoinColumn({
     name: 'user_id',

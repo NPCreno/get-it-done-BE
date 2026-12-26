@@ -12,6 +12,9 @@ export interface SocialStateEntry {
   /** link and delete modes: the account that started it. */
   userId: string | null;
   rememberMe: boolean;
+  /** ANL-01, login mode: the signup's campaign tag, or null. */
+  ref?: string | null;
+  campaign?: string | null;
   /** PKCE verifier (Google); kept here, never sent to the browser. */
   verifier: string;
   expiresAt: number;
