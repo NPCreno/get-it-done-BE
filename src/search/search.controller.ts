@@ -3,6 +3,7 @@ import { AuthorizeGuard } from 'src/auth/guards/authorize.guard';
 import { AuthUserId } from 'src/auth/decorators/auth-user-id.decorator';
 import { parseSearchQuery } from './search-query';
 import { SearchService } from './search.service';
+import { bumpUsage } from 'src/analytics/usage';
 
 /** FEAT-20a: one search over the signed-in user's tasks and projects. */
 @Controller('api/search')
@@ -22,6 +23,8 @@ export class SearchController {
     @Query('limit') limit: unknown,
   ) {
     const query = parseSearchQuery(q, limit);
+    // ANL-01: a count of search requests (the palette asks as one types).
+    if (query.text !== '') bumpUsage('search');
     return {
       status: 'success',
       data: await this.searchService.search(userId, query),

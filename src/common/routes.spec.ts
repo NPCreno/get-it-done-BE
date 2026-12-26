@@ -32,6 +32,7 @@ import {
   InternalTrashController,
   TrashController,
 } from '../trash/trash.controller';
+import { InternalAnalyticsController } from '../analytics/analytics.controller';
 import { API_CONTRACT } from './api-contract';
 
 /**
@@ -71,7 +72,8 @@ type Ctl =
   | typeof FeedbackController
   | typeof SearchController
   | typeof TrashController
-  | typeof InternalTrashController;
+  | typeof InternalTrashController
+  | typeof InternalAnalyticsController;
 
 function routeOf(controller: Ctl, method: string) {
   const handler = Object.getOwnPropertyDescriptor(controller.prototype, method)
@@ -169,6 +171,42 @@ describe('API_CONTRACT.routes', () => {
     ['trashRestore', TrashController, 'restore', RequestMethod.POST],
     ['trashDelete', TrashController, 'remove', RequestMethod.DELETE],
     ['trashPurge', InternalTrashController, 'purge', RequestMethod.POST],
+    [
+      'analyticsGrowth',
+      InternalAnalyticsController,
+      'growth',
+      RequestMethod.GET,
+    ],
+    [
+      'analyticsEngagement',
+      InternalAnalyticsController,
+      'engagement',
+      RequestMethod.GET,
+    ],
+    [
+      'analyticsHealth',
+      InternalAnalyticsController,
+      'health',
+      RequestMethod.GET,
+    ],
+    [
+      'analyticsFeedback',
+      InternalAnalyticsController,
+      'feedback',
+      RequestMethod.GET,
+    ],
+    [
+      'analyticsFeedbackRead',
+      InternalAnalyticsController,
+      'markRead',
+      RequestMethod.POST,
+    ],
+    [
+      'analyticsRollup',
+      InternalAnalyticsController,
+      'rollup',
+      RequestMethod.POST,
+    ],
     [
       'accountPreferences',
       AccountController,

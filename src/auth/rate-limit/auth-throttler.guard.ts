@@ -6,6 +6,7 @@ import {
   ThrottlerRequest,
 } from '@nestjs/throttler';
 import { Response } from 'express';
+import { bumpUsage } from 'src/analytics/usage';
 
 /**
  * The one guard behind @RateLimit(group). Which throttlers run for a route is
@@ -23,6 +24,7 @@ export class AuthThrottlerGuard extends ThrottlerGuard {
       // Name only: never the IP, identifier, key or tracker.
       if (e instanceof ThrottlerException) {
         this.auditLog.warn(`${props.throttler.name} blocked`);
+        bumpUsage('rate_limited');
       }
       throw e;
     }

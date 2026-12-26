@@ -1,3 +1,4 @@
+import { bumpUsage } from 'src/analytics/usage';
 import { isEmailLike, normalizeEmail } from './identifier';
 import {
   BadRequestException,
@@ -88,6 +89,10 @@ export class UserService {
         role: 'standard',
         user_id,
         status: 'active',
+        // ANL-01: counted in admin analytics only.
+        signupMethod: 'email',
+        signupRef: userDto.ref ?? null,
+        signupCampaign: userDto.campaign ?? null,
       });
 
       // Save the new user with the hashed password
@@ -101,6 +106,10 @@ export class UserService {
       const {
         password: _,
         identityChangedAt: __,
+        // ANL-01: analytics only, never in a response.
+        signupMethod: ___,
+        signupRef: ____,
+        signupCampaign: _____,
         ...userWithoutPassword
       } = savedUser;
 
@@ -413,6 +422,7 @@ export class UserService {
     try {
       entity = await this.checkCredentials(identifier, password);
     } catch {
+      bumpUsage('login_failed');
       throw new UnauthorizedException('Invalid credentials');
     }
     if (key) this.loginAttempts.clear(key);

@@ -38,8 +38,11 @@ describe('Feedback migration (FEAT-06)', () => {
     0,
     all.findIndex((M) => new M().name === NAME) + 1,
   );
+  // ANL-01's later migration adds feedback."readAt": not this migration's drift.
   const drift = async () =>
-    (await ds.driver.createSchemaBuilder().log()).upQueries.map((q) => q.query);
+    (await ds.driver.createSchemaBuilder().log()).upQueries
+      .map((q) => q.query)
+      .filter((q) => !q.includes('"readAt"'));
   const tableExists = async () =>
     (
       await ds.query(

@@ -101,6 +101,32 @@ export class UserEntity {
   dashboardMode!: string | null;
 
   /**
+   * ANL-01: how the account was made, API_CONTRACT.analytics.signupMethods
+   * (email or the provider). Counted in admin analytics, never shown per user.
+   */
+  @Column({ type: 'varchar', length: 16, nullable: true, select: false })
+  signupMethod!: string | null;
+
+  /**
+   * ANL-01: where the signup came from (`?ref=`, utm_source or the referring
+   * site; analytics.refPattern), null = direct. Counted only.
+   */
+  @Column({ type: 'varchar', length: 40, nullable: true, select: false })
+  signupRef!: string | null;
+
+  /** ANL-01: the utm_campaign the signup came with, null = none. Counted only. */
+  @Column({ type: 'varchar', length: 40, nullable: true, select: false })
+  signupCampaign!: string | null;
+
+  /**
+   * ANL-01: the last UTC day the account used the app (a date, no time),
+   * moved at most once a day. Only counted (DAU/WAU/MAU, retention); never
+   * shown or returned per user.
+   */
+  @Column({ type: 'date', nullable: true, select: false })
+  lastActiveOn!: string | null;
+
+  /**
    * FEAT-04a: false only for an account made by an outside sign-in (Google,
    * Discord), until a password reset sets one. Such an account cannot remove
    * its last connected sign-in. Hidden from entity reads.
