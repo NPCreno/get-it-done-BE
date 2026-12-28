@@ -590,6 +590,27 @@ describe('api contract (integration)', () => {
       });
       fixture('task-assignee', assigned.body);
 
+      // FEAT-22a: PATCH :task_id/star and GET starred
+      const starredOne = await request(server())
+        .patch(`/api/tasks/${byTitle('With everything').task_id}/star`)
+        .set(bearer(A))
+        .send({ starred: true });
+      expect(starredOne.status).toBe(200);
+      expect(Object.keys(starredOne.body.data).sort()).toEqual(
+        [...API_CONTRACT.tasks.fields.starResult].sort(),
+      );
+      fixture('task-star', starredOne.body);
+      await request(server())
+        .patch(`/api/tasks/${repeating[0].task_id}/star`)
+        .set(bearer(A))
+        .send({ starred: true });
+      const starredList = await request(server())
+        .get('/api/tasks/starred')
+        .set(bearer(A));
+      expect(starredList.status).toBe(200);
+      expect(starredList.body.data).toHaveLength(2);
+      fixture('tasks-starred', starredList.body);
+
       // FEAT-15a: PATCH :task_id/position and GET/PUT :project_id/filters
       const moved = await request(server())
         .patch(`/api/tasks/${byTitle('With everything').task_id}/position`)

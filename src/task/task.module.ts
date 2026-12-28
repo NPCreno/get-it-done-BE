@@ -23,6 +23,8 @@ import { TaskAssignService } from './task-assign.service';
 import { MonthReviewService } from './month-review.service';
 import { ReviewController } from './review.controller';
 import { TaskSeriesService } from './task-series.service';
+import { TaskStarService } from './task-star.service';
+import { TaskStarEntity } from './models/task-star.entity';
 import { TaskPositionService } from './task-position.service';
 
 @Module({
@@ -33,6 +35,7 @@ import { TaskPositionService } from './task-position.service';
       ProjectEntity,
       UserEntity,
       TaskSubInstanceEntity,
+      TaskStarEntity,
     ]),
     AuthModule,
     UserModule,
@@ -54,6 +57,7 @@ import { TaskPositionService } from './task-position.service';
     MonthReviewService,
     TaskPositionService,
     TaskSeriesService,
+    TaskStarService,
   ],
   controllers: [TaskController, ReviewController],
   exports: [

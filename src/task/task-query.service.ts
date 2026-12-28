@@ -7,10 +7,10 @@ import { UserEntity } from 'src/user/models/user.entity';
 import {
   TaskInstanceResponse,
   TaskProjectRow,
-  TaskSharingFields,
+  TaskViewerFields,
 } from './interfaces/taskInstanceResponse';
 import { TaskSubInstanceResponse } from './interfaces/taskSubInstanceResponse';
-import { accessibleTo, myTasks } from './task-scope';
+import { accessibleTo, myTasks, starredAtSql } from './task-scope';
 import { TaskAccessService, rethrowAccess } from './task-access.service';
 import { RepeatInfo, TaskSeriesService } from './task-series.service';
 
@@ -40,6 +40,7 @@ interface TaskMeta {
   assignee_username: string | null;
   owner_id: string | null;
   owner_username: string | null;
+  starred_at: Date | null;
 }
 
 /** Escapes LIKE wildcards so a search is a plain substring match. */
@@ -63,13 +64,15 @@ function columnsOf(t: TaskInstanceEntity) {
 function sharingOf(
   m: TaskMeta | undefined,
   viewerId: string,
-): TaskSharingFields {
+): TaskViewerFields {
   return {
     user_id: m?.creator_id ?? '',
     creator_username: m?.creator_username ?? null,
     assignee_id: m?.assignee_id ?? null,
     assignee_username: m?.assignee_username ?? null,
     can_delete: !!m && (m.creator_id === viewerId || m.owner_id === viewerId),
+    starred: !!m?.starred_at,
+    starredAt: m?.starred_at ?? null,
   };
 }
 
@@ -207,7 +210,7 @@ export class TaskQueryService {
       // FEAT-15a: a board card shows "done/total" sub-tasks. Callers that
       // only count rows (the projects list) skip loading them.
       const [meta, subs] = await Promise.all([
-        this.metaOf(ids),
+        this.metaOf(ids, tokenUserId),
         opts.withSubtasks === false
           ? new Map<string, TaskSubInstanceResponse[]>()
           : this.subInstancesOf(ids),
@@ -337,13 +340,14 @@ export class TaskQueryService {
       .addSelect(['po.id', 'po.user_id', 'po.username']);
   }
 
-  private async toUserRows(
+  /** `getTasksByUser` rows, in the given order (also for TaskStarService). */
+  async toUserRows(
     data: TaskInstanceEntity[],
     viewerId: string,
   ): Promise<TaskInstanceResponse[]> {
     const taskIds = data.map((task) => task.task_id);
     const [meta, subs] = await Promise.all([
-      this.metaOf(taskIds),
+      this.metaOf(taskIds, viewerId),
       this.subInstancesOf(taskIds),
     ]);
     return data.map((t) => {
@@ -361,21 +365,25 @@ export class TaskQueryService {
     });
   }
 
-  private async metaOf(taskIds: string[]): Promise<Map<string, TaskMeta>> {
+  private async metaOf(
+    taskIds: string[],
+    viewerId: string,
+  ): Promise<Map<string, TaskMeta>> {
     const out = new Map<string, TaskMeta>();
     if (taskIds.length === 0) return out;
     const rows: TaskMeta[] = await this.taskInstanceRepository.query(
       `SELECT t."task_id", t."user_id" AS "creator_id",
               cu."username" AS "creator_username",
               t."assignee_id", au."username" AS "assignee_username",
-              p."user_id" AS "owner_id", ou."username" AS "owner_username"
+              p."user_id" AS "owner_id", ou."username" AS "owner_username",
+              ${starredAtSql('t', '$2')} AS "starred_at"
          FROM "task_instance_entity" t
          LEFT JOIN "users" cu ON cu."user_id" = t."user_id"
          LEFT JOIN "users" au ON au."user_id" = t."assignee_id"
          LEFT JOIN "project_entity" p ON p."project_id" = t."project_id"
          LEFT JOIN "users" ou ON ou."user_id" = p."user_id"
         WHERE t."task_id" = ANY($1)`,
-      [taskIds],
+      [taskIds, viewerId],
     );
     for (const r of rows) out.set(r.task_id, r);
     return out;

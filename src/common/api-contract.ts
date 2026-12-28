@@ -93,6 +93,10 @@ export const API_CONTRACT = {
     taskAssignee: '/tasks/:task_id/assignee',
     // FEAT-15a: PATCH boards.fields.moveBody -> {status, data: boards.fields.moved}
     taskPosition: '/tasks/:task_id/position',
+    // FEAT-22a: PATCH tasks.fields.starBody -> {status, data: tasks.fields.starResult}
+    taskStar: '/tasks/:task_id/star',
+    // FEAT-22a: GET ?tz=<IANA> -> {status, data: [getTasksByUser row + repeat]}
+    tasksStarred: '/tasks/starred',
     // FEAT-15a: GET -> {status, data: boards.fields.saved} (defaults when never saved)
     boardFilters: '/projects/:project_id/filters',
     // FEAT-15a: PUT boards.fields.saved (replaces) -> same as GET
@@ -385,6 +389,13 @@ export const API_CONTRACT = {
       // assignee route. The board's manual order key (see boards),
       // or null until the board is first reordered.
       board: ['position'],
+      // FEAT-22a: the viewer's own star, private to them, on every row of
+      // getTasksByUser, getTasksByProj, the assignee route and tasksStarred.
+      // starredAt is an ISO string or null. A repeating task is starred as a
+      // series: every copy carries it.
+      star: ['starred', 'starredAt'],
+      starBody: ['starred'],
+      starResult: ['task_id', 'template_id', 'starred', 'starredAt'],
       // FEAT-15a: getTasksByProj rows now also carry the sub-tasks, as
       // getTasksByUser rows do (a board card shows "done/total").
       projectRow: ['subInstances'],

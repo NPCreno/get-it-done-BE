@@ -29,6 +29,8 @@
     "creator_username": "user_a",
     "assignee_username": null,
     "can_delete": true,
+    "starred": false,
+    "starredAt": null,
     "template_id": null,
     "repeat": null
   },
@@ -52,6 +54,8 @@
     "creator_username": "user_a",
     "assignee_username": null,
     "can_delete": true,
+    "starred": false,
+    "starredAt": null,
     "template_id": null,
     "repeat": null
   },
@@ -75,6 +79,8 @@
     "creator_username": "user_a",
     "assignee_username": null,
     "can_delete": true,
+    "starred": false,
+    "starredAt": null,
     "template_id": "TMP-000000001",
     "repeat": {
       "template_id": "TMP-000000001",

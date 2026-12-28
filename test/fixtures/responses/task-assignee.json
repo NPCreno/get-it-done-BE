@@ -32,6 +32,8 @@
     "user_id": "user-000000001",
     "creator_username": "user_a",
     "assignee_username": "user_a",
-    "can_delete": true
+    "can_delete": true,
+    "starred": false,
+    "starredAt": null
   }
 }

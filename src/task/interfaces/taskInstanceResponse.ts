@@ -14,8 +14,20 @@ export interface TaskSharingFields {
   can_delete: boolean;
 }
 
+/** FEAT-22a: the viewer's own star, on every task row. A repeating task's star is its series'. */
+export interface TaskStarFields {
+  starred: boolean;
+  starredAt: Date | null;
+}
+
+/** `PATCH :task_id/star`. */
+export interface TaskStarResult extends TaskStarFields {
+  task_id: string;
+  template_id: string | null;
+}
+
 /** A row of `getTasksByProj` (raw array). */
-export interface TaskProjectRow extends TaskSharingFields {
+export interface TaskProjectRow extends TaskSharingFields, TaskStarFields {
   id: string;
   task_id: string;
   title: string;
@@ -38,11 +50,21 @@ export interface TaskProjectRow extends TaskSharingFields {
 }
 
 /** A row of `getTasksByUser` and of the assignee route. */
-export interface TaskInstanceResponse
-  extends Omit<TaskProjectRow, 'project_id'> {
+export interface TaskInstanceResponse extends Omit<
+  TaskProjectRow,
+  'project_id'
+> {
   project_id: string | null;
   project_title: string | null;
   project_owner_username: string | null;
   template_id: string | null;
   subInstances: TaskSubInstanceResponse[];
 }
+
+/** A row of `GET /api/tasks/starred`: `repeat` is set on a repeating series. */
+export interface StarredTaskRow extends TaskInstanceResponse {
+  repeat: RepeatInfo | null;
+}
+
+/** What a row says about its viewer: sharing (FEAT-09a) and my star (FEAT-22a). */
+export type TaskViewerFields = TaskSharingFields & TaskStarFields;
