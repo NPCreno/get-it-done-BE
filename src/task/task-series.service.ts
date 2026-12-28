@@ -54,14 +54,21 @@ export class TaskSeriesService {
                        AND tpl_live."deletedAt" IS NULL)`;
   }
 
-  /** One pick per live series of the project, with its repeat info. */
+  /**
+   * One pick per live series, with its repeat info: the project's (`scope` is
+   * its id) or the given templates' (their integer ids).
+   */
   async picks(
-    projectId: string,
+    scope: string | number[],
     viewerId: string,
     tz?: string,
   ): Promise<{ pick: SeriesPick; repeat: RepeatInfo }[]> {
     const zone = await zoneFor(this.tasks.manager, viewerId, tz);
     const today = localDate(this.now(), zone);
+    const where =
+      typeof scope === 'string'
+        ? 't."project_id" = $1'
+        : 't."templateId" = ANY($1)';
     const occ: Occurrence[] = await this.tasks.query(
       `SELECT * FROM (
          SELECT t."task_id", t."templateId" AS "template", t."status"::text AS "status",
@@ -71,10 +78,10 @@ export class TaskSeriesService {
            FROM "task_instance_entity" t
            JOIN "task_template_entity" tpl
              ON tpl."id" = t."templateId" AND tpl."deletedAt" IS NULL
-          WHERE t."project_id" = $1 AND t."deletedAt" IS NULL
+          WHERE ${where} AND t."deletedAt" IS NULL
             AND (t."occurrenceDate" IS NOT NULL OR t."due_date" IS NOT NULL)
        ) o WHERE o."date" >= $3`,
-      [projectId, zone, addDays(today, -MISSED_DAYS)],
+      [scope, zone, addDays(today, -MISSED_DAYS)],
     );
     const picks = pickSeries(
       occ.map((o) => ({ ...o, template: Number(o.template) })),

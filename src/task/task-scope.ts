@@ -36,6 +36,14 @@ export function accessibleTo(alias: string, param = 'uid'): string {
              WHERE "am"."project_id" = ${projectId} AND "am"."user_id" = :${param})))))`;
 }
 
+/** FEAT-22a: when the viewer starred the row's task or its series, or null. */
+export function starredAtSql(alias: string, viewer: string): string {
+  return `(SELECT min("ts"."starredAt") FROM "task_stars" "ts"
+    WHERE "ts"."user_id" = ${viewer}
+      AND ("ts"."task_id" = ${col(alias, 'task_id')}
+        OR "ts"."template_id" = ${col(alias, 'templateId')}))`;
+}
+
 /** "My tasks": responsible for it and still allowed to see it. */
 export function myTasks(alias: string, param = 'uid'): string {
   return `${responsibleIs(alias, param)} AND ${accessibleTo(alias, param)}`;

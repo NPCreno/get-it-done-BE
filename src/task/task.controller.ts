@@ -33,8 +33,14 @@ import { RenameSubTaskDto } from './dto/rename-subtask-dto';
 import { SetAssigneeDto } from './dto/set-assignee-dto';
 import { MoveTaskDto } from './dto/move-task-dto';
 import { MovedTask, TaskPositionService } from './task-position.service';
+import { StarTaskDto } from './dto/star-task-dto';
+import { TaskStarService } from './task-star.service';
 import { TaskAssignService } from './task-assign.service';
-import { TaskInstanceResponse } from './interfaces/taskInstanceResponse';
+import {
+  StarredTaskRow,
+  TaskInstanceResponse,
+  TaskStarResult,
+} from './interfaces/taskInstanceResponse';
 import { TaskDayService } from './task-day.service';
 import { OptionalTimeZonePipe } from 'src/common/local-time';
 import { parseMonth } from './local-days';
@@ -62,6 +68,7 @@ export class TaskController {
     private taskAssignService: TaskAssignService,
     private taskDayService: TaskDayService,
     private taskPositionService: TaskPositionService,
+    private taskStarService: TaskStarService,
   ) {}
 
   @UseGuards(AuthorizeGuard)
@@ -168,6 +175,17 @@ export class TaskController {
     );
   }
 
+  /** FEAT-22a: every unfinished task I starred, across projects. */
+  @UseGuards(AuthorizeGuard)
+  @Get('starred')
+  async starred(
+    @AuthUserId() userId: string,
+    @Query('tz', OptionalTimeZonePipe) tz?: string,
+  ): Promise<{ status: 'success'; data: StarredTaskRow[] }> {
+    const data = await this.taskStarService.listStarred(userId, tz);
+    return { status: 'success', data };
+  }
+
   @UseGuards(AuthorizeGuard)
   @Patch(':task_id')
   async update(
@@ -197,6 +215,22 @@ export class TaskController {
     const data = await this.taskAssignService.setAssignee(
       task_id,
       dto.assignee_id,
+      userId,
+    );
+    return { status: 'success', data };
+  }
+
+  /** FEAT-22a: my own star on a task I may see; a repeating task's series. */
+  @UseGuards(AuthorizeGuard)
+  @Patch(':task_id/star')
+  async setStar(
+    @Param('task_id') task_id: string,
+    @Body() dto: StarTaskDto,
+    @AuthUserId() userId: string,
+  ): Promise<{ status: 'success'; data: TaskStarResult }> {
+    const data = await this.taskStarService.setStar(
+      task_id,
+      dto.starred,
       userId,
     );
     return { status: 'success', data };

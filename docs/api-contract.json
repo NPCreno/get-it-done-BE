@@ -109,6 +109,8 @@
     "oauthGrantRevoke": "/oauth/grants/:id",
     "taskAssignee": "/tasks/:task_id/assignee",
     "taskPosition": "/tasks/:task_id/position",
+    "taskStar": "/tasks/:task_id/star",
+    "tasksStarred": "/tasks/starred",
     "boardFilters": "/projects/:project_id/filters",
     "boardFiltersUpdate": "/projects/:project_id/filters",
     "projectUpdate": "/projects/:project_id",
@@ -453,6 +455,19 @@
       ],
       "board": [
         "position"
+      ],
+      "star": [
+        "starred",
+        "starredAt"
+      ],
+      "starBody": [
+        "starred"
+      ],
+      "starResult": [
+        "task_id",
+        "template_id",
+        "starred",
+        "starredAt"
       ],
       "projectRow": [
         "subInstances"

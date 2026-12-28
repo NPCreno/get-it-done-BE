@@ -24,7 +24,9 @@
       "user_id": "user-000000001",
       "creator_username": "user_a",
       "assignee_username": null,
-      "can_delete": true
+      "can_delete": true,
+      "starred": false,
+      "starredAt": null
     },
     {
       "id": "00000000-0000-4000-8000-000000000002",
@@ -48,7 +50,9 @@
       "user_id": "user-000000001",
       "creator_username": "user_a",
       "assignee_username": null,
-      "can_delete": true
+      "can_delete": true,
+      "starred": false,
+      "starredAt": null
     },
     {
       "id": "00000000-0000-4000-8000-000000000003",
@@ -72,7 +76,9 @@
       "user_id": "user-000000001",
       "creator_username": "user_a",
       "assignee_username": null,
-      "can_delete": true
+      "can_delete": true,
+      "starred": false,
+      "starredAt": null
     },
     {
       "id": "00000000-0000-4000-8000-000000000004",
@@ -96,7 +102,9 @@
       "user_id": "user-000000001",
       "creator_username": "user_a",
       "assignee_username": null,
-      "can_delete": true
+      "can_delete": true,
+      "starred": false,
+      "starredAt": null
     },
     {
       "id": "00000000-0000-4000-8000-000000000005",
@@ -120,7 +128,9 @@
       "user_id": "user-000000001",
       "creator_username": "user_a",
       "assignee_username": null,
-      "can_delete": true
+      "can_delete": true,
+      "starred": false,
+      "starredAt": null
     },
     {
       "id": "00000000-0000-4000-8000-000000000006",
@@ -144,7 +154,9 @@
       "user_id": "user-000000001",
       "creator_username": "user_a",
       "assignee_username": null,
-      "can_delete": true
+      "can_delete": true,
+      "starred": false,
+      "starredAt": null
     },
     {
       "id": "00000000-0000-4000-8000-000000000007",
@@ -168,7 +180,9 @@
       "user_id": "user-000000001",
       "creator_username": "user_a",
       "assignee_username": null,
-      "can_delete": true
+      "can_delete": true,
+      "starred": false,
+      "starredAt": null
     },
     {
       "id": "00000000-0000-4000-8000-000000000008",
@@ -192,7 +206,9 @@
       "user_id": "user-000000001",
       "creator_username": "user_a",
       "assignee_username": null,
-      "can_delete": true
+      "can_delete": true,
+      "starred": false,
+      "starredAt": null
     },
     {
       "id": "00000000-0000-4000-8000-000000000009",
@@ -216,7 +232,9 @@
       "user_id": "user-000000001",
       "creator_username": "user_a",
       "assignee_username": null,
-      "can_delete": true
+      "can_delete": true,
+      "starred": false,
+      "starredAt": null
     },
     {
       "id": "00000000-0000-4000-8000-000000000010",
@@ -240,7 +258,9 @@
       "user_id": "user-000000001",
       "creator_username": "user_a",
       "assignee_username": null,
-      "can_delete": true
+      "can_delete": true,
+      "starred": false,
+      "starredAt": null
     },
     {
       "id": "00000000-0000-4000-8000-000000000011",
@@ -264,7 +284,9 @@
       "user_id": "user-000000001",
       "creator_username": "user_a",
       "assignee_username": null,
-      "can_delete": true
+      "can_delete": true,
+      "starred": false,
+      "starredAt": null
     },
     {
       "id": "00000000-0000-4000-8000-000000000012",
@@ -288,7 +310,9 @@
       "user_id": "user-000000001",
       "creator_username": "user_a",
       "assignee_username": null,
-      "can_delete": true
+      "can_delete": true,
+      "starred": false,
+      "starredAt": null
     },
     {
       "id": "00000000-0000-4000-8000-000000000013",
@@ -312,7 +336,9 @@
       "user_id": "user-000000001",
       "creator_username": "user_a",
       "assignee_username": null,
-      "can_delete": true
+      "can_delete": true,
+      "starred": false,
+      "starredAt": null
     },
     {
       "id": "00000000-0000-4000-8000-000000000014",
@@ -346,7 +372,9 @@
       "user_id": "user-000000001",
       "creator_username": "user_a",
       "assignee_username": null,
-      "can_delete": true
+      "can_delete": true,
+      "starred": false,
+      "starredAt": null
     },
     {
       "id": "00000000-0000-4000-8000-000000000016",
@@ -370,7 +398,9 @@
       "user_id": "user-000000001",
       "creator_username": "user_a",
       "assignee_username": null,
-      "can_delete": true
+      "can_delete": true,
+      "starred": false,
+      "starredAt": null
     },
     {
       "id": "00000000-0000-4000-8000-000000000017",
@@ -394,7 +424,9 @@
       "user_id": "user-000000001",
       "creator_username": "user_a",
       "assignee_username": null,
-      "can_delete": true
+      "can_delete": true,
+      "starred": false,
+      "starredAt": null
     },
     {
       "id": "00000000-0000-4000-8000-000000000018",
@@ -418,7 +450,9 @@
       "user_id": "user-000000001",
       "creator_username": "user_a",
       "assignee_username": null,
-      "can_delete": true
+      "can_delete": true,
+      "starred": false,
+      "starredAt": null
     },
     {
       "id": "00000000-0000-4000-8000-000000000019",
@@ -442,7 +476,9 @@
       "user_id": "user-000000001",
       "creator_username": "user_a",
       "assignee_username": null,
-      "can_delete": true
+      "can_delete": true,
+      "starred": false,
+      "starredAt": null
     },
     {
       "id": "00000000-0000-4000-8000-000000000020",
@@ -466,7 +502,9 @@
       "user_id": "user-000000001",
       "creator_username": "user_a",
       "assignee_username": null,
-      "can_delete": true
+      "can_delete": true,
+      "starred": false,
+      "starredAt": null
     },
     {
       "id": "00000000-0000-4000-8000-000000000021",
@@ -490,7 +528,9 @@
       "user_id": "user-000000001",
       "creator_username": "user_a",
       "assignee_username": null,
-      "can_delete": true
+      "can_delete": true,
+      "starred": false,
+      "starredAt": null
     },
     {
       "id": "00000000-0000-4000-8000-000000000022",
@@ -514,7 +554,9 @@
       "user_id": "user-000000001",
       "creator_username": "user_a",
       "assignee_username": null,
-      "can_delete": true
+      "can_delete": true,
+      "starred": false,
+      "starredAt": null
     },
     {
       "id": "00000000-0000-4000-8000-000000000023",
@@ -538,7 +580,9 @@
       "user_id": "user-000000001",
       "creator_username": "user_a",
       "assignee_username": null,
-      "can_delete": true
+      "can_delete": true,
+      "starred": false,
+      "starredAt": null
     },
     {
       "id": "00000000-0000-4000-8000-000000000024",
@@ -562,7 +606,9 @@
       "user_id": "user-000000001",
       "creator_username": "user_a",
       "assignee_username": null,
-      "can_delete": true
+      "can_delete": true,
+      "starred": false,
+      "starredAt": null
     },
     {
       "id": "00000000-0000-4000-8000-000000000025",
@@ -586,7 +632,9 @@
       "user_id": "user-000000001",
       "creator_username": "user_a",
       "assignee_username": null,
-      "can_delete": true
+      "can_delete": true,
+      "starred": false,
+      "starredAt": null
     },
     {
       "id": "00000000-0000-4000-8000-000000000026",
@@ -610,7 +658,9 @@
       "user_id": "user-000000001",
       "creator_username": "user_a",
       "assignee_username": null,
-      "can_delete": true
+      "can_delete": true,
+      "starred": false,
+      "starredAt": null
     }
   ]
 }
