@@ -111,6 +111,8 @@
     "taskPosition": "/tasks/:task_id/position",
     "taskStar": "/tasks/:task_id/star",
     "tasksStarred": "/tasks/starred",
+    "taskSorts": "/tasks/sorts",
+    "taskSortsUpdate": "/tasks/sorts",
     "boardFilters": "/projects/:project_id/filters",
     "boardFiltersUpdate": "/projects/:project_id/filters",
     "projectUpdate": "/projects/:project_id",
@@ -841,6 +843,41 @@
         "due",
         "assignee",
         "q"
+      ]
+    }
+  },
+  "sorts": {
+    "lists": [
+      "today",
+      "starred-everywhere"
+    ],
+    "sortFields": [
+      "due",
+      "priority",
+      "title",
+      "newest",
+      "manual"
+    ],
+    "dirs": [
+      "asc",
+      "desc"
+    ],
+    "orderMax": 2000,
+    "messages": {
+      "unknownList": "Unknown list."
+    },
+    "fields": {
+      "saveBody": [
+        "list",
+        "field",
+        "dir",
+        "order"
+      ],
+      "saved": [
+        "list",
+        "field",
+        "dir",
+        "order"
       ]
     }
   },

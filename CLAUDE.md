@@ -224,7 +224,7 @@ Optional `MCP_ALLOWED_ORIGINS` (FEAT-07a): comma-separated origins allowed to ca
 OAuth issuer (FEAT-07c): Render's automatic `RENDER_EXTERNAL_URL` (no setting to add), else optional `PUBLIC_API_URL` (an origin only, else boot fails), else `http://localhost:<PORT>`. Production with neither only warns.
 `NODE_ENV`, `FRONTEND_URL_ALLOW_LOCAL`, `MCP_ALLOWED_ORIGINS`, `BREVO_API_KEY`, `MAIL_FROM_EMAIL`, `MAIL_FROM_NAME`, `BREVO_SANDBOX`, `PUBLIC_API_URL` (`RENDER_EXTERNAL_URL` from Render), `DATABASE_URL`, `DATABASE_SYNCHRONIZE`, `JWT_SECRET`, `JWT_ACCESS_EXPIRATION`, `JWT_REFRESH_SECRET`, `JWT_REFRESH_EXPIRATION`, `JWT_REFRESH_EXPIRATION_SHORT`, `REFRESH_REUSE_GRACE_SECONDS`, `INTERNAL_API_SECRET`, `FRONTEND_URL`, `PORT`
 
-## API endpoints (71)
+## API endpoints (75)
 - `GET /` — health check (1)
 - `/api/auth` — `POST refresh`, `POST logout`, FEAT-12a `POST recover` (public), FEAT-02a `GET password-reset`, `POST password-reset/request`, `POST password-reset/confirm` (public) (6)
 - `/api/user` — create, loginEmail, loginUsername, get/:id, getAll, delete :id, :id/hard, update/:user_id (8)
@@ -232,7 +232,7 @@ OAuth issuer (FEAT-07c): Render's automatic `RENDER_EXTERNAL_URL` (no setting to
 - `/api/focus-sessions` — R3a `POST` (1)
 - `/api/review` — RD-5a `GET month/:user_id?month=YYYY-MM&tz=` (month in review: R6a's month view + `daysInMonth`, `longestRun`, `previous`, `projects`, `awards`) (1)
 - `/api/users/me` — R4a `GET preferences`, `PATCH preferences` (RD-5a adds `monthReviewSeen`), `POST password`, `POST delete`, FEAT-12a `GET recovery-codes`, `POST recovery-codes` (6)
-- `/api/tasks` — 24 endpoints (FEAT-22 adds `GET starred` and `PATCH :task_id/star`, FEAT-09a adds `PATCH :task_id/assignee`, R6a `GET today/:user_id` and `GET month/:user_id`, FEAT-15a `PATCH :task_id/position`), see `FEATURE_MAP.md`
+- `/api/tasks` — 26 endpoints (FEAT-23 adds `GET sorts` and `PUT sorts`, FEAT-22 adds `GET starred` and `PATCH :task_id/star`, FEAT-09a adds `PATCH :task_id/assignee`, R6a `GET today/:user_id` and `GET month/:user_id`, FEAT-15a `PATCH :task_id/position`), see `FEATURE_MAP.md`
 - `/api/chat` — `projects/:project_id/members` (GET, POST `{username}`, DELETE `:user_id`), `shared-projects` (GET), `projects/:project_id/messages` (GET `limit`/`cursor`, POST `{body}`, DELETE `:id`), FEAT-08a `unread` (GET, `{items: [{project_id, unread_count}], total}`, counts capped at 100) and `projects/:project_id/read` (PUT `{message_id}`, never moves back) (9). Responses `{status:'success', data}`; shapes and socket frames in `API_CONTRACT.chat` and `FEATURE_MAP.md`. WebSocket `/api/chat/ws` (not counted): Origin = `FRONTEND_URL`, first frame `{type:'auth', token}` within 5 s, close 4401 on bad auth or token expiry, `join`/`leave`, server frames `{type, data}`. Rooms are in memory (one instance)
 - `/api/tokens` (FEAT-07a) — `GET` (list), `POST {name, expires_in_days}` (201, the only response with the secret), `DELETE :id` (revoke) (3). Responses `{status:'success', data}`; shapes in `API_CONTRACT.tokens.fields`
 - `/mcp` (not counted, not under `/api`) — the MCP endpoint, personal access tokens or OAuth access tokens
