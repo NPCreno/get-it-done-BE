@@ -23,6 +23,7 @@ import { TaskAssignService } from './task-assign.service';
 import { MonthReviewService } from './month-review.service';
 import { ReviewController } from './review.controller';
 import { TaskSeriesService } from './task-series.service';
+import { TaskRepeatService } from './task-repeat.service';
 import { TaskPositionService } from './task-position.service';
 
 @Module({
@@ -53,6 +54,7 @@ import { TaskPositionService } from './task-position.service';
     TaskGeneratorService,
     MonthReviewService,
     TaskPositionService,
+    TaskRepeatService,
     TaskSeriesService,
   ],
   controllers: [TaskController, ReviewController],

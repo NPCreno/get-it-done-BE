@@ -4,6 +4,8 @@ import { Repository } from 'typeorm';
 import { addDays, localDate } from 'src/common/local-time';
 import { TaskInstanceEntity } from './models/taskInstance.entity';
 import { MISSED_DAYS, Occurrence, pickSeries, SeriesPick } from './task-series';
+import { scheduleOf } from './recurrence-dates';
+import { formatRule } from './repeat-rule';
 import { zoneFor } from './user-zone';
 
 /** BUG-10: the `repeat` field of a series row (`getTasksByProj?repeats=series`). */
@@ -13,21 +15,36 @@ export interface RepeatInfo {
   every: 'Day' | 'Week' | 'Month';
   /** Week: the weekday names (`Monday`...), else null. */
   days: string[] | null;
-  /** Month: the start date's local day of the month (1-31), else null. */
+  /** Month: the day of the month (1-31), else null. */
   month_day: number | null;
   occurrence_date: string;
   due_today: boolean;
   done_today: boolean;
   next_date: string | null;
   missed: { task_id: string; date: string }[];
+  /** FEAT-25: the whole rule (`every`, `days`, `month_day` are its nearest old words). */
+  rrule: string | null;
+  /** FEAT-25: "3 of 6" of a rule that ends after N times, else null. */
+  progress: { done: number; total: number } | null;
 }
+
+/** SQL: how many of the template's copies are done, from its rule's start on. */
+const DONE = `(SELECT count(*)::int FROM "task_instance_entity" d
+   WHERE d."templateId" = tpl."id" AND d."deletedAt" IS NULL
+     AND d."status" = 'Complete' AND d."occurrenceDate" >= tpl."rrule_start")`;
 
 interface TemplateRow {
   id: number;
   taskTemplate_id: string;
   repeat_every: 'Day' | 'Week' | 'Month';
   repeat_days: string | null;
-  month_day: number;
+  start_date: Date;
+  end_date: Date | null;
+  rrule: string | null;
+  rrule_start: string | null;
+  count_before: number;
+  /** Done copies from the rule's start on. */
+  done: number;
 }
 
 /**
@@ -80,36 +97,83 @@ export class TaskSeriesService {
       occ.map((o) => ({ ...o, template: Number(o.template) })),
       today,
     );
+    if (typeof projectId === 'string')
+      picks.push(...(await this.finished(projectId, picks, zone)));
     if (picks.length === 0) return [];
     const tpls: TemplateRow[] = await this.tasks.query(
       `SELECT tpl."id", tpl."taskTemplate_id", tpl."repeat_every"::text AS "repeat_every",
-              tpl."repeat_days",
-              extract(day FROM (tpl."start_date" AT TIME ZONE 'UTC' AT TIME ZONE $2))::int AS "month_day"
+              tpl."repeat_days", tpl."start_date", tpl."end_date", tpl."rrule",
+              to_char(tpl."rrule_start", 'YYYY-MM-DD') AS "rrule_start",
+              tpl."count_before", ${DONE} AS "done"
          FROM "task_template_entity" tpl WHERE tpl."id" = ANY($1)`,
-      [picks.map((p) => p.template), zone],
+      [picks.map((p) => p.template)],
     );
     const byId = new Map(tpls.map((t) => [Number(t.id), t]));
     return picks.flatMap((pick) => {
       const t = byId.get(pick.template);
       if (!t) return [];
-      const days = t.repeat_days
-        ? t.repeat_days
-            .split(',')
-            .map((d) => d.trim())
-            .filter(Boolean)
-        : [];
+      const days = (t.repeat_days ?? '')
+        .split(',')
+        .map((d) => d.trim())
+        .filter(Boolean);
+      const rule = scheduleOf({ ...t, repeat_days: days }, zone)?.rule;
+      const total = rule?.end.kind === 'count' ? rule.end.count : null;
       const repeat: RepeatInfo = {
         template_id: t.taskTemplate_id,
         every: t.repeat_every,
         days: t.repeat_every === 'Week' ? days : null,
-        month_day: t.repeat_every === 'Month' ? Number(t.month_day) : null,
+        month_day:
+          rule?.freq === 'month' && rule.on === 'day' ? rule.day : null,
         occurrence_date: pick.occurrence_date,
         due_today: pick.due_today,
         done_today: pick.done_today,
         next_date: pick.next_date,
         missed: pick.missed,
+        rrule: rule ? formatRule(rule) : null,
+        progress:
+          total === null ? null : { done: t.count_before + t.done, total },
       };
       return [{ pick, repeat }];
     });
+  }
+
+  /**
+   * FEAT-25: the project's series whose N times are all done and that have
+   * nothing left to show: their last done copy, so the page can list them as
+   * finished.
+   */
+  private async finished(
+    projectId: string,
+    shown: SeriesPick[],
+    zone: string,
+  ): Promise<SeriesPick[]> {
+    const rows: { template: number; task_id: string; date: string }[] =
+      await this.tasks.query(
+        `SELECT tpl."id" AS "template", last."task_id", last."date"
+           FROM "task_template_entity" tpl
+           JOIN LATERAL (
+             SELECT t."task_id",
+                    to_char(COALESCE(t."occurrenceDate",
+                      (t."due_date" AT TIME ZONE 'UTC' AT TIME ZONE $3)::date),
+                      'YYYY-MM-DD') AS "date"
+               FROM "task_instance_entity" t
+              WHERE t."templateId" = tpl."id" AND t."deletedAt" IS NULL
+                AND t."status" = 'Complete' AND t."project_id" = $1
+              ORDER BY t."occurrenceDate" DESC NULLS LAST LIMIT 1) last ON true
+          WHERE tpl."project_id" = $1 AND tpl."deletedAt" IS NULL
+            AND tpl."id" <> ALL($2)
+            AND substring(tpl."rrule" from 'COUNT=([0-9]+)')::int
+                <= tpl."count_before" + ${DONE}`,
+        [projectId, shown.map((p) => p.template), zone],
+      );
+    return rows.map((r) => ({
+      template: Number(r.template),
+      task_id: r.task_id,
+      occurrence_date: r.date,
+      due_today: false,
+      done_today: false,
+      next_date: null,
+      missed: [],
+    }));
   }
 }

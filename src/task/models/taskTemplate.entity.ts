@@ -73,6 +73,22 @@ export class TaskTemplateEntity {
   @Column({ type: 'timestamp', nullable: true })
   end_date!: Date;
 
+  /**
+   * FEAT-25: how it repeats, as an iCal RRULE (`repeat-rule.ts`). Null on a
+   * template made before that: then the columns above are the rule. When set,
+   * they hold the nearest old rule, for older apps.
+   */
+  @Column({ type: 'varchar', length: 200, nullable: true })
+  rrule!: string | null;
+
+  /** The local calendar date the rule counts from, `yyyy-mm-dd`. */
+  @Column({ type: 'date', nullable: true })
+  rrule_start!: string | null;
+
+  /** COUNT rules: times done before `rrule_start` (the schedule was changed). */
+  @Column({ type: 'integer', default: 0 })
+  count_before!: number;
+
   //dates
   @CreateDateColumn({ type: 'timestamp' })
   createdAt!: Date;

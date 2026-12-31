@@ -236,6 +236,13 @@ describe('recurring dates (BUG-09a) and renaming a new account (BUG-10)', () => 
         status: 'Pending',
         deleted: false,
       },
+      // FEAT-25: the next copy is always made, also past the window.
+      {
+        d: '2026-12-31',
+        due: '2026-12-31T23:59',
+        status: 'Pending',
+        deleted: false,
+      },
     ]);
   });
 

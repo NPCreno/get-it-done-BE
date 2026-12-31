@@ -23,6 +23,8 @@ import { AuthorizeGuard } from 'src/auth/guards/authorize.guard';
 import { SelfParam } from 'src/auth/guards/self-param.guard';
 import { TaskTemplateEntity } from './models/taskTemplate.entity';
 import { UpdateTaskDto } from './dto/update-task-dto';
+import { UpdateRepeatDto } from './dto/repeat-dto';
+import { TaskRepeat, TaskRepeatService } from './task-repeat.service';
 import { IDashboardData } from './interfaces/dashboardData';
 import { StatusValidationPipe } from 'src/pipes/status-validation.pipe';
 import { AuthUserId } from 'src/auth/decorators/auth-user-id.decorator';
@@ -61,6 +63,7 @@ export class TaskController {
     private taskAssignService: TaskAssignService,
     private taskDayService: TaskDayService,
     private taskPositionService: TaskPositionService,
+    private taskRepeatService: TaskRepeatService,
   ) {}
 
   @UseGuards(AuthorizeGuard)
@@ -165,6 +168,29 @@ export class TaskController {
       endDate,
       repeats === 'series' ? { series: { tz } } : {},
     );
+  }
+
+  /** FEAT-25: how this task repeats (all null for a one-off task). */
+  @UseGuards(AuthorizeGuard)
+  @Get(':task_id/repeat')
+  async repeat(
+    @Param('task_id') task_id: string,
+    @AuthUserId() userId: string,
+  ): Promise<{ status: 'success'; data: TaskRepeat }> {
+    const data = await this.taskRepeatService.get(task_id, userId);
+    return { status: 'success', data };
+  }
+
+  /** FEAT-25: starts, changes or (rrule null) stops the repeating. */
+  @UseGuards(AuthorizeGuard)
+  @Patch(':task_id/repeat')
+  async setRepeat(
+    @Param('task_id') task_id: string,
+    @Body() dto: UpdateRepeatDto,
+    @AuthUserId() userId: string,
+  ): Promise<{ status: 'success'; data: TaskRepeat }> {
+    const data = await this.taskRepeatService.set(task_id, userId, dto);
+    return { status: 'success', data };
   }
 
   @UseGuards(AuthorizeGuard)
