@@ -11,14 +11,17 @@ import {
   MaxLength,
   MinLength,
   ValidateIf,
+  ValidateNested,
 } from 'class-validator';
 import { API_CONTRACT } from 'src/common/api-contract';
 import { IsAfterOrEqual } from 'src/common/is-after-or-equal';
+import { RepeatDto } from './repeat-dto';
 
 const { limits } = API_CONTRACT;
-const isRecurring = (o: CreateTaskDto) => o.isRecurring === true;
+/** The old repeat fields are read only without `repeat`. */
+const isRecurring = (o: CreateTaskDto) => o.isRecurring === true && !o.repeat;
 const isWeekly = (o: CreateTaskDto) =>
-  o.isRecurring === true && o.repeat_every === 'Week';
+  isRecurring(o) && o.repeat_every === 'Week';
 
 /** Owner is the token identity, never a body field. */
 export class CreateTaskDto {
@@ -44,6 +47,12 @@ export class CreateTaskDto {
 
   @IsBoolean()
   isRecurring!: boolean;
+
+  /** FEAT-25: how it repeats; wins over the repeat fields below. */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => RepeatDto)
+  repeat?: RepeatDto;
 
   @ValidateIf(isRecurring)
   @IsIn([...API_CONTRACT.repeatEvery])

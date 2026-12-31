@@ -87,11 +87,13 @@
       "every": "Day",
       "days": null,
       "month_day": null,
-      "occurrence_date": "2026-12-15",
+      "occurrence_date": "2026-12-31",
       "due_today": true,
       "done_today": false,
-      "next_date": "2026-12-16",
-      "missed": []
+      "next_date": "2027-01-01",
+      "missed": [],
+      "rrule": "FREQ=DAILY",
+      "progress": null
     }
   }
 ]

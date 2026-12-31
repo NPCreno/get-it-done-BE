@@ -134,6 +134,7 @@ describe('API_CONTRACT.routes', () => {
     ['oauthGrantRevoke', OAuthApiController, 'revoke', RequestMethod.DELETE],
     ['taskAssignee', TaskController, 'setAssignee', RequestMethod.PATCH],
     ['taskPosition', TaskController, 'moveTask', RequestMethod.PATCH],
+    ['taskRepeat', TaskController, 'setRepeat', RequestMethod.PATCH],
     ['taskStar', TaskController, 'setStar', RequestMethod.PATCH],
     ['tasksStarred', TaskController, 'starred', RequestMethod.GET],
     ['taskSorts', TaskController, 'sorts', RequestMethod.GET],

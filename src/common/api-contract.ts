@@ -101,6 +101,8 @@ export const API_CONTRACT = {
     taskSorts: '/tasks/sorts',
     // FEAT-23a: PUT sorts.fields.saveBody -> {status, data: sorts.fields.saved}
     taskSortsUpdate: '/tasks/sorts',
+    // FEAT-25: GET -> {status, data: repeat.fields.state}; PATCH repeat.fields.body -> same
+    taskRepeat: '/tasks/:task_id/repeat',
     // FEAT-15a: GET -> {status, data: boards.fields.saved} (defaults when never saved)
     boardFilters: '/projects/:project_id/filters',
     // FEAT-15a: PUT boards.fields.saved (replaces) -> same as GET
@@ -661,6 +663,44 @@ export const API_CONTRACT = {
       sticker: ['id', 'uploadId', 'x', 'y', 'size', 'rotate', 'z'],
       upload: ['id', 'kind', 'url', 'bytes', 'width', 'height', 'createdAt'],
       uploadBody: ['kind', 'url', 'bytes', 'width', 'height'],
+    },
+  },
+  /**
+   * FEAT-25 repeat options. A rule is an iCal RRULE in the exact form of
+   * `src/task/repeat-rule.ts` (the FE has the same file): FREQ, INTERVAL
+   * 1-99, BYDAY, BYMONTHDAY, BYSETPOS, BYMONTH, then COUNT 1-99 or UNTIL (a
+   * local date, included). POST /tasks/create takes `repeat` {rrule, start}
+   * with isRecurring true, in place of repeat_every, repeat_days, start_date
+   * and end_date, which still work. PATCH /tasks/:task_id/repeat {rrule,
+   * start} starts or changes the repeating for the days ahead (done and past
+   * copies stay) and {rrule: null} stops it; the task's creator or the project
+   * owner only (403). A start before `min_start` is moved to it. Series rows
+   * also carry `rrule` and `progress` ({done, total} for COUNT, else null); a
+   * series whose times are all done comes back as its last done copy.
+   */
+  repeat: {
+    maxInterval: 99,
+    maxCount: 99,
+    messages: {
+      badRule: 'This repeat schedule is not valid.',
+      badStart: 'start must be a date like 2026-12-31.',
+      noDates: 'This schedule ends before its first repeat.',
+      taskDone: 'Reopen this task before you make it repeat.',
+      forbidden:
+        "Only the project owner or the task's creator can change how it repeats.",
+    },
+    fields: {
+      body: ['rrule', 'start'],
+      state: [
+        'template_id',
+        'rrule',
+        'start',
+        'done',
+        'counted',
+        'min_start',
+        'can_edit',
+      ],
+      progress: ['done', 'total'],
     },
   },
   boards: {

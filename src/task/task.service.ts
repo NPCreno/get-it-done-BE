@@ -12,6 +12,7 @@ import { UserEntity } from 'src/user/models/user.entity';
 import { TaskGeneratorService } from './taskGenerator.service';
 import { UpdateTaskDto } from './dto/update-task-dto';
 import { newTaskInstanceId, newTaskTemplateId } from './task-ids';
+import { TaskRepeatService } from './task-repeat.service';
 import { completedAtOnCreate, completedAtSetSql } from './task-completion';
 import {
   ASSIGN_NEEDS_PROJECT,
@@ -38,6 +39,7 @@ export class TaskService {
     private readonly assign: TaskAssignService,
     private readonly positions: TaskPositionService,
     private readonly trash: TrashService,
+    private readonly repeats: TaskRepeatService,
   ) {}
 
   async createBulkTasks(
@@ -135,15 +137,17 @@ export class TaskService {
       }
 
       if (taskDto.isRecurring) {
-        if (!taskDto.repeat_every)
+        const { repeat } = taskDto;
+        if (!repeat && !taskDto.repeat_every)
           throw new BadRequestException(
             'repeat_every is required for recurring tasks',
           );
-        if (!taskDto.start_date)
+        if (!repeat && !taskDto.start_date)
           throw new BadRequestException(
             'start_date is required for recurring tasks',
           );
         if (
+          !repeat &&
           taskDto.repeat_every === 'Week' &&
           (!taskDto.repeat_days || taskDto.repeat_days.length === 0)
         ) {
@@ -173,6 +177,7 @@ export class TaskService {
           start_date,
           end_date,
           project_id,
+          ...(repeat ? await this.repeats.columnsFor(userId, repeat) : {}),
         } as DeepPartial<TaskTemplateEntity>);
 
         const savedTaskTemplate =

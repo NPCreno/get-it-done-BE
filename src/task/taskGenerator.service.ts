@@ -14,9 +14,15 @@ import {
 } from 'src/common/local-time';
 import { TaskTemplateEntity } from './models/taskTemplate.entity';
 import { newGeneratedTaskId } from './task-ids';
-import { Occurrence, occurrences, windowDates } from './recurrence-dates';
 import { OnEvent } from '@nestjs/event-emitter';
 import { SERIES_RESTORED, SeriesRestoredEvent } from 'src/trash/trash.service';
+import {
+  dueOn,
+  nextBeyondWindow,
+  Occurrence,
+  occurrences,
+  windowDates,
+} from './recurrence-dates';
 
 export interface GeneratorResult {
   templates: number;
@@ -135,6 +141,7 @@ export class TaskGeneratorService implements OnModuleInit, OnModuleDestroy {
           template,
           occurrences(template, now, tz),
         );
+        r.created += await this.fillNext(template, now, tz);
         r.repaired += await this.repair(template, now, tz);
         r.templates++;
       } catch (error) {
@@ -161,6 +168,35 @@ export class TaskGeneratorService implements OnModuleInit, OnModuleDestroy {
     );
   }
 
+  /**
+   * FEAT-25: with no live copy after today (a yearly task, or its next day was
+   * removed), makes the next one even when it is past the window.
+   */
+  private async fillNext(
+    template: TaskTemplateEntity,
+    now: Date,
+    tz: string,
+  ): Promise<number> {
+    const [today, ...ahead] = windowDates(now, tz);
+    const rows = await this.taskTemplateRepository.manager.query<
+      { date: string; live: boolean }[]
+    >(
+      `SELECT to_char("occurrenceDate", 'YYYY-MM-DD') AS "date",
+              "deletedAt" IS NULL AS "live"
+         FROM task_instance_entity
+        WHERE "templateId" = $1 AND "occurrenceDate" > $2
+        ORDER BY "deletedAt" IS NULL DESC LIMIT 200`,
+      [template.id, today],
+    );
+    if (rows.some((r) => r.live)) return 0;
+    const past = new Set(ahead);
+    const removed = new Set(
+      rows.map((r) => r.date).filter((d) => !past.has(d)),
+    );
+    const next = nextBeyondWindow(template, now, tz, removed);
+    return next ? this.insert(template, dueOn([next], tz)) : 0;
+  }
+
   private async insert(
     template: TaskTemplateEntity,
     due: Occurrence[],
@@ -173,6 +209,10 @@ export class TaskGeneratorService implements OnModuleInit, OnModuleDestroy {
        SELECT o.task_id, $4, $5, $6, $7, 'Medium', 'Pending', o.due, $8, o.occ
          FROM unnest($1::varchar[], $2::timestamp[], $3::date[])
               AS o(task_id, due, occ)
+        WHERE EXISTS (SELECT 1 FROM task_template_entity tpl
+                       WHERE tpl.id = $8 AND tpl."deletedAt" IS NULL
+                         AND tpl.rrule IS NOT DISTINCT FROM $9
+                         AND tpl.rrule_start IS NOT DISTINCT FROM $10::date)
        ON CONFLICT ("templateId", "occurrenceDate")
          WHERE "occurrenceDate" IS NOT NULL DO NOTHING
        RETURNING task_id`,
@@ -185,6 +225,9 @@ export class TaskGeneratorService implements OnModuleInit, OnModuleDestroy {
         template.title,
         template.description ?? null,
         template.id,
+        // A schedule changed since this template was read makes nothing here.
+        template.rrule,
+        template.rrule_start,
       ],
     );
     return rows.length;

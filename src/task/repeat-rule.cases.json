@@ -1,0 +1,199 @@
+{
+  "cases": [
+    {
+      "name": "daily",
+      "rrule": "FREQ=DAILY",
+      "start": "2026-12-31",
+      "query": {
+        "limit": 3
+      },
+      "dates": ["2026-12-31", "2027-01-01", "2027-01-02"]
+    },
+    {
+      "name": "weekdays",
+      "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR",
+      "start": "2026-12-31",
+      "query": {
+        "limit": 3
+      },
+      "dates": ["2026-12-31", "2027-01-01", "2027-01-04"]
+    },
+    {
+      "name": "every 3 days",
+      "rrule": "FREQ=DAILY;INTERVAL=3",
+      "start": "2026-12-31",
+      "query": {
+        "from": "2027-01-02",
+        "limit": 2
+      },
+      "dates": ["2027-01-03", "2027-01-06"]
+    },
+    {
+      "name": "every 2 weeks on Mon and Thu, from a Saturday",
+      "rrule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH",
+      "start": "2027-01-04",
+      "query": {
+        "limit": 4
+      },
+      "dates": ["2027-01-04", "2027-01-07", "2027-01-18", "2027-01-21"]
+    },
+    {
+      "name": "due date that is not a repeat day moves to the next one",
+      "rrule": "FREQ=WEEKLY;BYDAY=MO,TH",
+      "start": "2027-01-02",
+      "query": {
+        "limit": 3
+      },
+      "dates": ["2027-01-04", "2027-01-07", "2027-01-11"]
+    },
+    {
+      "name": "monthly on the 15th",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=15",
+      "start": "2027-01-15",
+      "query": {
+        "limit": 3
+      },
+      "dates": ["2027-01-15", "2027-02-15", "2027-03-15"]
+    },
+    {
+      "name": "the 31st uses the last day of short months",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=-1",
+      "start": "2027-01-31",
+      "query": {
+        "limit": 4
+      },
+      "dates": ["2027-01-31", "2027-02-28", "2027-03-31", "2027-04-30"]
+    },
+    {
+      "name": "the last day",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=-1",
+      "start": "2028-01-10",
+      "query": {
+        "limit": 3
+      },
+      "dates": ["2028-01-31", "2028-02-29", "2028-03-31"]
+    },
+    {
+      "name": "every 2 months on the last Friday, 6 times",
+      "rrule": "FREQ=MONTHLY;INTERVAL=2;BYDAY=-1FR;COUNT=6",
+      "start": "2027-01-01",
+      "query": {
+        "limit": 9
+      },
+      "dates": [
+        "2027-01-29",
+        "2027-03-26",
+        "2027-05-28",
+        "2027-07-30",
+        "2027-09-24",
+        "2027-11-26"
+      ]
+    },
+    {
+      "name": "second Tuesday",
+      "rrule": "FREQ=MONTHLY;BYDAY=2TU",
+      "start": "2027-01-13",
+      "query": {
+        "limit": 2
+      },
+      "dates": ["2027-02-09", "2027-03-09"]
+    },
+    {
+      "name": "yearly",
+      "rrule": "FREQ=YEARLY;BYMONTH=3;BYMONTHDAY=3",
+      "start": "2026-12-31",
+      "query": {
+        "limit": 3
+      },
+      "dates": ["2027-03-03", "2028-03-03", "2029-03-03"]
+    },
+    {
+      "name": "Feb 29 uses Feb 28 in other years",
+      "rrule": "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1",
+      "start": "2026-12-31",
+      "query": {
+        "limit": 3
+      },
+      "dates": ["2027-02-28", "2028-02-29", "2029-02-28"]
+    },
+    {
+      "name": "until is inclusive",
+      "rrule": "FREQ=DAILY;UNTIL=20270102",
+      "start": "2026-12-31",
+      "query": {
+        "limit": 9
+      },
+      "dates": ["2026-12-31", "2027-01-01", "2027-01-02"]
+    },
+    {
+      "name": "times already used",
+      "rrule": "FREQ=DAILY;COUNT=6",
+      "start": "2026-12-31",
+      "query": {
+        "limit": 9,
+        "used": 4
+      },
+      "dates": ["2026-12-31", "2027-01-01"]
+    },
+    {
+      "name": "all times used",
+      "rrule": "FREQ=DAILY;COUNT=3",
+      "start": "2026-12-31",
+      "query": {
+        "limit": 9,
+        "used": 3
+      },
+      "dates": []
+    },
+    {
+      "name": "a count is counted from the start, not from the window",
+      "rrule": "FREQ=DAILY;COUNT=3",
+      "start": "2026-12-30",
+      "query": {
+        "from": "2027-01-01",
+        "limit": 9
+      },
+      "dates": ["2027-01-01"]
+    },
+    {
+      "name": "far from the start keeps the beat",
+      "rrule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=WE",
+      "start": "2020-01-01",
+      "query": {
+        "from": "2026-12-25",
+        "limit": 2
+      },
+      "dates": ["2027-01-06", "2027-01-20"]
+    },
+    {
+      "name": "far from the start, months",
+      "rrule": "FREQ=MONTHLY;INTERVAL=5;BYMONTHDAY=10",
+      "start": "2020-01-20",
+      "query": {
+        "from": "2026-12-25",
+        "to": "2028-01-01"
+      },
+      "dates": ["2027-02-10", "2027-07-10", "2027-12-10"]
+    }
+  ],
+  "refused": [
+    "",
+    "FREQ=HOURLY",
+    "FREQ=DAILY;INTERVAL=0",
+    "FREQ=DAILY;INTERVAL=100",
+    "FREQ=DAILY;INTERVAL=1",
+    "FREQ=WEEKLY",
+    "FREQ=WEEKLY;BYDAY=TH,MO",
+    "FREQ=WEEKLY;BYDAY=MO,MO",
+    "FREQ=MONTHLY;BYMONTHDAY=32",
+    "FREQ=MONTHLY;BYDAY=5FR",
+    "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30",
+    "FREQ=YEARLY;BYMONTH=13;BYMONTHDAY=1",
+    "FREQ=DAILY;COUNT=0",
+    "FREQ=DAILY;COUNT=100",
+    "FREQ=DAILY;UNTIL=20270231",
+    "FREQ=DAILY;COUNT=2;UNTIL=20270101",
+    "FREQ=DAILY;WKST=SU",
+    "RRULE:FREQ=DAILY"
+  ]
+}

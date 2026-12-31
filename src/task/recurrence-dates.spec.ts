@@ -1,12 +1,11 @@
 import { localDate, localDayEnd, zonedTime } from 'src/common/local-time';
 import {
-  lastDayOfMonth,
   occurrenceDates,
   occurrences,
   RecurrenceRule,
-  weekdayOf,
   windowDates,
 } from './recurrence-dates';
+import { weekdayOfDate } from './repeat-rule';
 
 /**
  * BUG-09a: the recurring rules as pure functions. Every test passes a fixed
@@ -114,7 +113,7 @@ describe('recurrence dates (BUG-09a)', () => {
         '2026-12-10',
       ]);
       expect(dates).toHaveLength(9);
-      for (const d of dates) expect([1, 4]).toContain(weekdayOf(d));
+      for (const d of dates) expect([1, 4]).toContain(weekdayOfDate(d));
     });
 
     it('Week: the weekday is the local one, also just after local midnight', () => {
@@ -241,14 +240,5 @@ describe('recurrence dates (BUG-09a)', () => {
     expect(new Set(w).size).toBe(31);
     expect(w).toContain('2026-11-01');
     expect(w[30]).toBe('2026-11-19');
-  });
-
-  it('lastDayOfMonth and weekdayOf', () => {
-    expect(lastDayOfMonth(2026, 11)).toBe(30);
-    expect(lastDayOfMonth(2027, 2)).toBe(28);
-    expect(lastDayOfMonth(2028, 2)).toBe(29);
-    expect(lastDayOfMonth(2026, 12)).toBe(31);
-    expect(weekdayOf('2026-11-30')).toBe(1);
-    expect(weekdayOf('2026-12-06')).toBe(0);
   });
 });

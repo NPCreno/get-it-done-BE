@@ -113,6 +113,7 @@
     "tasksStarred": "/tasks/starred",
     "taskSorts": "/tasks/sorts",
     "taskSortsUpdate": "/tasks/sorts",
+    "taskRepeat": "/tasks/:task_id/repeat",
     "boardFilters": "/projects/:project_id/filters",
     "boardFiltersUpdate": "/projects/:project_id/filters",
     "projectUpdate": "/projects/:project_id",
@@ -857,6 +858,36 @@
         "bytes",
         "width",
         "height"
+      ]
+    }
+  },
+  "repeat": {
+    "maxInterval": 99,
+    "maxCount": 99,
+    "messages": {
+      "badRule": "This repeat schedule is not valid.",
+      "badStart": "start must be a date like 2026-12-31.",
+      "noDates": "This schedule ends before its first repeat.",
+      "taskDone": "Reopen this task before you make it repeat.",
+      "forbidden": "Only the project owner or the task's creator can change how it repeats."
+    },
+    "fields": {
+      "body": [
+        "rrule",
+        "start"
+      ],
+      "state": [
+        "template_id",
+        "rrule",
+        "start",
+        "done",
+        "counted",
+        "min_start",
+        "can_edit"
+      ],
+      "progress": [
+        "done",
+        "total"
       ]
     }
   },
