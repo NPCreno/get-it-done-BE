@@ -10,6 +10,7 @@ import { TaskAccessService } from './task-access.service';
 import { TaskQueryService } from './task-query.service';
 import { accessibleTo } from './task-scope';
 import { TaskSeriesService } from './task-series.service';
+import { TaskTagService } from './task-tag.service';
 
 /** "Starred everywhere" order: own projects, shared ones, then no project. */
 function projectRank(t: TaskInstanceEntity, userId: string): number {
@@ -32,6 +33,7 @@ export class TaskStarService {
     private readonly access: TaskAccessService,
     private readonly query: TaskQueryService,
     private readonly series: TaskSeriesService,
+    private readonly tags: TaskTagService,
   ) {}
 
   /** Idempotent; a second star keeps the first `starredAt`. */
@@ -71,8 +73,33 @@ export class TaskStarService {
    * same pick as the project page) and is left out once today's copy is done.
    */
   async listStarred(userId: string, tz?: string): Promise<StarredTaskRow[]> {
+    return this.listMarked(userId, tz, null);
+  }
+
+  /**
+   * FEAT-26: every unfinished task with this tag of mine, in the same shape and
+   * order. A series stays listed after today's copy is done, while it goes on.
+   */
+  async listTagged(
+    tagId: string,
+    userId: string,
+    tz?: string,
+  ): Promise<StarredTaskRow[]> {
+    await this.tags.assertMine(this.dataSource.manager, tagId, userId);
+    return this.listMarked(userId, tz, tagId);
+  }
+
+  /** My starred tasks, or (`tagId`) the ones with that tag. */
+  private async listMarked(
+    userId: string,
+    tz: string | undefined,
+    tagId: string | null,
+  ): Promise<StarredTaskRow[]> {
+    const marks = tagId
+      ? `(SELECT * FROM "task_tags" WHERE "tag_id" = '${tagId}')`
+      : `"task_stars"`;
     const live: { id: number }[] = await this.dataSource.query(
-      `SELECT tpl."id" FROM "task_stars" s
+      `SELECT tpl."id" FROM ${marks} s
          JOIN "task_template_entity" tpl
            ON tpl."id" = s."template_id" AND tpl."deletedAt" IS NULL
         WHERE s."user_id" = $1`,
@@ -85,7 +112,9 @@ export class TaskStarService {
           tz,
         )
       : [];
-    const open = picks.filter((p) => !p.pick.done_today);
+    const open = picks.filter(
+      ({ pick }) => !pick.done_today || (tagId && pick.next_date !== null),
+    );
     const repeatOf = new Map(open.map((p) => [p.pick.task_id, p.repeat]));
     const tasks = await this.dataSource
       .getRepository(TaskInstanceEntity)
@@ -95,10 +124,10 @@ export class TaskStarService {
       .where(accessibleTo('t'), { uid: userId })
       // A deleted project's tasks are gone from every list (the join is null).
       .andWhere('("t"."project_id" IS NULL OR "p"."project_id" IS NOT NULL)')
-      .andWhere(`t.status <> 'Complete'`)
       .andWhere(
         `(t.task_id = ANY(:picked) OR (NOT ${TaskSeriesService.liveCopy('t')}
-           AND EXISTS (SELECT 1 FROM "task_stars" s WHERE s."user_id" = :uid
+           AND t.status <> 'Complete'
+           AND EXISTS (SELECT 1 FROM ${marks} s WHERE s."user_id" = :uid
              AND (s."task_id" = "t"."task_id" OR s."template_id" = "t"."templateId"))))`,
         { picked: [...repeatOf.keys()] },
       )

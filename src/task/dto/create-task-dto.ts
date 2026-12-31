@@ -16,6 +16,7 @@ import {
 import { API_CONTRACT } from 'src/common/api-contract';
 import { IsAfterOrEqual } from 'src/common/is-after-or-equal';
 import { RepeatDto } from './repeat-dto';
+import { IsTagNames } from './tag-dto';
 
 const { limits } = API_CONTRACT;
 /** The old repeat fields are read only without `repeat`. */
@@ -93,4 +94,9 @@ export class CreateTaskDto {
   @MinLength(1)
   @MaxLength(100)
   assignee_id?: string | null;
+
+  /** FEAT-26: the creator's own tags on it, by name; new names become tags. */
+  @IsOptional()
+  @IsTagNames()
+  tags?: string[];
 }

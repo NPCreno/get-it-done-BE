@@ -7,10 +7,10 @@ import { UserEntity } from 'src/user/models/user.entity';
 import {
   TaskInstanceResponse,
   TaskProjectRow,
-  TaskViewerFields,
 } from './interfaces/taskInstanceResponse';
 import { TaskSubInstanceResponse } from './interfaces/taskSubInstanceResponse';
-import { accessibleTo, myTasks, starredAtSql } from './task-scope';
+import { taskMeta, viewerFields } from './task-meta';
+import { accessibleTo, myTasks } from './task-scope';
 import { TaskAccessService, rethrowAccess } from './task-access.service';
 import { RepeatInfo, TaskSeriesService } from './task-series.service';
 
@@ -31,18 +31,6 @@ export interface SubtaskCounts {
   completed: number;
 }
 
-/** Who created, who is assigned, who owns the project (one query per list). */
-interface TaskMeta {
-  task_id: string;
-  creator_id: string;
-  creator_username: string | null;
-  assignee_id: string | null;
-  assignee_username: string | null;
-  owner_id: string | null;
-  owner_username: string | null;
-  starred_at: Date | null;
-}
-
 /** Escapes LIKE wildcards so a search is a plain substring match. */
 const likeEscape = (v: string) => v.replace(/[\\%_]/g, (c) => `\\${c}`);
 
@@ -58,22 +46,6 @@ function columnsOf(t: TaskInstanceEntity) {
   const { user, project, template, assignee, subInstances, ...rest } = t;
   /* eslint-enable @typescript-eslint/no-unused-vars */
   return rest;
-}
-
-/** FEAT-09a fields; can_delete = the viewer owns the project or created the task. */
-function sharingOf(
-  m: TaskMeta | undefined,
-  viewerId: string,
-): TaskViewerFields {
-  return {
-    user_id: m?.creator_id ?? '',
-    creator_username: m?.creator_username ?? null,
-    assignee_id: m?.assignee_id ?? null,
-    assignee_username: m?.assignee_username ?? null,
-    can_delete: !!m && (m.creator_id === viewerId || m.owner_id === viewerId),
-    starred: !!m?.starred_at,
-    starredAt: m?.starred_at ?? null,
-  };
 }
 
 @Injectable()
@@ -210,7 +182,7 @@ export class TaskQueryService {
       // FEAT-15a: a board card shows "done/total" sub-tasks. Callers that
       // only count rows (the projects list) skip loading them.
       const [meta, subs] = await Promise.all([
-        this.metaOf(ids, tokenUserId),
+        taskMeta(this.taskInstanceRepository.manager, ids, tokenUserId),
         opts.withSubtasks === false
           ? new Map<string, TaskSubInstanceResponse[]>()
           : this.subInstancesOf(ids),
@@ -219,7 +191,7 @@ export class TaskQueryService {
         ...columnsOf(t),
         project_id: t.project.project_id,
         subInstances: subs.get(t.task_id) ?? [],
-        ...sharingOf(meta.get(t.task_id), tokenUserId),
+        ...viewerFields(meta.get(t.task_id), tokenUserId),
         ...(opts.series ? { template_id: null, repeat: null } : {}),
       });
       const rows = data.map(row).sort(completeLast);
@@ -347,7 +319,7 @@ export class TaskQueryService {
   ): Promise<TaskInstanceResponse[]> {
     const taskIds = data.map((task) => task.task_id);
     const [meta, subs] = await Promise.all([
-      this.metaOf(taskIds, viewerId),
+      taskMeta(this.taskInstanceRepository.manager, taskIds, viewerId),
       this.subInstancesOf(taskIds),
     ]);
     return data.map((t) => {
@@ -360,33 +332,9 @@ export class TaskQueryService {
         project_owner_username: project_id ? (m?.owner_username ?? null) : null,
         template_id: t.template?.taskTemplate_id ?? null,
         subInstances: subs.get(t.task_id) ?? [],
-        ...sharingOf(m, viewerId),
+        ...viewerFields(m, viewerId),
       };
     });
-  }
-
-  private async metaOf(
-    taskIds: string[],
-    viewerId: string,
-  ): Promise<Map<string, TaskMeta>> {
-    const out = new Map<string, TaskMeta>();
-    if (taskIds.length === 0) return out;
-    const rows: TaskMeta[] = await this.taskInstanceRepository.query(
-      `SELECT t."task_id", t."user_id" AS "creator_id",
-              cu."username" AS "creator_username",
-              t."assignee_id", au."username" AS "assignee_username",
-              p."user_id" AS "owner_id", ou."username" AS "owner_username",
-              ${starredAtSql('t', '$2')} AS "starred_at"
-         FROM "task_instance_entity" t
-         LEFT JOIN "users" cu ON cu."user_id" = t."user_id"
-         LEFT JOIN "users" au ON au."user_id" = t."assignee_id"
-         LEFT JOIN "project_entity" p ON p."project_id" = t."project_id"
-         LEFT JOIN "users" ou ON ou."user_id" = p."user_id"
-        WHERE t."task_id" = ANY($1)`,
-      [taskIds, viewerId],
-    );
-    for (const r of rows) out.set(r.task_id, r);
-    return out;
   }
 
   private async subInstancesOf(

@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { RequestMethod } from '@nestjs/common';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { TaskController } from '../task/task.controller';
+import { TagController } from '../task/tag.controller';
 import { NotificationsController } from '../notifications/notifications.controller';
 import { ChatController } from '../chat/chat.controller';
 import { TokensController } from '../tokens/tokens.controller';
@@ -50,6 +51,7 @@ function pathOf(target: object, what: string): string {
 }
 
 type Ctl =
+  | typeof TagController
   | typeof TaskController
   | typeof NotificationsController
   | typeof ChatController
@@ -135,6 +137,13 @@ describe('API_CONTRACT.routes', () => {
     ['taskAssignee', TaskController, 'setAssignee', RequestMethod.PATCH],
     ['taskPosition', TaskController, 'moveTask', RequestMethod.PATCH],
     ['taskRepeat', TaskController, 'setRepeat', RequestMethod.PATCH],
+    ['taskTags', TaskController, 'setTags', RequestMethod.PUT],
+    ['tags', TagController, 'all', RequestMethod.GET],
+    ['tagFilters', TagController, 'saveFilter', RequestMethod.PUT],
+    ['tagUpdate', TagController, 'update', RequestMethod.PATCH],
+    ['tagMerge', TagController, 'merge', RequestMethod.POST],
+    ['tagDelete', TagController, 'remove', RequestMethod.DELETE],
+    ['tagTasks', TagController, 'tasks', RequestMethod.GET],
     ['taskStar', TaskController, 'setStar', RequestMethod.PATCH],
     ['tasksStarred', TaskController, 'starred', RequestMethod.GET],
     ['taskSorts', TaskController, 'sorts', RequestMethod.GET],

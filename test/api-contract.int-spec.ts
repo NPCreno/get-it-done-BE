@@ -611,6 +611,32 @@ describe('api contract (integration)', () => {
       expect(starredList.body.data).toHaveLength(2);
       fixture('tasks-starred', starredList.body);
 
+      // FEAT-26: PUT :task_id/tags, PUT tags/filters, GET tags, GET :id/tasks
+      const T = API_CONTRACT.tags.fields;
+      const tagged = await request(server())
+        .put(`/api/tasks/${byTitle('With everything').task_id}/tags`)
+        .set(bearer(A))
+        .send({ tags: ['errand', 'Deep work'] });
+      expect(tagged.status).toBe(200);
+      expect(Object.keys(tagged.body.data)).toEqual([...T.taskTags]);
+      fixture('task-tags', tagged.body);
+      const filter = await request(server())
+        .put('/api/tags/filters')
+        .set(bearer(A))
+        .send({ list: 'today', tags: tagged.body.data.tags, match: 'any' });
+      expect(filter.status).toBe(200);
+      expect(Object.keys(filter.body.data)).toEqual([...T.filter]);
+      const tags = await request(server()).get('/api/tags').set(bearer(A));
+      expect(Object.keys(tags.body.data)).toEqual([...T.all]);
+      expect(Object.keys(tags.body.data.tags[0])).toEqual([...T.tag]);
+      expect(tags.body.data.filters).toEqual([filter.body.data]);
+      fixture('tags', tags.body);
+      const withTag = await request(server())
+        .get(`/api/tags/${tagged.body.data.tags[0]}/tasks`)
+        .set(bearer(A));
+      expect(withTag.body.data).toHaveLength(1);
+      fixture('tasks-tagged', withTag.body);
+
       // FEAT-23a: PUT and GET sorts
       const sorted = await request(server())
         .put('/api/tasks/sorts')

@@ -20,6 +20,11 @@ export interface TaskStarFields {
   starredAt: Date | null;
 }
 
+/** FEAT-26: the viewer's own tags (ids), in order. A repeating task's are its series'. */
+export interface TaskTagFields {
+  tags: string[];
+}
+
 /** `PATCH :task_id/star`. */
 export interface TaskStarResult extends TaskStarFields {
   task_id: string;
@@ -27,7 +32,7 @@ export interface TaskStarResult extends TaskStarFields {
 }
 
 /** A row of `getTasksByProj` (raw array). */
-export interface TaskProjectRow extends TaskSharingFields, TaskStarFields {
+export interface TaskProjectRow extends TaskViewerFields {
   id: string;
   task_id: string;
   title: string;
@@ -64,5 +69,7 @@ export interface StarredTaskRow extends TaskInstanceResponse {
   repeat: RepeatInfo | null;
 }
 
-/** What a row says about its viewer: sharing (FEAT-09a) and my star (FEAT-22a). */
-export type TaskViewerFields = TaskSharingFields & TaskStarFields;
+/** What a row says about its viewer: sharing (FEAT-09a), my star (FEAT-22a) and tags (FEAT-26). */
+export type TaskViewerFields = TaskSharingFields &
+  TaskStarFields &
+  TaskTagFields;

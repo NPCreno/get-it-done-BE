@@ -101,6 +101,20 @@ export const API_CONTRACT = {
     taskSorts: '/tasks/sorts',
     // FEAT-23a: PUT sorts.fields.saveBody -> {status, data: sorts.fields.saved}
     taskSortsUpdate: '/tasks/sorts',
+    // FEAT-26: PUT tags.fields.taskTagsBody -> {status, data: tags.fields.taskTags}
+    taskTags: '/tasks/:task_id/tags',
+    // FEAT-26: GET -> {status, data: tags.fields.all}
+    tags: '/tags',
+    // FEAT-26: PUT tags.fields.filter (empty tags: cleared) -> {status, data: tags.fields.filter}
+    tagFilters: '/tags/filters',
+    // FEAT-26: PATCH any of tags.fields.updateBody -> {status, data: tags.fields.tag}
+    tagUpdate: '/tags/:id',
+    // FEAT-26: POST tags.fields.mergeBody -> 200 {status, data: the tag merged into}
+    tagMerge: '/tags/:id/merge',
+    // FEAT-26: DELETE -> {status, data: {id}}; the tasks stay
+    tagDelete: '/tags/:id',
+    // FEAT-26: GET ?tz=<IANA> -> {status, data: rows as tasksStarred}
+    tagTasks: '/tags/:id/tasks',
     // FEAT-25: GET -> {status, data: repeat.fields.state}; PATCH repeat.fields.body -> same
     taskRepeat: '/tasks/:task_id/repeat',
     // FEAT-15a: GET -> {status, data: boards.fields.saved} (defaults when never saved)
@@ -524,6 +538,9 @@ export const API_CONTRACT = {
       star: ['starred', 'starredAt'],
       starBody: ['starred'],
       starResult: ['task_id', 'template_id', 'starred', 'starredAt'],
+      // FEAT-26: the viewer's own tags on it (ids, see `tags`), in the order
+      // picked, on the same rows as `star`. A repeating task is tagged as a series.
+      tags: ['tags'],
       // FEAT-15a: getTasksByProj rows now also carry the sub-tasks, as
       // getTasksByUser rows do (a board card shows "done/total").
       projectRow: ['subInstances'],
@@ -742,6 +759,62 @@ export const API_CONTRACT = {
     fields: {
       saveBody: ['list', 'field', 'dir', 'order'],
       saved: ['list', 'field', 'dir', 'order'],
+    },
+  },
+  /**
+   * Tags (FEAT-26), private to me also on shared projects. A name is 1-30
+   * letters, numbers, spaces, - and _ (namePattern, flag u), kept as typed
+   * without its #, and mine only once whatever its case. POST /tasks/create
+   * and taskTags take a task's tags as names, in order: a name I don't have
+   * yet becomes a tag, in the first of `newColors` none of my tags has (then
+   * the least used). `count` is my open tasks with it, a repeating one once.
+   * A filter is one list's: `match` all (has all of them) or any.
+   */
+  tags: {
+    colors: [
+      'red',
+      'orange',
+      'yellow',
+      'green',
+      'teal',
+      'blue',
+      'purple',
+      'gray',
+    ],
+    newColors: [
+      'orange',
+      'teal',
+      'purple',
+      'blue',
+      'green',
+      'red',
+      'yellow',
+      'gray',
+    ],
+    nameMax: 30,
+    namePattern: '^(?=.*[\\p{L}\\p{N}])[\\p{L}\\p{M}\\p{N} _-]{1,30}$',
+    perTaskMax: 10,
+    perUserMax: 200,
+    matches: ['all', 'any'],
+    // and `project:<project_id>:up-next`, `project:<project_id>:board`
+    lists: ['today', 'starred-everywhere'],
+    messages: {
+      badName: 'A tag is 1 to 30 letters, numbers, spaces, - or _.',
+      tooMany: 'A task can have up to 10 tags.',
+      limit: 'You have 200 tags. Delete or merge one first.',
+      nameTaken: 'You already have a tag with this name.',
+      mergeSelf: 'Pick another tag to merge into.',
+      notFound: 'Tag not found',
+      unknownList: 'Unknown list.',
+    },
+    fields: {
+      all: ['tags', 'filters'],
+      tag: ['id', 'name', 'color', 'count'],
+      filter: ['list', 'tags', 'match'],
+      taskTagsBody: ['tags'],
+      taskTags: ['task_id', 'template_id', 'tags'],
+      updateBody: ['name', 'color'],
+      mergeBody: ['into'],
     },
   },
   /**

@@ -13,6 +13,7 @@ import { TaskGeneratorService } from './taskGenerator.service';
 import { UpdateTaskDto } from './dto/update-task-dto';
 import { newTaskInstanceId, newTaskTemplateId } from './task-ids';
 import { TaskRepeatService } from './task-repeat.service';
+import { TaskTagService } from './task-tag.service';
 import { completedAtOnCreate, completedAtSetSql } from './task-completion';
 import {
   ASSIGN_NEEDS_PROJECT,
@@ -40,6 +41,7 @@ export class TaskService {
     private readonly positions: TaskPositionService,
     private readonly trash: TrashService,
     private readonly repeats: TaskRepeatService,
+    private readonly tags: TaskTagService,
   ) {}
 
   async createBulkTasks(
@@ -181,7 +183,15 @@ export class TaskService {
         } as DeepPartial<TaskTemplateEntity>);
 
         const savedTaskTemplate =
-          await this.taskTemplateRepository.save(taskTemplate);
+          await this.taskTemplateRepository.manager.transaction(async (m) => {
+            const saved = await m.save(taskTemplate);
+            if (taskDto.tags?.length)
+              await this.tags.tagInside(m, userId, taskDto.tags, {
+                taskId: null,
+                templateId: saved.id,
+              });
+            return saved;
+          });
         // BUG-09a: this template's next 31 days only.
         await this.taskGeneratorService.generateForTemplate(
           savedTaskTemplate.id,
@@ -214,6 +224,11 @@ export class TaskService {
                     : {}),
                 } as DeepPartial<TaskInstanceEntity>),
               );
+              if (taskDto.tags?.length)
+                await this.tags.tagInside(manager, userId, taskDto.tags, {
+                  taskId: task_id,
+                  templateId: null,
+                });
               let notification: NotificationsEntity | null = null;
               if (assigneeId !== null && assigneeId !== userId)
                 notification = await this.assign.notifyAssignment(manager, {
