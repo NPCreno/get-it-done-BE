@@ -574,7 +574,8 @@ export const API_CONTRACT = {
    * messages.recurringStaysOnBoard). A task lands inside its own group (open
    * or Complete): a neighbour from the other group puts an open task at the
    * bottom of the open tasks and a Complete one at the top of the Complete
-   * ones. Filters: one saved set per board per user; PUT replaces it; `q`
+   * ones. FEAT-28: `projectId` null takes the task out of its project (its
+   * creator only; `project_id` and `position` come back null). Filters: one saved set per board per user; PUT replaces it; `q`
    * may not hold a NUL or a broken surrogate (400).
    */
   /**

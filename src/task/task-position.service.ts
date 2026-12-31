@@ -26,8 +26,9 @@ export const NEIGHBOUR_NOT_ON_BOARD =
 /** API_CONTRACT.boards.fields.moved */
 export interface MovedTask {
   task_id: string;
-  project_id: string;
-  position: string;
+  /** Null (with `position`) once the task is in no project. */
+  project_id: string | null;
+  position: string | null;
   assignee_id: string | null;
 }
 
@@ -175,11 +176,21 @@ export class TaskPositionService {
     dto: MoveTaskDto,
     userId: string,
   ): Promise<MovedTask> {
+    const { projectId } = dto;
+    if (projectId === null) {
+      await this.setProject(taskId, null, userId);
+      return {
+        task_id: taskId,
+        project_id: null,
+        position: null,
+        assignee_id: null,
+      };
+    }
     const { moved, from } = await retryOnBoardChange(() =>
-      this.moveOnce(taskId, dto, userId),
+      this.moveOnce(taskId, { ...dto, projectId }, userId),
     );
     this.assign.tasksChanged(from, userId);
-    if (from !== dto.projectId) this.assign.tasksChanged(dto.projectId, userId);
+    if (from !== projectId) this.assign.tasksChanged(projectId, userId);
     return moved;
   }
 
@@ -263,7 +274,7 @@ export class TaskPositionService {
 
   private async moveOnce(
     taskId: string,
-    dto: MoveTaskDto,
+    dto: MoveTaskDto & { projectId: string },
     userId: string,
   ): Promise<{ moved: MovedTask; from: string | null }> {
     const target = dto.projectId;
