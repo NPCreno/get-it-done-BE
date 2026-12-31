@@ -32,6 +32,9 @@ import { ManualRankEntity } from './models/manual-rank.entity';
 import { TagEntity } from './models/tag.entity';
 import { TaskTagEntity } from './models/task-tag.entity';
 import { TagFilterEntity } from './models/tag-filter.entity';
+import { TableViewEntity } from './models/table-view.entity';
+import { TableViewController } from './table-view.controller';
+import { TableViewService } from './table-view.service';
 import { TagController } from './tag.controller';
 import { TaskTagService } from './task-tag.service';
 import { TaskRepeatService } from './task-repeat.service';
@@ -51,6 +54,7 @@ import { TaskPositionService } from './task-position.service';
       TagEntity,
       TaskTagEntity,
       TagFilterEntity,
+      TableViewEntity,
     ]),
     AuthModule,
     TrashModule,
@@ -77,8 +81,14 @@ import { TaskPositionService } from './task-position.service';
     TaskStarService,
     TaskSortService,
     TaskTagService,
+    TableViewService,
   ],
-  controllers: [TaskController, ReviewController, TagController],
+  controllers: [
+    TaskController,
+    ReviewController,
+    TagController,
+    TableViewController,
+  ],
   exports: [
     TaskAccessService,
     TaskAssignService,

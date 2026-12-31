@@ -660,6 +660,39 @@ describe('api contract (integration)', () => {
       expect(sortsList.body.data).toEqual([sorted.body.data]);
       fixture('task-sorts', sortsList.body);
 
+      // FEAT-27: PUT and GET table-views
+      const view = await request(server())
+        .put('/api/table-views')
+        .set(bearer(A))
+        .send({
+          list: `project:${pid}`,
+          filters: {
+            status: 'all',
+            priority: ['High'],
+            due: ['week'],
+            projects: [],
+            tags: [],
+            match: 'all',
+          },
+          group: 'due',
+          sort: { field: 'due', dir: 'asc' },
+          columns: [
+            { id: 'due', width: 180, hidden: false },
+            { id: 'repeat', width: null, hidden: true },
+          ],
+        });
+      expect(view.status).toBe(200);
+      const VF = API_CONTRACT.tableViews.fields;
+      expect(Object.keys(view.body.data)).toEqual([...VF.saved]);
+      expect(Object.keys(view.body.data.filters)).toEqual([...VF.filters]);
+      expect(Object.keys(view.body.data.sort)).toEqual([...VF.sort]);
+      expect(Object.keys(view.body.data.columns[0])).toEqual([...VF.column]);
+      const views = await request(server())
+        .get('/api/table-views')
+        .set(bearer(A));
+      expect(views.body.data).toEqual([view.body.data]);
+      fixture('table-views', views.body);
+
       // FEAT-15a: PATCH :task_id/position and GET/PUT :project_id/filters
       const moved = await request(server())
         .patch(`/api/tasks/${byTitle('With everything').task_id}/position`)
