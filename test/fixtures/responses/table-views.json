@@ -1,0 +1,37 @@
+{
+  "status": "success",
+  "data": [
+    {
+      "list": "project:PRJ-34ca0722-d3df-47db-b12a-0b5411c81f99",
+      "filters": {
+        "status": "all",
+        "priority": [
+          "High"
+        ],
+        "due": [
+          "week"
+        ],
+        "projects": [],
+        "tags": [],
+        "match": "all"
+      },
+      "group": "due",
+      "sort": {
+        "field": "due",
+        "dir": "asc"
+      },
+      "columns": [
+        {
+          "id": "due",
+          "width": 180,
+          "hidden": false
+        },
+        {
+          "id": "repeat",
+          "width": null,
+          "hidden": true
+        }
+      ]
+    }
+  ]
+}

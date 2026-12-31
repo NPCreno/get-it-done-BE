@@ -120,6 +120,8 @@
     "tagMerge": "/tags/:id/merge",
     "tagDelete": "/tags/:id",
     "tagTasks": "/tags/:id/tasks",
+    "tableViews": "/table-views",
+    "tableViewsUpdate": "/table-views",
     "taskRepeat": "/tasks/:task_id/repeat",
     "boardFilters": "/projects/:project_id/filters",
     "boardFiltersUpdate": "/projects/:project_id/filters",
@@ -1060,6 +1062,86 @@
       ],
       "mergeBody": [
         "into"
+      ]
+    }
+  },
+  "tableViews": {
+    "lists": [
+      "all"
+    ],
+    "statuses": [
+      "open",
+      "done",
+      "all"
+    ],
+    "dueFilters": [
+      "overdue",
+      "today",
+      "week",
+      "none"
+    ],
+    "groups": [
+      "none",
+      "project",
+      "priority",
+      "due"
+    ],
+    "columns": [
+      "done",
+      "star",
+      "title",
+      "project",
+      "priority",
+      "due",
+      "tags",
+      "assignee",
+      "subtasks",
+      "repeat"
+    ],
+    "alwaysShown": [
+      "done",
+      "title"
+    ],
+    "sortFields": [
+      "title",
+      "project",
+      "priority",
+      "due",
+      "tags",
+      "assignee",
+      "subtasks",
+      "repeat"
+    ],
+    "projectsMax": 200,
+    "widthMin": 60,
+    "widthMax": 800,
+    "messages": {
+      "unknownList": "Unknown list."
+    },
+    "fields": {
+      "saved": [
+        "list",
+        "filters",
+        "group",
+        "sort",
+        "columns"
+      ],
+      "filters": [
+        "status",
+        "priority",
+        "due",
+        "projects",
+        "tags",
+        "match"
+      ],
+      "sort": [
+        "field",
+        "dir"
+      ],
+      "column": [
+        "id",
+        "width",
+        "hidden"
       ]
     }
   },

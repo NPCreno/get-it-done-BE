@@ -115,6 +115,10 @@ export const API_CONTRACT = {
     tagDelete: '/tags/:id',
     // FEAT-26: GET ?tz=<IANA> -> {status, data: rows as tasksStarred}
     tagTasks: '/tags/:id/tasks',
+    // FEAT-27: GET -> {status, data: [tableViews.fields.saved]}, the tables I have changed
+    tableViews: '/table-views',
+    // FEAT-27: PUT tableViews.fields.saved (replaces) -> {status, data: tableViews.fields.saved}
+    tableViewsUpdate: '/table-views',
     // FEAT-25: GET -> {status, data: repeat.fields.state}; PATCH repeat.fields.body -> same
     taskRepeat: '/tasks/:task_id/repeat',
     // FEAT-15a: GET -> {status, data: boards.fields.saved} (defaults when never saved)
@@ -815,6 +819,53 @@ export const API_CONTRACT = {
       taskTags: ['task_id', 'template_id', 'tags'],
       updateBody: ['name', 'color'],
       mergeBody: ['into'],
+    },
+  },
+  /**
+   * How I left each of my tables (FEAT-27), private to me: `all` or
+   * `project:<project_id>`. A table never saved: open tasks, no other filter,
+   * grouped by project (`all`) or not at all, `sort` null (the manual order).
+   * A filter's `projects` are ids, `none` for tasks without a project.
+   * `columns` is the order I chose; one missing from it goes in its usual
+   * place, `width` null is its usual width.
+   */
+  tableViews: {
+    lists: ['all'],
+    statuses: ['open', 'done', 'all'],
+    dueFilters: ['overdue', 'today', 'week', 'none'],
+    groups: ['none', 'project', 'priority', 'due'],
+    columns: [
+      'done',
+      'star',
+      'title',
+      'project',
+      'priority',
+      'due',
+      'tags',
+      'assignee',
+      'subtasks',
+      'repeat',
+    ],
+    alwaysShown: ['done', 'title'],
+    sortFields: [
+      'title',
+      'project',
+      'priority',
+      'due',
+      'tags',
+      'assignee',
+      'subtasks',
+      'repeat',
+    ],
+    projectsMax: 200,
+    widthMin: 60,
+    widthMax: 800,
+    messages: { unknownList: 'Unknown list.' },
+    fields: {
+      saved: ['list', 'filters', 'group', 'sort', 'columns'],
+      filters: ['status', 'priority', 'due', 'projects', 'tags', 'match'],
+      sort: ['field', 'dir'],
+      column: ['id', 'width', 'hidden'],
     },
   },
   /**
