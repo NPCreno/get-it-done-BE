@@ -193,6 +193,41 @@ describe('boards (FEAT-15a)', () => {
     expect(out.status).toBe(404);
   });
 
+  it('BD3b projectId null takes a task out of its project: creator only', async () => {
+    const mine = await createTask(O, { project_id: P, title: 'going out' });
+    const theirs = await createTask(M, { project_id: P, title: 'member task' });
+    await request(server())
+      .patch(`/api/tasks/${mine}/assignee`)
+      .set(bearer(O))
+      .send({ assignee_id: M.user_id })
+      .expect(200);
+
+    const res = await move(O, mine, { projectId: null });
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({
+      task_id: mine,
+      project_id: null,
+      position: null,
+      assignee_id: null,
+    });
+    const rows = await q(
+      `SELECT "project_id", "assignee_id" FROM task_instance_entity WHERE task_id = $1`,
+      [mine],
+    );
+    expect(rows).toEqual([{ project_id: null, assignee_id: null }]);
+    expect(await order(O, P)).not.toContain(mine);
+
+    // Again changes nothing, and it can go back.
+    expect((await move(O, mine, { projectId: null })).status).toBe(200);
+    expect((await move(O, mine, { projectId: P })).status).toBe(200);
+    expect(await order(O, P)).toContain(mine);
+
+    // Not the owner of a member's task, a stranger, or a missing projectId.
+    expect((await move(O, theirs, { projectId: null })).status).toBe(403);
+    expect((await move(S, mine, { projectId: null })).status).toBe(404);
+    expect((await move(O, mine, {})).status).toBe(400);
+  });
+
   it('BD4 saved filters: defaults, replace, per user, validation, 404', async () => {
     const def = await filters(M, P);
     expect(def.status).toBe(200);
