@@ -31,6 +31,7 @@
     "can_delete": true,
     "starred": false,
     "starredAt": null,
+    "tags": [],
     "template_id": null,
     "repeat": null
   },
@@ -56,6 +57,7 @@
     "can_delete": true,
     "starred": false,
     "starredAt": null,
+    "tags": [],
     "template_id": null,
     "repeat": null
   },
@@ -81,6 +83,7 @@
     "can_delete": true,
     "starred": false,
     "starredAt": null,
+    "tags": [],
     "template_id": "TMP-000000001",
     "repeat": {
       "template_id": "TMP-000000001",

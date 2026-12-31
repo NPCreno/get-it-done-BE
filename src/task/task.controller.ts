@@ -38,6 +38,8 @@ import { MoveTaskDto } from './dto/move-task-dto';
 import { MovedTask, TaskPositionService } from './task-position.service';
 import { StarTaskDto } from './dto/star-task-dto';
 import { TaskStarService } from './task-star.service';
+import { SetTaskTagsDto } from './dto/tag-dto';
+import { TaskTags, TaskTagService } from './task-tag.service';
 import { SaveSortDto } from './dto/save-sort-dto';
 import { SavedSort, TaskSortService } from './task-sort.service';
 import { TaskAssignService } from './task-assign.service';
@@ -76,6 +78,7 @@ export class TaskController {
     private taskStarService: TaskStarService,
     private taskSortService: TaskSortService,
     private taskRepeatService: TaskRepeatService,
+    private taskTagService: TaskTagService,
   ) {}
 
   @UseGuards(AuthorizeGuard)
@@ -210,6 +213,18 @@ export class TaskController {
     @AuthUserId() userId: string,
   ): Promise<{ status: 'success'; data: SavedSort }> {
     const data = await this.taskSortService.save(userId, dto);
+    return { status: 'success', data };
+  }
+
+  /** FEAT-26: replaces my own tags on it, by name; new names become tags. */
+  @UseGuards(AuthorizeGuard)
+  @Put(':task_id/tags')
+  async setTags(
+    @Param('task_id') task_id: string,
+    @Body() dto: SetTaskTagsDto,
+    @AuthUserId() userId: string,
+  ): Promise<{ status: 'success'; data: TaskTags }> {
+    const data = await this.taskTagService.setTags(task_id, dto.tags, userId);
     return { status: 'success', data };
   }
 

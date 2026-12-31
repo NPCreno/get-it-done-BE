@@ -36,6 +36,7 @@
       "can_delete": true,
       "starred": true,
       "starredAt": "2026-01-15T09:00:00.000Z",
+      "tags": [],
       "repeat": null
     },
     {
@@ -63,6 +64,7 @@
       "can_delete": true,
       "starred": true,
       "starredAt": "2026-01-15T09:00:00.000Z",
+      "tags": [],
       "repeat": {
         "template_id": "TMP-000000001",
         "every": "Day",

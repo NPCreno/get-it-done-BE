@@ -30,7 +30,8 @@
     "assignee_username": null,
     "can_delete": true,
     "starred": false,
-    "starredAt": null
+    "starredAt": null,
+    "tags": []
   },
   {
     "id": "00000000-0000-4000-8000-000000000003",
@@ -53,6 +54,7 @@
     "assignee_username": null,
     "can_delete": true,
     "starred": false,
-    "starredAt": null
+    "starredAt": null,
+    "tags": []
   }
 ]

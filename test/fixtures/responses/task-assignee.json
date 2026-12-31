@@ -34,6 +34,7 @@
     "assignee_username": "user_a",
     "can_delete": true,
     "starred": false,
-    "starredAt": null
+    "starredAt": null,
+    "tags": []
   }
 }

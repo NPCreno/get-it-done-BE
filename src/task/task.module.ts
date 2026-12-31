@@ -29,6 +29,11 @@ import { TaskStarEntity } from './models/task-star.entity';
 import { TaskSortService } from './task-sort.service';
 import { SortPrefEntity } from './models/sort-pref.entity';
 import { ManualRankEntity } from './models/manual-rank.entity';
+import { TagEntity } from './models/tag.entity';
+import { TaskTagEntity } from './models/task-tag.entity';
+import { TagFilterEntity } from './models/tag-filter.entity';
+import { TagController } from './tag.controller';
+import { TaskTagService } from './task-tag.service';
 import { TaskRepeatService } from './task-repeat.service';
 import { TaskPositionService } from './task-position.service';
 
@@ -43,6 +48,9 @@ import { TaskPositionService } from './task-position.service';
       TaskStarEntity,
       SortPrefEntity,
       ManualRankEntity,
+      TagEntity,
+      TaskTagEntity,
+      TagFilterEntity,
     ]),
     AuthModule,
     TrashModule,
@@ -68,8 +76,9 @@ import { TaskPositionService } from './task-position.service';
     TaskSeriesService,
     TaskStarService,
     TaskSortService,
+    TaskTagService,
   ],
-  controllers: [TaskController, ReviewController],
+  controllers: [TaskController, ReviewController, TagController],
   exports: [
     TaskAccessService,
     TaskAssignService,

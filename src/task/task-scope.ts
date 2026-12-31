@@ -44,6 +44,15 @@ export function starredAtSql(alias: string, viewer: string): string {
         OR "ts"."template_id" = ${col(alias, 'templateId')}))`;
 }
 
+/** FEAT-26: the ids of the viewer's tags on the row's task or its series. */
+export function tagIdsSql(alias: string, viewer: string): string {
+  return `(SELECT COALESCE(json_agg("tt"."tag_id" ORDER BY "tt"."pos"), '[]'::json)
+    FROM "task_tags" "tt"
+    WHERE "tt"."user_id" = ${viewer}
+      AND ("tt"."task_id" = ${col(alias, 'task_id')}
+        OR "tt"."template_id" = ${col(alias, 'templateId')}))`;
+}
+
 /** "My tasks": responsible for it and still allowed to see it. */
 export function myTasks(alias: string, param = 'uid'): string {
   return `${responsibleIs(alias, param)} AND ${accessibleTo(alias, param)}`;

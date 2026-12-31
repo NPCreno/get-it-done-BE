@@ -23,6 +23,7 @@ import {
 import { formatRule, parseRule, repeatDates, RepeatRule } from './repeat-rule';
 import { TaskAccessService } from './task-access.service';
 import { TaskAssignService } from './task-assign.service';
+import { marksToSeries, marksToTask } from './task-marks';
 import { newTaskTemplateId } from './task-ids';
 import { TaskGeneratorService } from './taskGenerator.service';
 import { zoneFor } from './user-zone';
@@ -277,12 +278,8 @@ export class TaskRepeatService {
           SET "templateId" = $2, "assignee_id" = NULL WHERE "task_id" = $1`,
       [c.task.task_id, template.id],
     );
-    // FEAT-22a: a repeating task is starred as a series.
-    await m.query(
-      `UPDATE "task_stars" SET "template_id" = $2, "task_id" = NULL
-        WHERE "task_id" = $1`,
-      [c.task.task_id, template.id],
-    );
+    // A repeating task is starred and tagged as a series.
+    await marksToSeries(m, c.task.task_id, template.id);
     await this.place(m, c, first);
     return template.id;
   }
@@ -379,11 +376,7 @@ export class TaskRepeatService {
         WHERE "templateId" = $1 AND "deletedAt" IS NULL`,
       [c.template.id, c.task.task_id],
     );
-    await m.query(
-      `UPDATE "task_stars" SET "task_id" = $2, "template_id" = NULL
-        WHERE "template_id" = $1`,
-      [c.template.id, c.task.task_id],
-    );
+    await marksToTask(m, c.template.id, c.task.task_id);
     await m.softDelete(TaskTemplateEntity, { id: c.template.id });
   }
 

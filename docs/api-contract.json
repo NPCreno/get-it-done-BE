@@ -113,6 +113,13 @@
     "tasksStarred": "/tasks/starred",
     "taskSorts": "/tasks/sorts",
     "taskSortsUpdate": "/tasks/sorts",
+    "taskTags": "/tasks/:task_id/tags",
+    "tags": "/tags",
+    "tagFilters": "/tags/filters",
+    "tagUpdate": "/tags/:id",
+    "tagMerge": "/tags/:id/merge",
+    "tagDelete": "/tags/:id",
+    "tagTasks": "/tags/:id/tasks",
     "taskRepeat": "/tasks/:task_id/repeat",
     "boardFilters": "/projects/:project_id/filters",
     "boardFiltersUpdate": "/projects/:project_id/filters",
@@ -471,6 +478,9 @@
         "template_id",
         "starred",
         "starredAt"
+      ],
+      "tags": [
+        "tags"
       ],
       "projectRow": [
         "subInstances"
@@ -975,6 +985,81 @@
         "field",
         "dir",
         "order"
+      ]
+    }
+  },
+  "tags": {
+    "colors": [
+      "red",
+      "orange",
+      "yellow",
+      "green",
+      "teal",
+      "blue",
+      "purple",
+      "gray"
+    ],
+    "newColors": [
+      "orange",
+      "teal",
+      "purple",
+      "blue",
+      "green",
+      "red",
+      "yellow",
+      "gray"
+    ],
+    "nameMax": 30,
+    "namePattern": "^(?=.*[\\p{L}\\p{N}])[\\p{L}\\p{M}\\p{N} _-]{1,30}$",
+    "perTaskMax": 10,
+    "perUserMax": 200,
+    "matches": [
+      "all",
+      "any"
+    ],
+    "lists": [
+      "today",
+      "starred-everywhere"
+    ],
+    "messages": {
+      "badName": "A tag is 1 to 30 letters, numbers, spaces, - or _.",
+      "tooMany": "A task can have up to 10 tags.",
+      "limit": "You have 200 tags. Delete or merge one first.",
+      "nameTaken": "You already have a tag with this name.",
+      "mergeSelf": "Pick another tag to merge into.",
+      "notFound": "Tag not found",
+      "unknownList": "Unknown list."
+    },
+    "fields": {
+      "all": [
+        "tags",
+        "filters"
+      ],
+      "tag": [
+        "id",
+        "name",
+        "color",
+        "count"
+      ],
+      "filter": [
+        "list",
+        "tags",
+        "match"
+      ],
+      "taskTagsBody": [
+        "tags"
+      ],
+      "taskTags": [
+        "task_id",
+        "template_id",
+        "tags"
+      ],
+      "updateBody": [
+        "name",
+        "color"
+      ],
+      "mergeBody": [
+        "into"
       ]
     }
   },
