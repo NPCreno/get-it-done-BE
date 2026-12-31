@@ -7,6 +7,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -35,6 +36,8 @@ import { MoveTaskDto } from './dto/move-task-dto';
 import { MovedTask, TaskPositionService } from './task-position.service';
 import { StarTaskDto } from './dto/star-task-dto';
 import { TaskStarService } from './task-star.service';
+import { SaveSortDto } from './dto/save-sort-dto';
+import { SavedSort, TaskSortService } from './task-sort.service';
 import { TaskAssignService } from './task-assign.service';
 import {
   StarredTaskRow,
@@ -69,6 +72,7 @@ export class TaskController {
     private taskDayService: TaskDayService,
     private taskPositionService: TaskPositionService,
     private taskStarService: TaskStarService,
+    private taskSortService: TaskSortService,
   ) {}
 
   @UseGuards(AuthorizeGuard)
@@ -183,6 +187,26 @@ export class TaskController {
     @Query('tz', OptionalTimeZonePipe) tz?: string,
   ): Promise<{ status: 'success'; data: StarredTaskRow[] }> {
     const data = await this.taskStarService.listStarred(userId, tz);
+    return { status: 'success', data };
+  }
+
+  /** FEAT-23a: my sort and manual order of every list I have sorted. */
+  @UseGuards(AuthorizeGuard)
+  @Get('sorts')
+  async sorts(
+    @AuthUserId() userId: string,
+  ): Promise<{ status: 'success'; data: SavedSort[] }> {
+    return { status: 'success', data: await this.taskSortService.all(userId) };
+  }
+
+  /** FEAT-23a: saves one list's sort and, when sent, its manual order. */
+  @UseGuards(AuthorizeGuard)
+  @Put('sorts')
+  async saveSort(
+    @Body() dto: SaveSortDto,
+    @AuthUserId() userId: string,
+  ): Promise<{ status: 'success'; data: SavedSort }> {
+    const data = await this.taskSortService.save(userId, dto);
     return { status: 'success', data };
   }
 

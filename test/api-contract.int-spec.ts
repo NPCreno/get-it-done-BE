@@ -611,6 +611,29 @@ describe('api contract (integration)', () => {
       expect(starredList.body.data).toHaveLength(2);
       fixture('tasks-starred', starredList.body);
 
+      // FEAT-23a: PUT and GET sorts
+      const sorted = await request(server())
+        .put('/api/tasks/sorts')
+        .set(bearer(A))
+        .send({
+          list: 'today',
+          field: 'manual',
+          dir: 'asc',
+          order: [
+            byTitle('With everything').task_id,
+            byTitle('Bare task').task_id,
+          ],
+        });
+      expect(sorted.status).toBe(200);
+      expect(Object.keys(sorted.body.data)).toEqual([
+        ...API_CONTRACT.sorts.fields.saved,
+      ]);
+      const sortsList = await request(server())
+        .get('/api/tasks/sorts')
+        .set(bearer(A));
+      expect(sortsList.body.data).toEqual([sorted.body.data]);
+      fixture('task-sorts', sortsList.body);
+
       // FEAT-15a: PATCH :task_id/position and GET/PUT :project_id/filters
       const moved = await request(server())
         .patch(`/api/tasks/${byTitle('With everything').task_id}/position`)

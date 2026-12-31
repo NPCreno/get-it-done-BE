@@ -136,6 +136,8 @@ describe('API_CONTRACT.routes', () => {
     ['taskPosition', TaskController, 'moveTask', RequestMethod.PATCH],
     ['taskStar', TaskController, 'setStar', RequestMethod.PATCH],
     ['tasksStarred', TaskController, 'starred', RequestMethod.GET],
+    ['taskSorts', TaskController, 'sorts', RequestMethod.GET],
+    ['taskSortsUpdate', TaskController, 'saveSort', RequestMethod.PUT],
     ['tasksStreak', TaskController, 'getStreakCount', RequestMethod.GET],
     [
       'tasksDistributionMonths',

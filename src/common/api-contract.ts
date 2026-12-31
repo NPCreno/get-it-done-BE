@@ -97,6 +97,10 @@ export const API_CONTRACT = {
     taskStar: '/tasks/:task_id/star',
     // FEAT-22a: GET ?tz=<IANA> -> {status, data: [getTasksByUser row + repeat]}
     tasksStarred: '/tasks/starred',
+    // FEAT-23a: GET -> {status, data: [sorts.fields.saved]}, the lists I have sorted
+    taskSorts: '/tasks/sorts',
+    // FEAT-23a: PUT sorts.fields.saveBody -> {status, data: sorts.fields.saved}
+    taskSortsUpdate: '/tasks/sorts',
     // FEAT-15a: GET -> {status, data: boards.fields.saved} (defaults when never saved)
     boardFilters: '/projects/:project_id/filters',
     // FEAT-15a: PUT boards.fields.saved (replaces) -> same as GET
@@ -677,6 +681,26 @@ export const API_CONTRACT = {
       moved: ['task_id', 'project_id', 'position', 'assignee_id'],
       saved: ['filters', 'sort'],
       filterSet: ['status', 'priority', 'due', 'assignee', 'q'],
+    },
+  },
+  /**
+   * My sort of each of my task lists (FEAT-23a), private to me. A list never
+   * saved is `due`, `asc`. `asc` is soonest, low first, A to Z and oldest;
+   * `desc` the reverse; `manual` ignores it. `order` is my whole manual order,
+   * top first: kept while another field is chosen, replaced when sent (left
+   * out: untouched; empty: cleared). Tasks missing from it are new to the
+   * list and go on top. Ids that aren't mine or on the list are dropped.
+   */
+  sorts: {
+    // and `project:<project_id>:up-next`
+    lists: ['today', 'starred-everywhere'],
+    sortFields: ['due', 'priority', 'title', 'newest', 'manual'],
+    dirs: ['asc', 'desc'],
+    orderMax: 2000,
+    messages: { unknownList: 'Unknown list.' },
+    fields: {
+      saveBody: ['list', 'field', 'dir', 'order'],
+      saved: ['list', 'field', 'dir', 'order'],
     },
   },
   /**

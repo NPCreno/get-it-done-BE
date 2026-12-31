@@ -26,6 +26,9 @@ import { ReviewController } from './review.controller';
 import { TaskSeriesService } from './task-series.service';
 import { TaskStarService } from './task-star.service';
 import { TaskStarEntity } from './models/task-star.entity';
+import { TaskSortService } from './task-sort.service';
+import { SortPrefEntity } from './models/sort-pref.entity';
+import { ManualRankEntity } from './models/manual-rank.entity';
 import { TaskPositionService } from './task-position.service';
 
 @Module({
@@ -37,6 +40,8 @@ import { TaskPositionService } from './task-position.service';
       UserEntity,
       TaskSubInstanceEntity,
       TaskStarEntity,
+      SortPrefEntity,
+      ManualRankEntity,
     ]),
     AuthModule,
     TrashModule,
@@ -60,6 +65,7 @@ import { TaskPositionService } from './task-position.service';
     TaskPositionService,
     TaskSeriesService,
     TaskStarService,
+    TaskSortService,
   ],
   controllers: [TaskController, ReviewController],
   exports: [
