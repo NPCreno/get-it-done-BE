@@ -35,6 +35,8 @@ export interface TaskRepeat {
   template_id: string | null;
   rrule: string | null;
   start: CalendarDate | null;
+  /** The local date of the copy asked about: its due date read in the owner's zone, not the device's. */
+  date: CalendarDate | null;
   /** Copies done so far. */
   done: number;
   /** Those that count towards an "after N times" rule. */
@@ -188,6 +190,7 @@ export class TaskRepeatService {
         template_id: null,
         rrule: null,
         start: null,
+        date: null,
         done: 0,
         counted: 0,
         min_start: c.today,
@@ -198,6 +201,7 @@ export class TaskRepeatService {
       template_id: c.template.taskTemplate_id,
       rrule: formatRule(c.schedule.rule),
       start: c.schedule.start,
+      date: c.task.date,
       done: done.length,
       counted: countedOf(c.schedule, done),
       min_start: done.includes(c.today) ? addDays(c.today, 1) : c.today,

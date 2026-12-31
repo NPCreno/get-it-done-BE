@@ -168,6 +168,7 @@ describe('repeat options (FEAT-25)', () => {
       rrule: 'FREQ=DAILY',
       done: 1,
       min_start: '2027-01-01',
+      date: '2027-01-01',
       can_edit: true,
     });
     const res = await setRepeat(before[3].task_id, {
@@ -266,6 +267,7 @@ describe('repeat options (FEAT-25)', () => {
       template_id: null,
       rrule: null,
       min_start: '2026-12-31',
+      date: null,
     });
     await setRepeat(id, {
       rrule: 'FREQ=MONTHLY;BYMONTHDAY=-1',

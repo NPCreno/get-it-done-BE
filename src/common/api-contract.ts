@@ -695,6 +695,7 @@ export const API_CONTRACT = {
         'template_id',
         'rrule',
         'start',
+        'date',
         'done',
         'counted',
         'min_start',
