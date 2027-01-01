@@ -22,6 +22,10 @@ import { AuthorizeGuard } from 'src/auth/guards/authorize.guard';
 import { AdminOnlyGuard } from 'src/auth/guards/admin-only.guard';
 import { SelfParam } from 'src/auth/guards/self-param.guard';
 import { UpdateProjectDto } from './dto/update-project-dto';
+import {
+  SaveDescriptionDto,
+  SavedDescription,
+} from 'src/task/dto/description-dto';
 import { SanitizedProject } from './interfaces/sanitizedProject';
 import { AuthUserId } from 'src/auth/decorators/auth-user-id.decorator';
 import { TimeZonePipe } from 'src/common/local-time';
@@ -138,6 +142,20 @@ export class ProjectsController {
     error?: any;
   }> {
     return this.projectsService.createProject(dto, userId);
+  }
+
+  /** FEAT-30: saves the description unless it changed since (owner only). */
+  @UseGuards(AuthorizeGuard)
+  @Put(':project_id/description')
+  async saveDescription(
+    @Param('project_id') project_id: string,
+    @Body() dto: SaveDescriptionDto,
+    @AuthUserId() userId: string,
+  ): Promise<{ status: 'success'; data: SavedDescription }> {
+    return {
+      status: 'success',
+      data: await this.projectsService.saveDescription(project_id, dto, userId),
+    };
   }
 
   @UseGuards(AuthorizeGuard)

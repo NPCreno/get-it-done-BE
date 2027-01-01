@@ -20,6 +20,20 @@ export interface TasksChangedEvent {
 }
 
 /**
+ * FEAT-30: someone started, goes on with, or stopped editing a task's
+ * description. NotificationsService tells everyone else on the project.
+ */
+export const DESCRIPTION_EDITING = 'task.description.editing';
+
+export interface DescriptionEditingEvent {
+  projectId: string;
+  actorId: string;
+  taskId: string;
+  username: string;
+  editing: boolean;
+}
+
+/**
  * Who gets the `tasks` event: the owner and the members minus the actor, plus
  * `alsoNotify` minus the actor, each once. A project with no members, changed
  * by its owner, tells nobody. `ownerId` null = the project is gone. Pure.

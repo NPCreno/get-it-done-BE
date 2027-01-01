@@ -53,7 +53,7 @@ export const API_CONTRACT = {
     passwordMax: 20,
     titleMin: 2,
     titleMax: 100,
-    descriptionMax: 500,
+    descriptionMax: 10000,
     colorLabelMax: 50,
     notificationsPageMax: 100,
     chatMessageMax: 2000,
@@ -95,6 +95,12 @@ export const API_CONTRACT = {
     taskPosition: '/tasks/:task_id/position',
     // FEAT-22a: PATCH tasks.fields.starBody -> {status, data: tasks.fields.starResult}
     taskStar: '/tasks/:task_id/star',
+    // FEAT-30: PUT descriptions.fields.saveBody -> {status, data: descriptions.fields.saved}
+    taskDescription: '/tasks/:task_id/description',
+    // FEAT-30: same body and answer; the owner only
+    projectDescription: '/projects/:project_id/description',
+    // FEAT-30: POST {editing: boolean} -> {status}; tells the others on the project
+    taskDescriptionEditing: '/tasks/:task_id/description/editing',
     // FEAT-22a: GET ?tz=<IANA> -> {status, data: [getTasksByUser row + repeat]}
     tasksStarred: '/tasks/starred',
     // FEAT-23a: GET -> {status, data: [sorts.fields.saved]}, the lists I have sorted
@@ -867,6 +873,27 @@ export const API_CONTRACT = {
       filters: ['status', 'priority', 'due', 'projects', 'tags', 'match'],
       sort: ['field', 'dir'],
       column: ['id', 'width', 'hidden'],
+    },
+  },
+  /**
+   * FEAT-30 rich descriptions of tasks and projects. The text is Markdown:
+   * "# " / "## " headings, "- ", "1. ", "- [ ] " / "- [x] " lists (two spaces
+   * per level), "> ", ``` blocks, "---", **bold**, *italic*, ~~strike~~,
+   * `code`, [text](url). One newline is a new line. `base` is the text the
+   * edit started from: when the saved one is no longer that, nothing is
+   * written and the answer is {saved: false} with the current text and who
+   * saved it (`by`, a username, or null when unknown). The plain update
+   * routes still write without a check.
+   */
+  descriptions: {
+    // Event type on /notifications/sse: someone started or stopped editing.
+    // Repeated every `editingSeconds` / 2 while they edit; older is over.
+    sseEventType: 'description-editing',
+    editingSeconds: 40,
+    fields: {
+      saveBody: ['description', 'base'],
+      saved: ['saved', 'description', 'by'],
+      editingEvent: ['task_id', 'username', 'editing'],
     },
   },
   /**

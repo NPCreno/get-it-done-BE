@@ -133,7 +133,9 @@ export const updateProject = defineTool({
         .max(L.descriptionMax)
         .nullable()
         .optional()
-        .describe('New description; null clears it.'),
+        .describe(
+          'New description, as Markdown; replaces the whole text. null clears it.',
+        ),
       color: colorInput
         .optional()
         .describe('New color label (see create_project).'),

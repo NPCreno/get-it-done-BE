@@ -25,6 +25,8 @@ import {
   ChatUnreadChangedEvent,
 } from 'src/chat/chat-events';
 import {
+  DESCRIPTION_EDITING,
+  DescriptionEditingEvent,
   NOTIFICATION_CREATED,
   NotificationCreatedEvent,
   TASKS_CHANGED,
@@ -208,7 +210,25 @@ export class NotificationsService {
     }
   }
 
-  private async tasksRecipients(e: TasksChangedEvent): Promise<string[]> {
+  /** FEAT-30: who is editing a task's description, to the others on its project. */
+  @OnEvent(DESCRIPTION_EDITING)
+  async handleDescriptionEditing(payload: DescriptionEditingEvent) {
+    try {
+      const { taskId, username, editing } = payload;
+      const data = JSON.stringify({ task_id: taskId, username, editing });
+      for (const userId of await this.tasksRecipients(payload))
+        this.notificationSubject.next({
+          userId,
+          event: { type: API_CONTRACT.descriptions.sseEventType, data },
+        });
+    } catch (error: any) {
+      this.logger.error(`description event failed: ${error?.message}`);
+    }
+  }
+
+  private async tasksRecipients(
+    e: Pick<TasksChangedEvent, 'projectId' | 'actorId' | 'alsoNotify'>,
+  ): Promise<string[]> {
     const rows: { owner_id: string; member_ids: string[] | null }[] =
       await this.notificationsRepository.query(
         `SELECT p."user_id" AS "owner_id",

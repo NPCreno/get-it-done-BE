@@ -36,6 +36,12 @@ import { RenameSubTaskDto } from './dto/rename-subtask-dto';
 import { SetAssigneeDto } from './dto/set-assignee-dto';
 import { MoveTaskDto } from './dto/move-task-dto';
 import { MovedTask, TaskPositionService } from './task-position.service';
+import {
+  DescriptionEditingDto,
+  SaveDescriptionDto,
+  SavedDescription,
+} from './dto/description-dto';
+import { TaskDescriptionService } from './task-description.service';
 import { StarTaskDto } from './dto/star-task-dto';
 import { TaskStarService } from './task-star.service';
 import { SetTaskTagsDto } from './dto/tag-dto';
@@ -79,6 +85,7 @@ export class TaskController {
     private taskSortService: TaskSortService,
     private taskRepeatService: TaskRepeatService,
     private taskTagService: TaskTagService,
+    private taskDescriptionService: TaskDescriptionService,
   ) {}
 
   @UseGuards(AuthorizeGuard)
@@ -283,6 +290,32 @@ export class TaskController {
       userId,
     );
     return { status: 'success', data };
+  }
+
+  /** FEAT-30: saves the description unless someone else changed it first. */
+  @UseGuards(AuthorizeGuard)
+  @Put(':task_id/description')
+  async saveDescription(
+    @Param('task_id') task_id: string,
+    @Body() dto: SaveDescriptionDto,
+    @AuthUserId() userId: string,
+  ): Promise<{ status: 'success'; data: SavedDescription }> {
+    return {
+      status: 'success',
+      data: await this.taskDescriptionService.save(task_id, dto, userId),
+    };
+  }
+
+  /** FEAT-30: "Ana is editing", for the others on the project. */
+  @UseGuards(AuthorizeGuard)
+  @Post(':task_id/description/editing')
+  async descriptionEditing(
+    @Param('task_id') task_id: string,
+    @Body() dto: DescriptionEditingDto,
+    @AuthUserId() userId: string,
+  ): Promise<{ status: 'success' }> {
+    await this.taskDescriptionService.editing(task_id, dto.editing, userId);
+    return { status: 'success' };
   }
 
   /** FEAT-22a: my own star on a task I may see; a repeating task's series. */
