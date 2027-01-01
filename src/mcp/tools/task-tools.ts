@@ -140,7 +140,9 @@ const createTaskInput = z
       .string()
       .max(L.descriptionMax)
       .optional()
-      .describe(`Optional details (up to ${L.descriptionMax} characters).`),
+      .describe(
+        `Optional details as Markdown (headings, lists, "- [ ]" checklists, bold, links; up to ${L.descriptionMax} characters).`,
+      ),
     due_date: dateInput.optional().describe('When the task is due (UTC).'),
     priority: TaskPriority.optional().describe('Priority (default Medium).'),
     status: z
@@ -289,7 +291,9 @@ export const updateTask = defineTool({
         .max(L.descriptionMax)
         .nullable()
         .optional()
-        .describe('New description; null clears it.'),
+        .describe(
+          'New description, as Markdown; replaces the whole text. null clears it.',
+        ),
       due_date: dateInput
         .nullable()
         .optional()

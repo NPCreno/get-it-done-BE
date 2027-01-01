@@ -75,7 +75,7 @@
     "passwordMax": 20,
     "titleMin": 2,
     "titleMax": 100,
-    "descriptionMax": 500,
+    "descriptionMax": 10000,
     "colorLabelMax": 50,
     "notificationsPageMax": 100,
     "chatMessageMax": 2000,
@@ -112,6 +112,9 @@
     "taskAssignee": "/tasks/:task_id/assignee",
     "taskPosition": "/tasks/:task_id/position",
     "taskStar": "/tasks/:task_id/star",
+    "taskDescription": "/tasks/:task_id/description",
+    "projectDescription": "/projects/:project_id/description",
+    "taskDescriptionEditing": "/tasks/:task_id/description/editing",
     "tasksStarred": "/tasks/starred",
     "taskSorts": "/tasks/sorts",
     "taskSortsUpdate": "/tasks/sorts",
@@ -1114,10 +1117,12 @@
       "assignee",
       "subtasks",
       "repeat",
-      "comments"
+      "comments",
+      "description"
     ],
     "hiddenByDefault": [
-      "comments"
+      "comments",
+      "description"
     ],
     "alwaysShown": [
       "done",
@@ -1193,6 +1198,8 @@
       "assignee",
       "status",
       "repeat",
+      "description",
+      "check",
       "commentDeleted",
       "commentRemoved"
     ],
@@ -1262,6 +1269,26 @@
         "project_id",
         "task_id",
         "template_id"
+      ]
+    }
+  },
+  "descriptions": {
+    "sseEventType": "description-editing",
+    "editingSeconds": 40,
+    "fields": {
+      "saveBody": [
+        "description",
+        "base"
+      ],
+      "saved": [
+        "saved",
+        "description",
+        "by"
+      ],
+      "editingEvent": [
+        "task_id",
+        "username",
+        "editing"
       ]
     }
   },

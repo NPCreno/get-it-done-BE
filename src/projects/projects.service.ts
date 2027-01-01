@@ -9,6 +9,11 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { ProjectEntity, ProjectStatus } from './models/projects.entity';
 import { LessThanOrEqual, Repository } from 'typeorm';
 import { CreateProjectDto } from './dto/create-project-dto';
+import {
+  SaveDescriptionDto,
+  SavedDescription,
+} from 'src/task/dto/description-dto';
+import { saveDescription } from 'src/task/task-description';
 import { UpdateProjectDto } from './dto/update-project-dto';
 import { TaskInstanceEntity } from 'src/task/models/taskInstance.entity';
 import { TaskTemplateEntity } from 'src/task/models/taskTemplate.entity';
@@ -183,16 +188,11 @@ export class ProjectsService {
     }
   }
 
-  async updateOne(
+  /** The project, for its owner only. */
+  private async ownedProject(
     project_id: string,
-    updateProjectsDto: UpdateProjectDto,
     tokenUserId: string,
-  ): Promise<{
-    status: string;
-    message: string;
-    data?: ProjectEntity;
-    error?: any;
-  }> {
+  ): Promise<ProjectEntity> {
     const project = await this.projectsRepository.findOne({
       where: { project_id },
     });
@@ -206,6 +206,33 @@ export class ProjectsService {
         throw new ForbiddenException(OWNER_ONLY);
       throw new UnauthorizedException('Access denied: Not your data.');
     }
+    return project;
+  }
+
+  /** FEAT-30: written only over the text the edit started from. */
+  async saveDescription(
+    project_id: string,
+    dto: SaveDescriptionDto,
+    tokenUserId: string,
+  ): Promise<SavedDescription> {
+    await this.ownedProject(project_id, tokenUserId);
+    const { result } = await this.projectsRepository.manager.transaction((m) =>
+      saveDescription(m, 'project', project_id, dto),
+    );
+    return result;
+  }
+
+  async updateOne(
+    project_id: string,
+    updateProjectsDto: UpdateProjectDto,
+    tokenUserId: string,
+  ): Promise<{
+    status: string;
+    message: string;
+    data?: ProjectEntity;
+    error?: any;
+  }> {
+    const project = await this.ownedProject(project_id, tokenUserId);
     const changes: Record<string, unknown> = {};
     for (const key of [
       'title',

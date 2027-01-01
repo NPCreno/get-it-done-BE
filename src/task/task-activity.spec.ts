@@ -1,4 +1,4 @@
-import { changesBetween } from './task-activity';
+import { changesBetween, descriptionChange } from './task-activity';
 import { quote } from './task-comment-notify';
 
 const base = {
@@ -6,6 +6,7 @@ const base = {
   priority: 'Low',
   status: 'Pending',
   due: null,
+  description: null,
   assignee: null,
   project: { project_id: 'p1', title: 'Launch' },
 };
@@ -33,6 +34,30 @@ describe('changesBetween (FEAT-29)', () => {
     expect(
       changesBetween(assigned, { ...base, project: null }).map((c) => c.kind),
     ).toEqual(['project']);
+  });
+});
+
+describe('descriptionChange (FEAT-30)', () => {
+  const text = 'Intro\n- [ ] One\n  - [x] Two';
+  const edited = { kind: 'description', from: null, to: {} };
+  it('one box is a tick, both ways; the same text is nothing', () => {
+    expect(descriptionChange(text, text.replace('[ ]', '[x]'))).toEqual({
+      kind: 'check',
+      from: { text: 'One', checked: false },
+      to: { text: 'One', checked: true },
+    });
+    expect(
+      descriptionChange(text, text.replace('[x]', '[ ]'))?.to,
+    ).toMatchObject({ text: 'Two', checked: false });
+    expect(descriptionChange(null, '')).toBeNull();
+  });
+  it('anything else is an edit', () => {
+    expect(descriptionChange(text, `${text}!`)).toEqual(edited);
+    expect(descriptionChange(text, `${text}\n`)).toEqual(edited);
+    expect(descriptionChange('a', null)).toEqual(edited);
+    expect(
+      descriptionChange(text, text.replace('[ ]', '[x]').replace('Intro', 'I')),
+    ).toEqual(edited);
   });
 });
 

@@ -24,6 +24,7 @@ import { TaskAssignService } from './task-assign.service';
 import { MonthReviewService } from './month-review.service';
 import { ReviewController } from './review.controller';
 import { TaskSeriesService } from './task-series.service';
+import { TaskDescriptionService } from './task-description.service';
 import { TaskStarService } from './task-star.service';
 import { TaskStarEntity } from './models/task-star.entity';
 import { TaskSortService } from './task-sort.service';
@@ -86,6 +87,7 @@ import { TaskPositionService } from './task-position.service';
     TaskPositionService,
     TaskRepeatService,
     TaskSeriesService,
+    TaskDescriptionService,
     TaskStarService,
     TaskSortService,
     TaskTagService,

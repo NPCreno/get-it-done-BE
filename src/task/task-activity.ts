@@ -12,7 +12,9 @@ export type ActivityKind =
   | 'assignee'
   | 'project'
   | 'status'
-  | 'repeat';
+  | 'repeat'
+  | 'description'
+  | 'check';
 
 /** A change taken back (or changed again) this soon is not a second line. */
 const SAME_CHANGE = `interval '2 minutes'`;
@@ -22,6 +24,7 @@ interface Snapshot {
   priority: string;
   status: string;
   due: string | null;
+  description: string | null;
   assignee: { user_id: string; username: string } | null;
   project: { project_id: string; title: string } | null;
 }
@@ -31,7 +34,7 @@ export async function snapshotTask(
   taskId: string,
 ): Promise<Snapshot | null> {
   const rows: Snapshot[] = await m.query(
-    `SELECT t."title", t."priority"::text AS "priority",
+    `SELECT t."title", t."description", t."priority"::text AS "priority",
             CASE WHEN t."status" = 'Complete' THEN 'Complete' ELSE 'Pending' END AS "status",
             to_char(t."due_date", 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "due",
             CASE WHEN a."user_id" IS NULL THEN NULL ELSE
@@ -47,14 +50,42 @@ export async function snapshotTask(
   return rows[0] ?? null;
 }
 
+type Change = { kind: ActivityKind; from: unknown; to: unknown };
+
+/** As the FE reads a checklist line (richText.ts). */
+const CHECK = /^(\s*(?:[-*] )?)\[([ xX]?)\] (.*)$/;
+
+/**
+ * FEAT-30: one tick is its own line ("checked New screenshots"); anything else
+ * is "edited the description". Null when the text is the same. Pure.
+ */
+export function descriptionChange(
+  a: string | null,
+  b: string | null,
+): Change | null {
+  if ((a ?? '') === (b ?? '')) return null;
+  const edited: Change = { kind: 'description', from: null, to: {} };
+  const [old, now] = [a, b].map((t) => (t ?? '').split(/\r?\n/));
+  if (old.length !== now.length) return edited;
+  const at = old.flatMap((line, i) => (line === now[i] ? [] : [i]));
+  const [x, y] = [CHECK.exec(old[at[0]]), CHECK.exec(now[at[0]])];
+  if (at.length !== 1 || !x || !y || x[1] !== y[1] || x[3] !== y[3])
+    return edited;
+  const text = x[3].slice(0, 200);
+  return {
+    kind: 'check',
+    from: { text, checked: /x/i.test(x[2]) },
+    to: { text, checked: /x/i.test(y[2]) },
+  };
+}
+
 /** What differs between two snapshots, in the order the lines are shown. Pure. */
-export function changesBetween(
-  a: Snapshot,
-  b: Snapshot,
-): { kind: ActivityKind; from: unknown; to: unknown }[] {
-  const out: { kind: ActivityKind; from: unknown; to: unknown }[] = [];
+export function changesBetween(a: Snapshot, b: Snapshot): Change[] {
+  const out: Change[] = [];
   for (const kind of ['title', 'priority', 'due'] as const)
     if (a[kind] !== b[kind]) out.push({ kind, from: a[kind], to: b[kind] });
+  const described = descriptionChange(a.description, b.description);
+  if (described) out.push(described);
   const moved = a.project?.project_id !== b.project?.project_id;
   if (moved) out.push({ kind: 'project', from: a.project, to: b.project });
   // A move clears the assignee by itself: that is not a line of its own.
@@ -82,7 +113,7 @@ export async function recordActivity(
   m: EntityManager,
   target: { taskId: string } | { templateId: number },
   userId: string,
-  change: { kind: ActivityKind; from: unknown; to: unknown },
+  change: Change,
 ): Promise<void> {
   const [column, id] =
     'taskId' in target
@@ -95,6 +126,7 @@ export async function recordActivity(
        FROM (SELECT * FROM "task_activity" WHERE "${column}" = $1
               ORDER BY "created_at" DESC, "id" DESC LIMIT 1) l
       WHERE l."user_id" = $2 AND l."kind" = $3
+        AND (l."kind" <> 'check' OR l."to"->'text' = $4::jsonb->'text')
         AND l."created_at" > now() - ${SAME_CHANGE}`,
     [id, userId, change.kind, json(change.to)],
   );
