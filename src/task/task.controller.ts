@@ -345,6 +345,17 @@ export class TaskController {
     return this.subTaskService.renameSubTask(subTask_id, dto.title, userId);
   }
 
+  /** SUB-01: rename a subtask. */
+  @UseGuards(AuthorizeGuard)
+  @Patch('/subTask/:subTask_id')
+  async renameSubTask(
+    @Param('subTask_id') subTask_id: string,
+    @Body() dto: RenameSubTaskDto,
+    @AuthUserId() userId: string,
+  ) {
+    return this.subTaskService.renameSubTask(subTask_id, dto.title, userId);
+  }
+
   @UseGuards(AuthorizeGuard)
   @Delete('/subTask/:subTask_id')
   async softDeleteSubTask(
