@@ -356,6 +356,43 @@ describe('shared tasks (FEAT-09a)', () => {
     );
   });
 
+  it('S6b: someone who left a project can no longer delete a series they made there', async () => {
+    const R = await signupAndLogin(app, 'st_left');
+    expect((await addMember(app, O, P, R.username)).status).toBe(201);
+    const make = async (title: string) => {
+      const res = await request(server())
+        .post('/api/tasks/create')
+        .set(bearer(R))
+        .send({
+          title,
+          priority: 'Low',
+          status: 'Pending',
+          project_id: P,
+          isRecurring: true,
+          repeat: { rrule: 'FREQ=DAILY', start: '2020-01-01' },
+        });
+      expect(res.body.status).toBe('success');
+      return res.body.data.taskTemplate_id as string;
+    };
+    const first = await make('Left daily');
+    const second = await make('Member daily');
+    const del = (id: string) =>
+      request(server())
+        .delete(`/api/tasks/deleteRecurringTasks/${id}`)
+        .set(bearer(R));
+    expect((await del(second)).body.status).toBe('success');
+    await request(server())
+      .delete(`/api/chat/projects/${P}/members/${R.user_id}`)
+      .set(bearer(O))
+      .expect(200);
+    expect((await del(first)).status).toBe(404);
+    // The owner can.
+    const byOwner = await request(server())
+      .delete(`/api/tasks/deleteRecurringTasks/${first}`)
+      .set(bearer(O));
+    expect(byOwner.body.status).toBe('success');
+  });
+
   it('S7: a soft-deleted project hides its tasks from members', async () => {
     const P2 = await createProject(app, O, 'Doomed');
     expect((await addMember(app, O, P2, C.username)).status).toBe(201);

@@ -206,7 +206,9 @@ export class TaskGeneratorService implements OnModuleInit, OnModuleDestroy {
       `INSERT INTO task_instance_entity
          (task_id, user_id, project_id, title, description, priority, status,
           due_date, "templateId", "occurrenceDate")
-       SELECT o.task_id, $4, $5, $6, $7, 'Medium', 'Pending', o.due, $8, o.occ
+       SELECT o.task_id, $4, $5, $6, $7,
+              COALESCE($11, 'Medium')::"task_instance_entity_priority_enum",
+              'Pending', o.due, $8, o.occ
          FROM unnest($1::varchar[], $2::timestamp[], $3::date[])
               AS o(task_id, due, occ)
         WHERE EXISTS (SELECT 1 FROM task_template_entity tpl
@@ -228,6 +230,7 @@ export class TaskGeneratorService implements OnModuleInit, OnModuleDestroy {
         // A schedule changed since this template was read makes nothing here.
         template.rrule,
         template.rrule_start,
+        template.priority,
       ],
     );
     return rows.length;

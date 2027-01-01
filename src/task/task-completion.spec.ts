@@ -37,6 +37,9 @@ describe('completedAt follows the status (R3a)', () => {
     expect(task).toMatch(/changes\.completedAt = \(\) => sql/);
     // Recurring instances start Pending: the column default (null) is right.
     // BUG-09a: the generator inserts in SQL (priority, status).
-    expect(src('taskGenerator.service.ts')).toMatch(/'Medium', 'Pending'/);
+    // The priority is the series' own, Medium for series saved before it was stored.
+    expect(src('taskGenerator.service.ts')).toMatch(
+      /COALESCE\(\$11, 'Medium'\)[^,]*,\s*'Pending'/,
+    );
   });
 });

@@ -62,8 +62,10 @@ export class TaskRecurrenceService {
       }
 
       // FEAT-09a: the template's creator or the project owner. A member gets
-      // 403, a stranger the same 404 as a missing task.
-      if (template.user_id !== tokenUserId) {
+      // 403, a stranger (or a creator who left the project) the same 404 as a
+      // missing task.
+      const isCreator = template.user_id === tokenUserId;
+      if (!isCreator || template.project_id) {
         const [p]: { owner_id: string; is_member: boolean }[] =
           template.project_id
             ? await queryRunner.manager.query(
@@ -77,8 +79,8 @@ export class TaskRecurrenceService {
               )
             : [];
         if (p?.owner_id !== tokenUserId) {
-          if (p?.is_member) throw new ForbiddenException(DELETE_FORBIDDEN);
-          throw new NotFoundException(TASK_NOT_FOUND);
+          if (!p?.is_member) throw new NotFoundException(TASK_NOT_FOUND);
+          if (!isCreator) throw new ForbiddenException(DELETE_FORBIDDEN);
         }
       }
 

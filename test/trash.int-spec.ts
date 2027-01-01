@@ -273,6 +273,40 @@ describe('trash (FEAT-21a)', () => {
     expect(t).toEqual({ deletedAt: null, trash_id: null });
   });
 
+  it('TR5b a day deleted before the task stopped repeating comes back by itself', async () => {
+    await create('Stretch', {
+      isRecurring: true,
+      repeat: { rrule: 'FREQ=DAILY', start: '2020-01-01' },
+    });
+    const copies = await q<{ task_id: string }>(
+      `SELECT task_id FROM task_instance_entity WHERE title = 'Stretch'
+        ORDER BY "occurrenceDate" LIMIT 2`,
+    );
+    const trashId = (await delTask(copies[1].task_id)).body.data
+      .trash_id as string;
+    await request(server())
+      .patch(`/api/tasks/${copies[0].task_id}/repeat`)
+      .set(bearer(A))
+      .send({ rrule: null })
+      .expect(200);
+    expect((await restore(trashId)).status).toBe(200);
+    expect(
+      await q(
+        `SELECT "templateId", "occurrenceDate", "deletedAt", trash_id
+           FROM task_instance_entity WHERE task_id = $1`,
+        [copies[1].task_id],
+      ),
+    ).toEqual([
+      {
+        templateId: null,
+        occurrenceDate: null,
+        deletedAt: null,
+        trash_id: null,
+      },
+    ]);
+    expect((await tasks()).map((t) => t.task_id)).toContain(copies[1].task_id);
+  });
+
   it('TR6 a skipped day (?skip=true) never goes to the trash', async () => {
     const id = await create('Sweep porch');
     const del = await delTask(id, '?skip=true');

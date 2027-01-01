@@ -174,6 +174,7 @@ export class TaskService {
           user_id: userId,
           title,
           description,
+          priority: taskDto.priority,
           repeat_every,
           repeat_days: repeat_every === 'Week' ? repeat_days : undefined,
           start_date,

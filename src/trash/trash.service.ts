@@ -270,9 +270,13 @@ export class TrashService {
       if (item.kind === 'task') {
         const [t]: {
           project_id: string | null;
-          template_deleted: boolean | null;
+          /** 'trash': the series is there too; 'stopped': it repeats no more. */
+          series_gone: 'trash' | 'stopped' | null;
         }[] = await m.query(
-          `SELECT t."project_id", tpl."deletedAt" IS NOT NULL AS "template_deleted"
+          `SELECT t."project_id",
+                  CASE WHEN tpl."deletedAt" IS NULL THEN NULL
+                       WHEN tpl."trash_id" IS NULL THEN 'stopped'
+                       ELSE 'trash' END AS "series_gone"
              FROM "task_instance_entity" t
              LEFT JOIN "task_template_entity" tpl ON tpl."id" = t."templateId"
             WHERE t."task_id" = $1`,
@@ -281,8 +285,16 @@ export class TrashService {
         if (!t) throw new NotFoundException(T.messages.notFound);
         projectId = t.project_id;
         await this.assertProjectOk(m, projectId, userId);
-        if (t.template_deleted)
+        if (t.series_gone === 'trash')
           throw new ConflictException(T.messages.seriesInTrash);
+        // The task stopped repeating meanwhile: this day comes back by itself.
+        if (t.series_gone === 'stopped')
+          await m.query(
+            `UPDATE "task_instance_entity"
+                SET "templateId" = NULL, "occurrenceDate" = NULL
+              WHERE "task_id" = $1`,
+            [item.task_id],
+          );
       } else if (item.kind === 'series') {
         const [tpl]: { project_id: string | null; taskTemplate_id: string }[] =
           await m.query(

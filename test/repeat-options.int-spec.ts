@@ -285,6 +285,38 @@ describe('repeat options (FEAT-25)', () => {
     expect(await row('Rent')).toMatchObject({ starred: true, repeat: null });
   });
 
+  it('every copy has the priority the task was made with', async () => {
+    const priorities = async (title: string) => [
+      ...new Set(
+        (
+          await q<{ priority: string }>(
+            `SELECT priority::text FROM task_instance_entity WHERE title = $1`,
+            [title],
+          )
+        ).map((t) => t.priority),
+      ),
+    ];
+    await repeating('Low one', 'FREQ=DAILY', '2026-12-31');
+    expect(await priorities('Low one')).toEqual(['Low']);
+    // A one-off task that starts repeating passes its own on.
+    const id = (
+      await create('High one', { priority: 'High', isRecurring: false })
+    ).body.data.task_id;
+    await setRepeat(id, { rrule: 'FREQ=DAILY', start: '2026-12-31' }).expect(
+      200,
+    );
+    expect((await copies('High one')).length).toBeGreaterThan(5);
+    expect(await priorities('High one')).toEqual(['High']);
+    // A template from before the column still makes Medium copies.
+    await repeating('Old one', 'FREQ=WEEKLY;BYDAY=TH', '2026-12-31');
+    await q(
+      `UPDATE task_template_entity SET priority = NULL WHERE title = 'Old one'`,
+    );
+    await q(`DELETE FROM task_instance_entity WHERE title = 'Old one'`);
+    await gen.run();
+    expect(await priorities('Old one')).toEqual(['Medium']);
+  });
+
   it('Never makes it a one-off task again and keeps the done ones', async () => {
     await repeating('Read', 'FREQ=DAILY', '2026-12-31');
     const all = await copies('Read');

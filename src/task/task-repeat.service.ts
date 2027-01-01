@@ -256,12 +256,15 @@ export class TaskRepeatService {
       throw new BadRequestException(messages.taskDone);
     const s: Schedule = { rule, start: later(from, c.today), used: 0 };
     const first = this.firstDate(s);
-    const [task]: { title: string; description: string | null }[] =
-      await m.query(
-        `SELECT "title", "description" FROM "task_instance_entity"
-          WHERE "task_id" = $1`,
-        [c.task.task_id],
-      );
+    const [task]: {
+      title: string;
+      description: string | null;
+      priority: TaskTemplateEntity['priority'];
+    }[] = await m.query(
+      `SELECT "title", "description", "priority"::text AS "priority"
+         FROM "task_instance_entity" WHERE "task_id" = $1`,
+      [c.task.task_id],
+    );
     const template = await m.save(
       m.create(TaskTemplateEntity, {
         taskTemplate_id: newTaskTemplateId(),
@@ -269,6 +272,7 @@ export class TaskRepeatService {
         project_id: c.projectId ?? undefined,
         title: task.title,
         description: task.description ?? undefined,
+        priority: task.priority,
         ...scheduleColumns(s, c.tz),
       } as Partial<TaskTemplateEntity>),
     );

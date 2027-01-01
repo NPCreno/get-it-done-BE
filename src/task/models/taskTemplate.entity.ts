@@ -60,6 +60,10 @@ export class TaskTemplateEntity {
   @Column({ nullable: true })
   description!: string;
 
+  /** What each new copy starts with; null (made before this) is Medium. */
+  @Column({ type: 'varchar', length: 10, nullable: true })
+  priority!: 'Low' | 'Medium' | 'High' | null;
+
   @Column({
     type: 'enum',
     enum: ['Day', 'Week', 'Month'],
