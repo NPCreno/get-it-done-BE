@@ -103,14 +103,15 @@ export class UploadsService {
   }
 
   /**
-   * OPS-11: the addresses among `urls` that a user_uploads row still points
-   * to (an account waiting for its 30-day purge still counts). The FE sweep
-   * deletes the other files in the bulletin folder once they are old enough.
+   * OPS-11: the addresses among `urls` that a user_uploads row (or, FEAT-31,
+   * a file on a task, also one in the trash) still points to (an account waiting for its 30-day purge still counts). The FE sweep
+   * deletes the other files in the same folders once they are old enough.
    */
   async referenced(urls: string[]): Promise<string[]> {
     if (!urls.length) return [];
     const rows: { url: string }[] = await this.dataSource.query(
-      `SELECT DISTINCT "url" FROM "user_uploads" WHERE "url" = ANY($1::text[])`,
+      `SELECT "url" FROM "user_uploads" WHERE "url" = ANY($1::text[])
+       UNION SELECT "url" FROM "task_files" WHERE "url" = ANY($1::text[])`,
       [urls],
     );
     return rows.map((r) => r.url);

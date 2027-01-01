@@ -12,6 +12,7 @@ import { OAuthApiController } from '../oauth/oauth-api.controller';
 import { ProjectsController } from '../projects/projects.controller';
 import { FocusController } from '../focus/focus.controller';
 import { AccountController } from '../user/account.controller';
+import { TaskFileController } from '../task/task-file.controller';
 import { ReviewController } from '../task/review.controller';
 import { RecoveryController } from '../user/recovery.controller';
 import { PasswordResetController } from '../user/password-reset.controller';
@@ -53,6 +54,7 @@ function pathOf(target: object, what: string): string {
 }
 
 type Ctl =
+  | typeof TaskFileController
   | typeof TaskCommentController
   | typeof TableViewController
   | typeof TagController
@@ -164,6 +166,11 @@ describe('API_CONTRACT.routes', () => {
       'restore',
       RequestMethod.POST,
     ],
+    ['taskFiles', TaskFileController, 'list', RequestMethod.GET],
+    ['taskFileAdd', TaskFileController, 'add', RequestMethod.POST],
+    ['taskFileSource', TaskFileController, 'source', RequestMethod.GET],
+    ['taskFileDelete', TaskFileController, 'remove', RequestMethod.DELETE],
+    ['filesMine', TaskFileController, 'mine', RequestMethod.GET],
     ['commentFilter', TaskCommentController, 'setFilter', RequestMethod.PUT],
     ['tableViews', TableViewController, 'all', RequestMethod.GET],
     ['tableViewsUpdate', TableViewController, 'save', RequestMethod.PUT],

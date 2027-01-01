@@ -141,6 +141,19 @@ export const API_CONTRACT = {
     taskCommentDelete: '/task-comments/:id',
     // FEAT-29: POST (no body), within undoMinutes -> {status, data: comments.fields.comment}
     taskCommentRestore: '/task-comments/:id/restore',
+    // FEAT-31: GET -> {status, data: {files: [files.fields.file], storage: files.fields.storage}}
+    taskFiles: '/task-files/task/:task_id',
+    // FEAT-31: POST files.fields.addBody -> 201 {status, data: files.fields.file}.
+    // Only the FE server (X-Internal-Secret), once it stored and checked the file
+    taskFileAdd: '/task-files',
+    // FEAT-31: GET -> {status, data: {id, name, mime, bytes, url}}. Only the FE
+    // server, which answers the bytes: `url` never reaches a browser from here
+    taskFileSource: '/task-files/:id/source',
+    // FEAT-31: DELETE -> {status, data: {id}}: to my trash, where `id` is the
+    // entry's (trashRestore takes it back); 403 unless I added it or own the project
+    taskFileDelete: '/task-files/:id',
+    // FEAT-31: GET -> {status, data: {files: [files.fields.stored], storage}}, mine, biggest first
+    filesMine: '/task-files',
     // FEAT-29: PUT {filter} -> {status, data: {filter}}
     commentFilter: '/task-comments/filter',
     // FEAT-25: GET -> {status, data: repeat.fields.state}; PATCH repeat.fields.body -> same
@@ -571,10 +584,15 @@ export const API_CONTRACT = {
       tags: ['tags'],
       // FEAT-29: on the same rows as `tags`: null without comments, else
       // {count, unread, last: {id, user_id, username, body (first 200
-      // characters), mentions, created_at}}. `last` is the newest, or a new
+      // characters), files (how many), mentions, created_at}}. `last` is the newest, or a new
       // one that mentions the viewer. A series' rows carry the series'.
       comments: ['comments'],
       commentSummary: ['count', 'unread', 'last'],
+      // FEAT-31: on the same rows: null without files, else {count, images,
+      // first}: `first` is the id of the first picture, or null. Counts the
+      // description's and the comments' (the ones the viewer may read).
+      files: ['files'],
+      fileSummary: ['count', 'images', 'first'],
       // FEAT-15a: getTasksByProj rows now also carry the sub-tasks, as
       // getTasksByUser rows do (a board card shows "done/total").
       projectRow: ['subInstances'],
@@ -876,11 +894,12 @@ export const API_CONTRACT = {
       'assignee',
       'subtasks',
       'repeat',
-      // FEAT-29, FEAT-30: hidden until the viewer shows it; can't be sorted by
+      // FEAT-29, FEAT-30, FEAT-31: hidden until the viewer shows it; can't be sorted by
       'comments',
       'description',
+      'files',
     ],
-    hiddenByDefault: ['comments', 'description'],
+    hiddenByDefault: ['comments', 'description', 'files'],
     alwaysShown: ['done', 'title'],
     sortFields: [
       'title',
@@ -981,6 +1000,8 @@ export const API_CONTRACT = {
         'day_only',
         'private',
         'unread',
+        // FEAT-31: [files.fields.commentFile]
+        'files',
       ],
       activity: [
         'id',
@@ -991,7 +1012,8 @@ export const API_CONTRACT = {
         'to',
         'created_at',
       ],
-      addBody: ['id', 'body', 'mentions', 'scope'],
+      // FEAT-31: files: ids added with in_comment; then body may be empty
+      addBody: ['id', 'body', 'mentions', 'scope', 'files'],
       editBody: ['body', 'mentions'],
       event: ['project_id', 'task_id', 'template_id'],
     },
@@ -1015,6 +1037,93 @@ export const API_CONTRACT = {
       saveBody: ['description', 'base'],
       saved: ['saved', 'description', 'by'],
       editingEvent: ['task_id', 'username', 'editing'],
+    },
+  },
+  /**
+   * FEAT-31 files on a task. The bytes are in the FE's storage and only its
+   * server route answers them, to people who may use the task. A file's place
+   * in the description is a line of its text: `![words](file:ID)`, or
+   * `![words](file:ID "small")` for a picture at half width; `words` is what
+   * it shows (its name until someone describes it). A file of the description
+   * with no line there reads after the text. A line whose file is gone, or
+   * isn't there yet, reads as nothing. On a repeating task a file is the
+   * series', and shows on the days whose text has it (and the day it was added to).
+   */
+  files: {
+    maxBytes: 26214400,
+    perTask: 50,
+    perComment: 10,
+    nameMax: 255,
+    // what one person's files may add up to, the trash included
+    storageBytes: 5368709120,
+    storedMax: 200,
+    perMinute: 60,
+    pathPrefix: 'tasks',
+    // by the end of the name
+    types: {
+      jpg: 'image/jpeg',
+      jpeg: 'image/jpeg',
+      png: 'image/png',
+      webp: 'image/webp',
+      gif: 'image/gif',
+      pdf: 'application/pdf',
+      doc: 'application/msword',
+      docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      xls: 'application/vnd.ms-excel',
+      xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      ppt: 'application/vnd.ms-powerpoint',
+      pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      txt: 'text/plain',
+      csv: 'text/csv',
+    },
+    messages: {
+      notFound: 'File not found.',
+      removeForbidden:
+        'Only the person who added a file or the project owner can remove it.',
+      taskFull: 'A task can have up to 50 files.',
+      storageFull:
+        "Storage is full. New files can't be added until some space is free.",
+      idTaken: 'This file could not be added. Try again.',
+    },
+    fields: {
+      file: [
+        'id',
+        'name',
+        'mime',
+        'bytes',
+        'width',
+        'height',
+        'user_id',
+        'username',
+        'created_at',
+        'comment_id',
+        'can_remove',
+      ],
+      commentFile: ['id', 'name', 'mime', 'bytes', 'width', 'height'],
+      storage: ['used', 'limit'],
+      addBody: [
+        'id',
+        'task_id',
+        'name',
+        'mime',
+        'bytes',
+        'width',
+        'height',
+        'url',
+        'in_comment',
+      ],
+      // task_* null when the task is in the trash
+      stored: [
+        'id',
+        'name',
+        'mime',
+        'bytes',
+        'created_at',
+        'task_id',
+        'task_title',
+        'project_id',
+        'trashed',
+      ],
     },
   },
   /**
@@ -1285,12 +1394,14 @@ export const API_CONTRACT = {
    */
   trash: {
     days: 30,
-    kinds: ['task', 'series', 'project'],
+    // file (FEAT-31): its id is the file's, its title the file's name
+    kinds: ['task', 'series', 'project', 'file'],
     listMax: 200,
     messages: {
       notFound: 'That item is no longer in the trash.',
       restored: 'Restored.',
       deleted: 'Deleted for good.',
+      taskInTrash: 'Its task is in the trash. Restore the task first.',
       parentInTrash: 'Its project is in the trash. Restore the project first.',
       seriesInTrash:
         'Its repeating task is in the trash. Restore the repeating task first.',

@@ -133,6 +133,11 @@
     "taskCommentEdit": "/task-comments/:id",
     "taskCommentDelete": "/task-comments/:id",
     "taskCommentRestore": "/task-comments/:id/restore",
+    "taskFiles": "/task-files/task/:task_id",
+    "taskFileAdd": "/task-files",
+    "taskFileSource": "/task-files/:id/source",
+    "taskFileDelete": "/task-files/:id",
+    "filesMine": "/task-files",
     "commentFilter": "/task-comments/filter",
     "taskRepeat": "/tasks/:task_id/repeat",
     "boardFilters": "/projects/:project_id/filters",
@@ -503,6 +508,14 @@
         "count",
         "unread",
         "last"
+      ],
+      "files": [
+        "files"
+      ],
+      "fileSummary": [
+        "count",
+        "images",
+        "first"
       ],
       "projectRow": [
         "subInstances"
@@ -1118,11 +1131,13 @@
       "subtasks",
       "repeat",
       "comments",
-      "description"
+      "description",
+      "files"
     ],
     "hiddenByDefault": [
       "comments",
-      "description"
+      "description",
+      "files"
     ],
     "alwaysShown": [
       "done",
@@ -1244,7 +1259,8 @@
         "previous_body",
         "day_only",
         "private",
-        "unread"
+        "unread",
+        "files"
       ],
       "activity": [
         "id",
@@ -1259,7 +1275,8 @@
         "id",
         "body",
         "mentions",
-        "scope"
+        "scope",
+        "files"
       ],
       "editBody": [
         "body",
@@ -1289,6 +1306,88 @@
         "task_id",
         "username",
         "editing"
+      ]
+    }
+  },
+  "files": {
+    "maxBytes": 26214400,
+    "perTask": 50,
+    "perComment": 10,
+    "nameMax": 255,
+    "storageBytes": 5368709120,
+    "storedMax": 200,
+    "perMinute": 60,
+    "pathPrefix": "tasks",
+    "types": {
+      "jpg": "image/jpeg",
+      "jpeg": "image/jpeg",
+      "png": "image/png",
+      "webp": "image/webp",
+      "gif": "image/gif",
+      "pdf": "application/pdf",
+      "doc": "application/msword",
+      "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "xls": "application/vnd.ms-excel",
+      "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "ppt": "application/vnd.ms-powerpoint",
+      "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      "txt": "text/plain",
+      "csv": "text/csv"
+    },
+    "messages": {
+      "notFound": "File not found.",
+      "removeForbidden": "Only the person who added a file or the project owner can remove it.",
+      "taskFull": "A task can have up to 50 files.",
+      "storageFull": "Storage is full. New files can't be added until some space is free.",
+      "idTaken": "This file could not be added. Try again."
+    },
+    "fields": {
+      "file": [
+        "id",
+        "name",
+        "mime",
+        "bytes",
+        "width",
+        "height",
+        "user_id",
+        "username",
+        "created_at",
+        "comment_id",
+        "can_remove"
+      ],
+      "commentFile": [
+        "id",
+        "name",
+        "mime",
+        "bytes",
+        "width",
+        "height"
+      ],
+      "storage": [
+        "used",
+        "limit"
+      ],
+      "addBody": [
+        "id",
+        "task_id",
+        "name",
+        "mime",
+        "bytes",
+        "width",
+        "height",
+        "url",
+        "in_comment"
+      ],
+      "stored": [
+        "id",
+        "name",
+        "mime",
+        "bytes",
+        "created_at",
+        "task_id",
+        "task_title",
+        "project_id",
+        "trashed"
       ]
     }
   },
@@ -1550,13 +1649,15 @@
     "kinds": [
       "task",
       "series",
-      "project"
+      "project",
+      "file"
     ],
     "listMax": 200,
     "messages": {
       "notFound": "That item is no longer in the trash.",
       "restored": "Restored.",
       "deleted": "Deleted for good.",
+      "taskInTrash": "Its task is in the trash. Restore the task first.",
       "parentInTrash": "Its project is in the trash. Restore the project first.",
       "seriesInTrash": "Its repeating task is in the trash. Restore the repeating task first."
     },

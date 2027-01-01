@@ -136,6 +136,14 @@ export const THROTTLER_DEFS: ThrottlerDef[] = [
     ttl: MIN,
   },
   {
+    name: 'task-file-user-1m',
+    groups: ['taskFile'],
+    tracker: 'user',
+    runsFor: 'user',
+    limit: API_CONTRACT.files.perMinute,
+    ttl: MIN,
+  },
+  {
     name: 'chat-member-user-1h',
     groups: ['chatMember'],
     tracker: 'user',

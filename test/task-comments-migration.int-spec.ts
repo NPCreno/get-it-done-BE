@@ -39,7 +39,10 @@ describe('TaskComments migration (FEAT-29)', () => {
     all.findIndex((M) => new M().name === NAME) + 1,
   );
   const drift = async () =>
-    (await ds.driver.createSchemaBuilder().log()).upQueries.map((q) => q.query);
+    (await ds.driver.createSchemaBuilder().log()).upQueries
+      .map((q) => q.query)
+      // A later table that refers to comments (FEAT-31) isn't there yet.
+      .filter((sql) => !sql.includes('task_file'));
   const has = async (table: string) =>
     (
       await ds.query(
@@ -69,6 +72,7 @@ describe('TaskComments migration (FEAT-29)', () => {
     });
     await ds.initialize();
     // Production today: no comments, and the notification kinds without them.
+    await ds.query(`DROP TABLE "task_files"`);
     for (const t of TABLES) await ds.query(`DROP TABLE "${t}"`);
     await ds.query(`ALTER TABLE "users" DROP COLUMN "commentFilter"`);
     const kinds: { v: string }[] = await ds.query(

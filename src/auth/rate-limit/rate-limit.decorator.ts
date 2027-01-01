@@ -9,6 +9,7 @@ export type RateLimitGroup =
   | 'signup'
   | 'chatMessage'
   | 'taskComment'
+  | 'taskFile'
   | 'chatMember'
   | 'tokenCreate'
   | 'mcp'

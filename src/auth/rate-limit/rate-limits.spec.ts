@@ -72,6 +72,7 @@ describe('throttler config (U4)', () => {
     expect(running('signup')).toEqual(['signup-client-1h', 'signup-client-1d']);
     expect(running('chatMessage')).toEqual(['chat-message-user-1m']);
     expect(running('taskComment')).toEqual(['task-comment-user-1m']);
+    expect(running('taskFile')).toEqual(['task-file-user-1m']);
     expect(running('chatMember')).toEqual(['chat-member-user-1h']);
     expect(running('tokenCreate')).toEqual(['token-create-user-1h']);
     expect(running('mcp')).toEqual(['mcp-token-1m']);
