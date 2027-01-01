@@ -8,7 +8,7 @@ import {
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { randomUUID } from 'crypto';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { API_CONTRACT } from 'src/common/api-contract';
 import { NotificationsEntity } from 'src/notifications/models/notifications.entity';
 import {
@@ -32,6 +32,7 @@ import {
   commentUnread,
   readJoin,
 } from './task-comment-sql';
+import { commentFilesSql, fileOn } from './task-file-sql';
 import {
   CommentPerson,
   readActivity,
@@ -40,6 +41,16 @@ import {
 
 const C = API_CONTRACT.comments;
 type Filter = (typeof C.filters)[number];
+
+/** API_CONTRACT.files.fields.commentFile */
+export interface CommentFile {
+  id: string;
+  name: string;
+  mime: string;
+  bytes: number;
+  width: number | null;
+  height: number | null;
+}
 
 /** API_CONTRACT.comments.fields.comment */
 export interface TimelineComment {
@@ -56,6 +67,7 @@ export interface TimelineComment {
   /** Written before the project was shared: only its author sees it. */
   private: boolean;
   unread: boolean;
+  files: CommentFile[];
 }
 
 export interface Timeline {
@@ -121,7 +133,7 @@ export class TaskCommentService {
               c."created_at", c."edited_at", c."previous_body",
               (c."task_id" IS NOT NULL AND t."templateId" IS NOT NULL) AS "day_only",
               NOT c."shared" AS "private",
-              ${commentUnread('t', '$2')} AS "unread"
+              ${commentUnread('t', '$2')} AS "unread", ${commentFilesSql} AS "files"
          ${from} JOIN "users" u ON u."user_id" = c."user_id" ${readJoin('$2')}
         WHERE t."task_id" = $1 AND ($3::uuid IS NULL OR (c."created_at", c."id") < (
           SELECT b."created_at", b."id" FROM "task_comments" b WHERE b."id" = $3))
@@ -188,11 +200,15 @@ export class TaskCommentService {
         ],
       );
       if (added.length === 0) return { t, shared: false, sent: [] };
+      const files = dto.files ?? [];
+      if (files.length) await this.attach(m, id, taskId, userId, files);
       const sent = shared
         ? await notifyComment(m, {
             ...t,
             commentId: id,
-            body: dto.body,
+            body:
+              dto.body ||
+              `Added ${files.length === 1 ? 'a file' : `${files.length} files`}`,
             actorId: userId,
             mentioned: mentions.map((x) => x.user_id),
             toOthers: true,
@@ -333,6 +349,26 @@ export class TaskCommentService {
 
   // -------------------------------------------------------------- helpers
 
+  /** FEAT-31: the files that waited for this comment are its own now. */
+  private async attach(
+    m: EntityManager,
+    commentId: string,
+    taskId: string,
+    userId: string,
+    files: string[],
+  ): Promise<void> {
+    const [rows]: [unknown[], number] = await m.query(
+      `UPDATE "task_files" f SET "comment_id" = $1
+         FROM "task_instance_entity" t
+        WHERE t."task_id" = $2 AND ${fileOn('t')} AND f."id" = ANY($4::uuid[])
+          AND f."user_id" = $3 AND f."in_comment" AND f."comment_id" IS NULL
+          AND f."deleted_at" IS NULL RETURNING f."id"`,
+      [commentId, taskId, userId, files],
+    );
+    if (rows.length !== files.length)
+      throw new BadRequestException(API_CONTRACT.files.messages.notFound);
+  }
+
   private async one(
     id: string,
     taskId: string,
@@ -342,7 +378,8 @@ export class TaskCommentService {
       `SELECT c."id", c."user_id", u."username", c."body", c."mentions",
               c."created_at", c."edited_at", c."previous_body",
               (c."task_id" IS NOT NULL AND t."templateId" IS NOT NULL) AS "day_only",
-              NOT c."shared" AS "private", false AS "unread"
+              NOT c."shared" AS "private", false AS "unread",
+              ${commentFilesSql} AS "files"
          FROM "task_instance_entity" t
          JOIN "task_comments" c ON ${commentOn('t')} AND c."user_id" = $3
          JOIN "users" u ON u."user_id" = c."user_id"

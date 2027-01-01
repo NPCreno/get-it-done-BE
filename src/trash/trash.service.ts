@@ -10,6 +10,12 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { DataSource, EntityManager } from 'typeorm';
 import { API_CONTRACT } from 'src/common/api-contract';
+import {
+  deleteFileForever,
+  purgeFiles,
+  restoreFile,
+  trashedFilesSql,
+} from './trash-files';
 import { TASKS_CHANGED, TasksChangedEvent } from 'src/task/task-events';
 
 const T = API_CONTRACT.trash;
@@ -212,7 +218,8 @@ export class TrashService {
          LEFT JOIN "project_entity" p
            ON p."project_id" = COALESCE(ti."project_id", t."project_id", tpl."project_id")
         WHERE ti."user_id" = $1 AND ti."trashedAt" > $2::timestamptz
-        ORDER BY ti."trashedAt" DESC, ti."id"
+        UNION ALL ${trashedFilesSql}
+        ORDER BY "trashedAt" DESC, "id"
         LIMIT ${T.listMax}`,
       [userId, this.cutoff(), T.days],
     );
@@ -264,6 +271,13 @@ export class TrashService {
   async restore(id: string, userId: string): Promise<TrashRestored> {
     let seriesTemplate: number | null = null;
     const out = await this.dataSource.transaction(async (m) => {
+      const file = UUID.test(id)
+        ? await restoreFile(m, id, userId, this.cutoff(), (p) =>
+            this.assertProjectOk(m, p, userId),
+          )
+        : null;
+      if (file)
+        return { id, kind: 'file' as const, template_id: null, ...file };
       const item = await this.lockItem(m, id, userId, true);
       let projectId = item.project_id;
       let templateId: string | null = null;
@@ -341,6 +355,8 @@ export class TrashService {
   /** Delete forever (any age). */
   async deleteForever(id: string, userId: string): Promise<{ id: string }> {
     const projectId = await this.dataSource.transaction(async (m) => {
+      if (UUID.test(id) && (await deleteFileForever(m, id, userId)))
+        return null;
       const item = await this.lockItem(m, id, userId, false);
       const p = await this.projectOf(m, item);
       await this.removeRows(m, item);
@@ -437,6 +453,7 @@ export class TrashService {
       }
       if (batch.length < PURGE_BATCH) break;
     }
+    total += await purgeFiles(this.dataSource.manager, cutoff, this.now());
     if (total > 0) this.logger.log(`purged ${total} trash item(s)`);
     // ANL-01: health counters (runs and items, no ids).
     bumpUsage('trash_purge_run');

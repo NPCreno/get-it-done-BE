@@ -33,12 +33,14 @@ export function commentSummarySql(t: string, viewer: string): string {
   return `(SELECT json_build_object(
       'count', count(*), 'unread', count(*) FILTER (WHERE x."unread"),
       'last', (array_agg(json_build_object('id', x."id", 'user_id', x."user_id",
-          'username', x."username", 'body', x."body", 'mentions', x."mentions",
+          'username', x."username", 'body', x."body", 'files', x."files", 'mentions', x."mentions",
           'created_at',
           to_char(x."created_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
         ORDER BY (x."unread" AND x."me") DESC, x."created_at" DESC, x."id" DESC))[1])
     FROM (SELECT c."id", c."user_id", cu."username", left(c."body", 200) AS "body",
                  c."mentions", c."created_at",
+                 (SELECT count(*)::int FROM "task_files" cf
+                   WHERE cf."comment_id" = c."id" AND cf."deleted_at" IS NULL) AS "files",
                  ${commentUnread(t, viewer)} AS "unread",
                  c."mentions" @> jsonb_build_array(jsonb_build_object('user_id', ${viewer}::text)) AS "me"
             FROM "task_comments" c

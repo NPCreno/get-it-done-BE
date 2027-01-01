@@ -26,6 +26,13 @@ export interface TaskTagFields {
   tags: string[];
 }
 
+/** FEAT-31: null with no files. `first` is the first picture. */
+export interface FileSummary {
+  count: number;
+  images: number;
+  first: string | null;
+}
+
 /** FEAT-29: the line under a task's name; null with no comments. */
 export interface CommentSummary {
   count: number;
@@ -37,6 +44,8 @@ export interface CommentSummary {
     user_id: string;
     username: string;
     body: string;
+    /** FEAT-31: how many it has; `body` is empty when they are all of it. */
+    files: number;
     mentions: CommentMention[];
     created_at: string;
   };
@@ -44,6 +53,7 @@ export interface CommentSummary {
 
 export interface TaskCommentFields {
   comments: CommentSummary | null;
+  files: FileSummary | null;
 }
 
 /** `PATCH :task_id/star`. */

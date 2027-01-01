@@ -13,22 +13,14 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 import { trimBody } from 'src/chat/dto/send-message.dto';
 import { API_CONTRACT } from 'src/common/api-contract';
 
 const C = API_CONTRACT.comments;
 
-/** API_CONTRACT.comments.fields.editBody */
-export class EditCommentDto {
-  @Transform(trimBody)
-  @IsString()
-  @MinLength(1)
-  @MaxLength(C.bodyMax)
-  // eslint-disable-next-line no-control-regex -- NUL is the character refused
-  @Matches(/^[^\u0000]*$/, { message: 'body must not contain NUL characters' })
-  body!: string;
-
+class MentionsDto {
   /** User ids; ones not on the project or not in the text are dropped. */
   @IsOptional()
   @IsArray()
@@ -39,8 +31,37 @@ export class EditCommentDto {
   mentions?: string[];
 }
 
+/** API_CONTRACT.comments.fields.editBody */
+export class EditCommentDto extends MentionsDto {
+  @Transform(trimBody)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(C.bodyMax)
+  // eslint-disable-next-line no-control-regex -- NUL is the character refused
+  @Matches(/^[^\u0000]*$/, { message: 'body must not contain NUL characters' })
+  body!: string;
+}
+
 /** API_CONTRACT.comments.fields.addBody */
-export class AddCommentDto extends EditCommentDto {
+export class AddCommentDto extends MentionsDto {
+  /** Empty only with files. */
+  @Transform(trimBody)
+  @IsString()
+  @ValidateIf((o: AddCommentDto) => !o.files?.length || o.body !== '')
+  @MinLength(1)
+  @MaxLength(C.bodyMax)
+  // eslint-disable-next-line no-control-regex -- NUL is the character refused
+  @Matches(/^[^\u0000]*$/, { message: 'body must not contain NUL characters' })
+  body!: string;
+
+  /** FEAT-31: my files added to this task for it (`in_comment`). */
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @ArrayMaxSize(API_CONTRACT.files.perComment)
+  @IsUUID(undefined, { each: true })
+  files?: string[];
+
   /** Made by the sender, so a retry can't post twice. */
   @IsOptional()
   @IsUUID()
