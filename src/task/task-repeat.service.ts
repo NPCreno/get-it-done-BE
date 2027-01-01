@@ -23,6 +23,7 @@ import {
 import { formatRule, parseRule, repeatDates, RepeatRule } from './repeat-rule';
 import { TaskAccessService } from './task-access.service';
 import { TaskAssignService } from './task-assign.service';
+import { recordActivity } from './task-activity';
 import { marksToSeries, marksToTask } from './task-marks';
 import { newTaskTemplateId } from './task-ids';
 import { TaskGeneratorService } from './taskGenerator.service';
@@ -122,6 +123,10 @@ export class TaskRepeatService {
             ? await this.reschedule(m, c, c.template, rule, start)
             : await this.begin(m, c, rule, start);
         }
+        const from = c.schedule && formatRule(c.schedule.rule);
+        const on = template === null ? { taskId } : { templateId: template };
+        const edit = { kind: 'repeat', from, to: change.rrule } as const;
+        if (from !== change.rrule) await recordActivity(m, on, userId, edit);
         return { projectId: c.projectId, templateId: template };
       },
     );

@@ -1,4 +1,5 @@
 import type { RepeatInfo } from '../task-series.service';
+import type { CommentMention } from '../models/task-comment.entity';
 import { TaskSubInstanceResponse } from './taskSubInstanceResponse';
 
 /**
@@ -23,6 +24,26 @@ export interface TaskStarFields {
 /** FEAT-26: the viewer's own tags (ids), in order. A repeating task's are its series'. */
 export interface TaskTagFields {
   tags: string[];
+}
+
+/** FEAT-29: the line under a task's name; null with no comments. */
+export interface CommentSummary {
+  count: number;
+  /** By other people, since I last read them. */
+  unread: number;
+  /** The newest, or a new one that mentions me. `body` is its first 200 characters. */
+  last: {
+    id: string;
+    user_id: string;
+    username: string;
+    body: string;
+    mentions: CommentMention[];
+    created_at: string;
+  };
+}
+
+export interface TaskCommentFields {
+  comments: CommentSummary | null;
 }
 
 /** `PATCH :task_id/star`. */
@@ -69,7 +90,8 @@ export interface StarredTaskRow extends TaskInstanceResponse {
   repeat: RepeatInfo | null;
 }
 
-/** What a row says about its viewer: sharing (FEAT-09a), my star (FEAT-22a) and tags (FEAT-26). */
+/** What a row says about its viewer: sharing (FEAT-09a), my star (FEAT-22a), my tags (FEAT-26) and its comments (FEAT-29). */
 export type TaskViewerFields = TaskSharingFields &
   TaskStarFields &
-  TaskTagFields;
+  TaskTagFields &
+  TaskCommentFields;

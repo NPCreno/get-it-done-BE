@@ -24,6 +24,8 @@ export const NOTIFICATION_TYPES = [
   'dailySummary',
   'projectProgress',
   'info',
+  'comment',
+  'mention',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

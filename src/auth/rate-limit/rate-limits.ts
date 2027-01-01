@@ -128,6 +128,14 @@ export const THROTTLER_DEFS: ThrottlerDef[] = [
     ttl: MIN,
   },
   {
+    name: 'task-comment-user-1m',
+    groups: ['taskComment'],
+    tracker: 'user',
+    runsFor: 'user',
+    limit: API_CONTRACT.comments.perMinute,
+    ttl: MIN,
+  },
+  {
     name: 'chat-member-user-1h',
     groups: ['chatMember'],
     tracker: 'user',

@@ -693,6 +693,20 @@ describe('api contract (integration)', () => {
       expect(views.body.data).toEqual([view.body.data]);
       fixture('table-views', views.body);
 
+      // FEAT-29: POST and GET task-comments/task/:task_id
+      const commentsOn = `/api/task-comments/task/${byTitle('With everything').task_id}`;
+      const comment = await request(server())
+        .post(commentsOn)
+        .set(bearer(A))
+        .send({ body: 'Ask about the cover first.' });
+      expect(comment.status).toBe(201);
+      fixture('task-comment', comment.body);
+      const timeline = await request(server()).get(commentsOn).set(bearer(A));
+      expect(Object.keys(timeline.body.data)).toEqual([
+        ...API_CONTRACT.comments.fields.timeline,
+      ]);
+      fixture('task-comments', timeline.body);
+
       // FEAT-15a: PATCH :task_id/position and GET/PUT :project_id/filters
       const moved = await request(server())
         .patch(`/api/tasks/${byTitle('With everything').task_id}/position`)

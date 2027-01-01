@@ -33,6 +33,11 @@ import { TagEntity } from './models/tag.entity';
 import { TaskTagEntity } from './models/task-tag.entity';
 import { TagFilterEntity } from './models/tag-filter.entity';
 import { TableViewEntity } from './models/table-view.entity';
+import { TaskCommentEntity } from './models/task-comment.entity';
+import { TaskCommentReadEntity } from './models/task-comment-read.entity';
+import { TaskActivityEntity } from './models/task-activity.entity';
+import { TaskCommentController } from './task-comment.controller';
+import { TaskCommentService } from './task-comment.service';
 import { TableViewController } from './table-view.controller';
 import { TableViewService } from './table-view.service';
 import { TagController } from './tag.controller';
@@ -55,6 +60,9 @@ import { TaskPositionService } from './task-position.service';
       TaskTagEntity,
       TagFilterEntity,
       TableViewEntity,
+      TaskCommentEntity,
+      TaskCommentReadEntity,
+      TaskActivityEntity,
     ]),
     AuthModule,
     TrashModule,
@@ -82,12 +90,14 @@ import { TaskPositionService } from './task-position.service';
     TaskSortService,
     TaskTagService,
     TableViewService,
+    TaskCommentService,
   ],
   controllers: [
     TaskController,
     ReviewController,
     TagController,
     TableViewController,
+    TaskCommentController,
   ],
   exports: [
     TaskAccessService,

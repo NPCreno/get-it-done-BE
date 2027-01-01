@@ -1,5 +1,9 @@
 import { EntityManager } from 'typeorm';
-import { TaskViewerFields } from './interfaces/taskInstanceResponse';
+import {
+  CommentSummary,
+  TaskViewerFields,
+} from './interfaces/taskInstanceResponse';
+import { commentSummarySql } from './task-comment-sql';
 import { starredAtSql, tagIdsSql } from './task-scope';
 
 /**
@@ -16,6 +20,7 @@ export interface TaskMeta {
   owner_username: string | null;
   starred_at: Date | null;
   tags: string[];
+  comments: CommentSummary | null;
 }
 
 export async function taskMeta(
@@ -30,7 +35,8 @@ export async function taskMeta(
             t."assignee_id", au."username" AS "assignee_username",
             p."user_id" AS "owner_id", ou."username" AS "owner_username",
             ${starredAtSql('t', '$2')} AS "starred_at",
-            ${tagIdsSql('t', '$2')} AS "tags"
+            ${tagIdsSql('t', '$2')} AS "tags",
+            ${commentSummarySql('t', '$2')} AS "comments"
        FROM "task_instance_entity" t
        LEFT JOIN "users" cu ON cu."user_id" = t."user_id"
        LEFT JOIN "users" au ON au."user_id" = t."assignee_id"
@@ -56,5 +62,6 @@ export function viewerFields(
     starred: !!m?.starred_at,
     starredAt: m?.starred_at ?? null,
     tags: m?.tags ?? [],
+    comments: m?.comments ?? null,
   };
 }

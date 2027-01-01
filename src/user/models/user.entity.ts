@@ -100,6 +100,10 @@ export class UserEntity {
   @Column({ type: 'varchar', length: 16, nullable: true, select: false })
   dashboardMode!: string | null;
 
+  /** FEAT-29: what a task's timeline shows, API_CONTRACT.comments.filters; null = all. */
+  @Column({ type: 'varchar', length: 10, nullable: true, select: false })
+  commentFilter!: string | null;
+
   /**
    * ANL-01: how the account was made, API_CONTRACT.analytics.signupMethods
    * (email or the provider). Counted in admin analytics, never shown per user.

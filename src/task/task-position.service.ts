@@ -10,6 +10,7 @@ import { DataSource, EntityManager } from 'typeorm';
 import { API_CONTRACT } from 'src/common/api-contract';
 import { MoveTaskDto } from './dto/move-task-dto';
 import { lockBoards } from './board-lock';
+import { recordTaskChanges, snapshotTask } from './task-activity';
 import { TaskInstanceEntity } from './models/taskInstance.entity';
 import { isPositionKey, keyBetween, spreadKeys } from './position-key';
 import {
@@ -223,6 +224,7 @@ export class TaskPositionService {
           throw new BadRequestException(RECURRING_STAYS_ON_BOARD);
         if (projectId !== null)
           await this.access.assertCanUseProject(projectId, userId, m);
+        const before = await snapshotTask(m, taskId);
         const changes = Object.fromEntries(
           Object.entries(edits).filter(([, v]) => v !== undefined),
         );
@@ -239,6 +241,7 @@ export class TaskPositionService {
           [projectId, taskId, userId],
         );
         if (!affected) throw new NotFoundException(TASK_NOT_FOUND);
+        await recordTaskChanges(m, taskId, userId, before);
         return task.project_id;
       });
     });
@@ -315,6 +318,7 @@ export class TaskPositionService {
       let position = keyBetween(gap.lo, gap.hi);
       if (position.length > MAX_KEY_LENGTH)
         position = await this.respaceAround(m, target, board, gap);
+      const before = await snapshotTask(m, taskId);
       const [rows]: [MovedTask[], number] = await m.query(
         `UPDATE "task_instance_entity"
             SET "assignee_id" = CASE WHEN "project_id" IS DISTINCT FROM $1
@@ -326,6 +330,7 @@ export class TaskPositionService {
         [target, position, taskId],
       );
       if (!rows[0]) throw new NotFoundException(TASK_NOT_FOUND);
+      await recordTaskChanges(m, taskId, userId, before);
       return { moved: rows[0], from: task.project_id };
     });
   }

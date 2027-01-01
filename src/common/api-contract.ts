@@ -42,6 +42,10 @@ export const API_CONTRACT = {
     'focusFinished',
     'dailySummary',
     'projectProgress',
+    // FEAT-29: 'Sam commented on <task>' and 'Ana mentioned you on <task>';
+    // message is the quote, the link opens the comment
+    'comment',
+    'mention',
     'info',
   ],
   limits: {
@@ -119,6 +123,20 @@ export const API_CONTRACT = {
     tableViews: '/table-views',
     // FEAT-27: PUT tableViews.fields.saved (replaces) -> {status, data: tableViews.fields.saved}
     tableViewsUpdate: '/table-views',
+    // FEAT-29: GET ?limit=&before=&around= -> {status, data: comments.fields.timeline}
+    taskComments: '/task-comments/task/:task_id',
+    // FEAT-29: POST comments.fields.addBody -> 201 {status, data: comments.fields.comment}
+    taskCommentAdd: '/task-comments/task/:task_id',
+    // FEAT-29: POST {comment_id}: read up to it -> {status, data: {task_id}}
+    taskCommentsRead: '/task-comments/task/:task_id/read',
+    // FEAT-29: PATCH comments.fields.editBody -> {status, data: comments.fields.comment}
+    taskCommentEdit: '/task-comments/:id',
+    // FEAT-29: DELETE -> {status, data: {id}}
+    taskCommentDelete: '/task-comments/:id',
+    // FEAT-29: POST (no body), within undoMinutes -> {status, data: comments.fields.comment}
+    taskCommentRestore: '/task-comments/:id/restore',
+    // FEAT-29: PUT {filter} -> {status, data: {filter}}
+    commentFilter: '/task-comments/filter',
     // FEAT-25: GET -> {status, data: repeat.fields.state}; PATCH repeat.fields.body -> same
     taskRepeat: '/tasks/:task_id/repeat',
     // FEAT-15a: GET -> {status, data: boards.fields.saved} (defaults when never saved)
@@ -545,6 +563,12 @@ export const API_CONTRACT = {
       // FEAT-26: the viewer's own tags on it (ids, see `tags`), in the order
       // picked, on the same rows as `star`. A repeating task is tagged as a series.
       tags: ['tags'],
+      // FEAT-29: on the same rows as `tags`: null without comments, else
+      // {count, unread, last: {id, user_id, username, body (first 200
+      // characters), mentions, created_at}}. `last` is the newest, or a new
+      // one that mentions the viewer. A series' rows carry the series'.
+      comments: ['comments'],
+      commentSummary: ['count', 'unread', 'last'],
       // FEAT-15a: getTasksByProj rows now also carry the sub-tasks, as
       // getTasksByUser rows do (a board card shows "done/total").
       projectRow: ['subInstances'],
@@ -846,7 +870,10 @@ export const API_CONTRACT = {
       'assignee',
       'subtasks',
       'repeat',
+      // FEAT-29: hidden until the viewer shows it; can't be sorted by
+      'comments',
     ],
+    hiddenByDefault: ['comments'],
     alwaysShown: ['done', 'title'],
     sortFields: [
       'title',
@@ -867,6 +894,95 @@ export const API_CONTRACT = {
       filters: ['status', 'priority', 'due', 'projects', 'tags', 'match'],
       sort: ['field', 'dir'],
       column: ['id', 'width', 'hidden'],
+    },
+  },
+  /**
+   * Comments and activity on a task (FEAT-29). Whoever may see the task reads
+   * and writes them (404 otherwise). On a repeating task a comment is the
+   * series' unless scope is `day`. Written while nobody else is on the project
+   * (or without a project), a comment is `private`: only its author ever sees
+   * it, also after the project is shared. Mentions: user ids of people on the
+   * project whose `@username` is in the text; others are dropped. Editing is
+   * the author's; deleting the author's and the project owner's.
+   * Timeline: comments oldest first, the newest firstPage (or back to the
+   * first new one, or to `around`), `earlier` how many come before; `before`
+   * pages back. `activity` (oldest first, without `before` only) kinds:
+   * created; title, priority, due, status, repeat (from/to strings or null);
+   * assignee ({user_id, username} or null); project ({project_id, title} or
+   * null; both null inside when the viewer can't open it); commentDeleted
+   * (by its author, it mentioned someone) and commentRemoved (by the project
+   * owner), both at the comment's own time.
+   */
+  comments: {
+    bodyMax: 2000,
+    mentionsMax: 20,
+    firstPage: 6,
+    pageSize: 20,
+    pageMax: 100,
+    activityMax: 200,
+    undoMinutes: 10,
+    perMinute: 30,
+    filters: ['all', 'comments'],
+    scopes: ['series', 'day'],
+    // On /notifications/sse, as tasks.sseEventType; to everyone else on the project.
+    sseEventType: 'task-comments',
+    activityKinds: [
+      'created',
+      'title',
+      'priority',
+      'due',
+      'project',
+      'assignee',
+      'status',
+      'repeat',
+      'commentDeleted',
+      'commentRemoved',
+    ],
+    messages: {
+      notFound: 'Comment not found',
+      editForbidden: 'You can only edit your own comments.',
+      deleteForbidden:
+        'Only its author or the project owner can delete a comment.',
+      undoGone: 'This comment can no longer be brought back.',
+      idTaken: 'This comment could not be saved. Try again.',
+    },
+    fields: {
+      timeline: ['task', 'filter', 'total', 'earlier', 'comments', 'activity'],
+      task: [
+        'task_id',
+        'title',
+        'project_id',
+        'project_title',
+        'template_id',
+        'occurrence_date',
+        'people',
+      ],
+      person: ['user_id', 'username', 'role'],
+      comment: [
+        'id',
+        'user_id',
+        'username',
+        'body',
+        'mentions',
+        'created_at',
+        'edited_at',
+        'previous_body',
+        'day_only',
+        'private',
+        'unread',
+      ],
+      activity: [
+        'id',
+        'kind',
+        'user_id',
+        'username',
+        'from',
+        'to',
+        'created_at',
+      ],
+      addBody: ['id', 'body', 'mentions', 'scope'],
+      editBody: ['body', 'mentions'],
+      event: ['project_id', 'task_id', 'template_id'],
     },
   },
   /**

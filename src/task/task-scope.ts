@@ -36,6 +36,16 @@ export function accessibleTo(alias: string, param = 'uid'): string {
              WHERE "am"."project_id" = ${projectId} AND "am"."user_id" = :${param})))))`;
 }
 
+/** The viewer may open the project whose id `projectId` (SQL) is. */
+export function accessibleProject(projectId: string, viewer: string): string {
+  return `EXISTS (SELECT 1 FROM "project_entity" "ap"
+    WHERE "ap"."project_id" = ${projectId}
+      AND ("ap"."user_id" = ${viewer}
+        OR ("ap"."deletedAt" IS NULL AND EXISTS (
+          SELECT 1 FROM "project_members" "am"
+           WHERE "am"."project_id" = ${projectId} AND "am"."user_id" = ${viewer}))))`;
+}
+
 /** FEAT-22a: when the viewer starred the row's task or its series, or null. */
 export function starredAtSql(alias: string, viewer: string): string {
   return `(SELECT min("ts"."starredAt") FROM "task_stars" "ts"

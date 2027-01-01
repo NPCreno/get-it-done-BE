@@ -26,6 +26,8 @@ const OLD_TYPES = [
   'taskDue',
   'assignment',
 ];
+/** Added by later migrations; here from the start, so only R4a's drift shows. */
+const LATER_TYPES = ['comment', 'mention'];
 const USER_COLUMNS = [
   'notifyTaskReminders',
   'notifyFocusFinished',
@@ -110,7 +112,7 @@ describe('R4NotificationPreferences migration (R4a)', () => {
     );
     await ds.query(`DROP TYPE "notifications_type_enum"`);
     await ds.query(
-      `CREATE TYPE "notifications_type_enum" AS ENUM (${OLD_TYPES.map((t) => `'${t}'`).join(', ')})`,
+      `CREATE TYPE "notifications_type_enum" AS ENUM (${[...OLD_TYPES, ...LATER_TYPES].map((t) => `'${t}'`).join(', ')})`,
     );
     await ds.query(`ALTER TABLE "notifications" ALTER COLUMN "type"
       TYPE "notifications_type_enum" USING "type"::"notifications_type_enum"`);
@@ -220,6 +222,7 @@ describe('R4NotificationPreferences migration (R4a)', () => {
     ]);
     expect(await enumValues()).toEqual([
       ...OLD_TYPES,
+      ...LATER_TYPES,
       'focusFinished',
       'dailySummary',
       'projectProgress',

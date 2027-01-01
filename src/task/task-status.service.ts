@@ -11,6 +11,7 @@ import {
 } from './task-access.service';
 import { TaskAssignService } from './task-assign.service';
 import { completedAtSetSql } from './task-completion';
+import { recordTaskChanges, snapshotTask } from './task-activity';
 
 @Injectable()
 export class TaskStatusService {
@@ -42,6 +43,7 @@ export class TaskStatusService {
       let responsible: string | null = null;
       const changed = await this.taskInstanceRepository.manager.transaction(
         async (manager) => {
+          const before = await snapshotTask(manager, task_id);
           // R3a: completedAt follows the status (only on a real change).
           const updated: unknown = await manager.query(
             `UPDATE "task_instance_entity"
@@ -60,6 +62,7 @@ export class TaskStatusService {
           ) as { responsible: string }[];
           if (rows.length === 0) return false;
           responsible = rows[0].responsible;
+          await recordTaskChanges(manager, task_id, user_id, before);
           if (status === 'Complete') {
             const bumped: unknown = await manager.query(
               `UPDATE "users"

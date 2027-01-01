@@ -31,6 +31,10 @@ import {
   TasksChangedEvent,
   tasksEventRecipients,
 } from 'src/task/task-events';
+import {
+  TASK_COMMENTS_CHANGED,
+  TaskCommentsChangedEvent,
+} from 'src/task/task-comment-events';
 
 @Injectable()
 export class NotificationsService {
@@ -205,6 +209,30 @@ export class NotificationsService {
       }
     } catch (error: any) {
       this.logger.error(`tasks event failed: ${error?.message}`);
+    }
+  }
+
+  /**
+   * FEAT-29: a comment on a task of a shared project was added, changed or
+   * taken away. Same people as the `tasks` event; the FE refetches.
+   */
+  @OnEvent(TASK_COMMENTS_CHANGED)
+  async handleCommentsChanged(payload: TaskCommentsChangedEvent) {
+    try {
+      const recipients = await this.tasksRecipients(payload);
+      const data = JSON.stringify({
+        project_id: payload.projectId,
+        task_id: payload.taskId,
+        template_id: payload.templateId,
+      });
+      for (const userId of recipients) {
+        this.notificationSubject.next({
+          userId,
+          event: { type: API_CONTRACT.comments.sseEventType, data },
+        });
+      }
+    } catch (error: any) {
+      this.logger.error(`comments event failed: ${error?.message}`);
     }
   }
 

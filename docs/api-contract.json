@@ -62,6 +62,8 @@
     "focusFinished",
     "dailySummary",
     "projectProgress",
+    "comment",
+    "mention",
     "info"
   ],
   "limits": {
@@ -122,6 +124,13 @@
     "tagTasks": "/tags/:id/tasks",
     "tableViews": "/table-views",
     "tableViewsUpdate": "/table-views",
+    "taskComments": "/task-comments/task/:task_id",
+    "taskCommentAdd": "/task-comments/task/:task_id",
+    "taskCommentsRead": "/task-comments/task/:task_id/read",
+    "taskCommentEdit": "/task-comments/:id",
+    "taskCommentDelete": "/task-comments/:id",
+    "taskCommentRestore": "/task-comments/:id/restore",
+    "commentFilter": "/task-comments/filter",
     "taskRepeat": "/tasks/:task_id/repeat",
     "boardFilters": "/projects/:project_id/filters",
     "boardFiltersUpdate": "/projects/:project_id/filters",
@@ -483,6 +492,14 @@
       ],
       "tags": [
         "tags"
+      ],
+      "comments": [
+        "comments"
+      ],
+      "commentSummary": [
+        "count",
+        "unread",
+        "last"
       ],
       "projectRow": [
         "subInstances"
@@ -1096,7 +1113,11 @@
       "tags",
       "assignee",
       "subtasks",
-      "repeat"
+      "repeat",
+      "comments"
+    ],
+    "hiddenByDefault": [
+      "comments"
     ],
     "alwaysShown": [
       "done",
@@ -1142,6 +1163,105 @@
         "id",
         "width",
         "hidden"
+      ]
+    }
+  },
+  "comments": {
+    "bodyMax": 2000,
+    "mentionsMax": 20,
+    "firstPage": 6,
+    "pageSize": 20,
+    "pageMax": 100,
+    "activityMax": 200,
+    "undoMinutes": 10,
+    "perMinute": 30,
+    "filters": [
+      "all",
+      "comments"
+    ],
+    "scopes": [
+      "series",
+      "day"
+    ],
+    "sseEventType": "task-comments",
+    "activityKinds": [
+      "created",
+      "title",
+      "priority",
+      "due",
+      "project",
+      "assignee",
+      "status",
+      "repeat",
+      "commentDeleted",
+      "commentRemoved"
+    ],
+    "messages": {
+      "notFound": "Comment not found",
+      "editForbidden": "You can only edit your own comments.",
+      "deleteForbidden": "Only its author or the project owner can delete a comment.",
+      "undoGone": "This comment can no longer be brought back.",
+      "idTaken": "This comment could not be saved. Try again."
+    },
+    "fields": {
+      "timeline": [
+        "task",
+        "filter",
+        "total",
+        "earlier",
+        "comments",
+        "activity"
+      ],
+      "task": [
+        "task_id",
+        "title",
+        "project_id",
+        "project_title",
+        "template_id",
+        "occurrence_date",
+        "people"
+      ],
+      "person": [
+        "user_id",
+        "username",
+        "role"
+      ],
+      "comment": [
+        "id",
+        "user_id",
+        "username",
+        "body",
+        "mentions",
+        "created_at",
+        "edited_at",
+        "previous_body",
+        "day_only",
+        "private",
+        "unread"
+      ],
+      "activity": [
+        "id",
+        "kind",
+        "user_id",
+        "username",
+        "from",
+        "to",
+        "created_at"
+      ],
+      "addBody": [
+        "id",
+        "body",
+        "mentions",
+        "scope"
+      ],
+      "editBody": [
+        "body",
+        "mentions"
+      ],
+      "event": [
+        "project_id",
+        "task_id",
+        "template_id"
       ]
     }
   },

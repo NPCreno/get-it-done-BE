@@ -24,6 +24,7 @@ import {
 import { TaskAssignService } from './task-assign.service';
 import { TaskFieldEdits, TaskPositionService } from './task-position.service';
 import { NotificationsEntity } from 'src/notifications/models/notifications.entity';
+import { recordTaskChanges, snapshotTask } from './task-activity';
 import { TrashService } from 'src/trash/trash.service';
 
 @Injectable()
@@ -291,7 +292,11 @@ export class TaskService {
         changes.completedAt = () => sql;
       }
       if (Object.keys(changes).length > 0) {
-        await this.taskInstanceRepository.update({ task_id }, changes);
+        await this.taskInstanceRepository.manager.transaction(async (m) => {
+          const before = await snapshotTask(m, task_id);
+          await m.update(TaskInstanceEntity, { task_id }, changes);
+          await recordTaskChanges(m, task_id, tokenUserId, before);
+        });
       }
       const updatedTask = await this.taskInstanceRepository.findOne({
         where: { task_id },

@@ -37,6 +37,7 @@
       "starred": true,
       "starredAt": "2026-01-15T09:00:00.000Z",
       "tags": [],
+      "comments": null,
       "repeat": null
     },
     {
@@ -45,7 +46,7 @@
       "assignee_id": null,
       "title": "Daily on the board",
       "description": null,
-      "priority": "Medium",
+      "priority": "Low",
       "status": "Pending",
       "due_date": "2026-01-15T09:00:00.000Z",
       "completedAt": null,
@@ -65,15 +66,16 @@
       "starred": true,
       "starredAt": "2026-01-15T09:00:00.000Z",
       "tags": [],
+      "comments": null,
       "repeat": {
         "template_id": "TMP-000000001",
         "every": "Day",
         "days": null,
         "month_day": null,
-        "occurrence_date": "2026-12-31",
+        "occurrence_date": "2027-01-01",
         "due_today": true,
         "done_today": false,
-        "next_date": "2027-01-01",
+        "next_date": "2027-01-02",
         "missed": [],
         "rrule": "FREQ=DAILY",
         "progress": null

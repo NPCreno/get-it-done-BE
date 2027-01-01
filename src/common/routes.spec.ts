@@ -3,6 +3,7 @@ import { RequestMethod } from '@nestjs/common';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { TaskController } from '../task/task.controller';
 import { TagController } from '../task/tag.controller';
+import { TaskCommentController } from '../task/task-comment.controller';
 import { TableViewController } from '../task/table-view.controller';
 import { NotificationsController } from '../notifications/notifications.controller';
 import { ChatController } from '../chat/chat.controller';
@@ -52,6 +53,7 @@ function pathOf(target: object, what: string): string {
 }
 
 type Ctl =
+  | typeof TaskCommentController
   | typeof TableViewController
   | typeof TagController
   | typeof TaskController
@@ -146,6 +148,23 @@ describe('API_CONTRACT.routes', () => {
     ['tagMerge', TagController, 'merge', RequestMethod.POST],
     ['tagDelete', TagController, 'remove', RequestMethod.DELETE],
     ['tagTasks', TagController, 'tasks', RequestMethod.GET],
+    ['taskComments', TaskCommentController, 'timeline', RequestMethod.GET],
+    ['taskCommentAdd', TaskCommentController, 'add', RequestMethod.POST],
+    ['taskCommentsRead', TaskCommentController, 'markRead', RequestMethod.POST],
+    ['taskCommentEdit', TaskCommentController, 'edit', RequestMethod.PATCH],
+    [
+      'taskCommentDelete',
+      TaskCommentController,
+      'remove',
+      RequestMethod.DELETE,
+    ],
+    [
+      'taskCommentRestore',
+      TaskCommentController,
+      'restore',
+      RequestMethod.POST,
+    ],
+    ['commentFilter', TaskCommentController, 'setFilter', RequestMethod.PUT],
     ['tableViews', TableViewController, 'all', RequestMethod.GET],
     ['tableViewsUpdate', TableViewController, 'save', RequestMethod.PUT],
     ['taskStar', TaskController, 'setStar', RequestMethod.PATCH],

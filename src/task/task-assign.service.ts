@@ -5,6 +5,7 @@ import { DataSource, DeepPartial, EntityManager } from 'typeorm';
 import { NotificationsEntity } from 'src/notifications/models/notifications.entity';
 import { newId } from 'src/common/ids';
 import { ASSIGN_NEEDS_PROJECT, TaskAccessService } from './task-access.service';
+import { recordTaskChanges, snapshotTask } from './task-activity';
 import { TaskQueryService } from './task-query.service';
 import { TaskInstanceResponse } from './interfaces/taskInstanceResponse';
 import {
@@ -59,6 +60,7 @@ export class TaskAssignService {
             assigneeId,
             manager,
           );
+        const before = await snapshotTask(manager, taskId);
         const [rows]: [unknown[], number] = await manager.query(
           `UPDATE "task_instance_entity"
               SET "assignee_id" = $1, "updatedAt" = CURRENT_TIMESTAMP
@@ -68,6 +70,7 @@ export class TaskAssignService {
           [assigneeId, taskId],
         );
         const changed = rows.length > 0;
+        await recordTaskChanges(manager, taskId, actorId, before);
         const notification =
           changed && assigneeId !== null && assigneeId !== actorId
             ? await this.notifyAssignment(manager, {

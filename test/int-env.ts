@@ -17,7 +17,9 @@ delete process.env.JWT_REFRESH_EXPIRATION_SHORT;
 export const BASE_URL =
   process.env.TEST_DATABASE_URL_BASE ??
   'postgresql://postgres:dev@localhost:5433';
-export const API_TEST_DB = 'getitdone_test_api';
+// A suffix (letters) gives each shard run at the same time its own database:
+// TEST_DB_SUFFIX=_a pnpm test:int --shard=1/4
+export const API_TEST_DB = `getitdone_test_api${process.env.TEST_DB_SUFFIX ?? ''}`;
 
 process.env.DATABASE_URL = `${BASE_URL}/${API_TEST_DB}`;
 process.env.DATABASE_SYNCHRONIZE = 'true';
