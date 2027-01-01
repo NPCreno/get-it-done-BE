@@ -1099,11 +1099,15 @@
       "tags",
       "assignee",
       "subtasks",
-      "repeat"
+      "repeat",
+      "description"
     ],
     "alwaysShown": [
       "done",
       "title"
+    ],
+    "hiddenByDefault": [
+      "description"
     ],
     "sortFields": [
       "title",

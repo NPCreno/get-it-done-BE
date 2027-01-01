@@ -852,8 +852,10 @@ export const API_CONTRACT = {
       'assignee',
       'subtasks',
       'repeat',
+      'description',
     ],
     alwaysShown: ['done', 'title'],
+    hiddenByDefault: ['description'],
     sortFields: [
       'title',
       'project',
