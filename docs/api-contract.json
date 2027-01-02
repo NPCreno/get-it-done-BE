@@ -47,6 +47,31 @@
     "legacy",
     "bulletin"
   ],
+  "shortcuts": {
+    "defaults": {
+      "help": "?",
+      "search": "/",
+      "new": "N",
+      "today": null,
+      "done": "D",
+      "star": "F",
+      "rename": "E",
+      "due": "R",
+      "comment": "C",
+      "move": "M",
+      "trash": "Delete",
+      "select": "S",
+      "pick": "X",
+      "link": "L",
+      "links": "Shift+L",
+      "view": "V",
+      "tlToday": "T",
+      "tlDays": "1",
+      "tlWeeks": "2",
+      "tlMonths": "3"
+    },
+    "keyPattern": "^(Mod\\+)?(Alt\\+)?(Shift\\+)?([^\\sa-z]|Delete)$"
+  },
   "booleanStrings": [
     "true",
     "false"
@@ -1561,7 +1586,8 @@
         "passwordChangedAt",
         "createdAt",
         "monthReviewSeen",
-        "dashboardMode"
+        "dashboardMode",
+        "shortcuts"
       ],
       "preferencesBody": [
         "notifyTaskReminders",
@@ -1570,7 +1596,8 @@
         "notifyWeeklyRecap",
         "timeZone",
         "monthReviewSeen",
-        "dashboardMode"
+        "dashboardMode",
+        "shortcuts"
       ],
       "passwordBody": [
         "currentPassword",

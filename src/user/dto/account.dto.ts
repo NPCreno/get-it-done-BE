@@ -13,6 +13,7 @@ import {
 } from 'class-validator';
 import { API_CONTRACT } from 'src/common/api-contract';
 import { isValidTimeZone } from 'src/common/local-time';
+import { isShortcuts, type Shortcuts } from '../shortcuts';
 
 const { limits, patterns } = API_CONTRACT;
 
@@ -21,6 +22,8 @@ export const TIME_ZONE_INVALID =
 export const MONTH_REVIEW_SEEN_INVALID = 'monthReviewSeen must be YYYY-MM.';
 export const MONTH_REVIEW_SEEN_FUTURE =
   "monthReviewSeen can't be in the future.";
+
+export const SHORTCUTS_INVALID = 'shortcuts is not valid.';
 
 /** R3a's tz rule (an IANA name or an alias Intl resolves). */
 function IsTimeZone(options?: ValidationOptions): PropertyDecorator {
@@ -79,6 +82,14 @@ export class UpdatePreferencesDto {
   @IsOptional()
   @IsIn(API_CONTRACT.dashboardModes as readonly string[])
   dashboardMode?: string | null;
+
+  /** FEAT-34: switches and changed keys, sent whole; null = all defaults. */
+  @IsOptional()
+  @ValidateBy(
+    { name: 'isShortcuts', validator: { validate: isShortcuts } },
+    { message: SHORTCUTS_INVALID },
+  )
+  shortcuts?: Shortcuts | null;
 }
 
 /** POST /api/users/me/password (R4a). newPassword follows the signup rules. */

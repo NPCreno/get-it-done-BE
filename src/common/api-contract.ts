@@ -28,6 +28,38 @@ export const API_CONTRACT = {
   // FEAT-16e: Today's layout; null = legacy. Switching never touches the
   // saved bulletin layout.
   dashboardModes: ['legacy', 'bulletin'],
+  /**
+   * FEAT-34: keyboard shortcuts (account.fields.preferencesBody `shortcuts`:
+   * {single, tips, keys}, or null = all defaults). `keys` holds only what was
+   * changed: an action and its key, or null for no key. `Mod` is Ctrl, or Cmd
+   * on a Mac; a symbol is the character typed, without its Shift. No two
+   * actions share a key. Sent whole.
+   */
+  shortcuts: {
+    defaults: {
+      help: '?',
+      search: '/',
+      new: 'N',
+      today: null,
+      done: 'D',
+      star: 'F',
+      rename: 'E',
+      due: 'R',
+      comment: 'C',
+      move: 'M',
+      trash: 'Delete',
+      select: 'S',
+      pick: 'X',
+      link: 'L',
+      links: 'Shift+L',
+      view: 'V',
+      tlToday: 'T',
+      tlDays: '1',
+      tlWeeks: '2',
+      tlMonths: '3',
+    },
+    keyPattern: '^(Mod\\+)?(Alt\\+)?(Shift\\+)?([^\\sa-z]|Delete)$',
+  },
   booleanStrings: ['true', 'false'],
   notificationTypes: [
     'achievement',
@@ -1301,6 +1333,7 @@ export const API_CONTRACT = {
         'createdAt',
         'monthReviewSeen',
         'dashboardMode',
+        'shortcuts',
       ],
       // Booleans (never null), timeZone (IANA name, or null = UTC) and RD-5a
       // monthReviewSeen (dashboard.monthPattern, not after the current month
@@ -1315,6 +1348,7 @@ export const API_CONTRACT = {
         'timeZone',
         'monthReviewSeen',
         'dashboardMode',
+        'shortcuts',
       ],
       passwordBody: ['currentPassword', 'newPassword'],
       passwordChanged: ['passwordChangedAt', 'otherSessionsEnded'],

@@ -22,6 +22,7 @@ import {
   MONTH_REVIEW_SEEN_FUTURE,
   UpdatePreferencesDto,
 } from './dto/account.dto';
+import type { Shortcuts } from './shortcuts';
 import { localDate } from 'src/common/local-time';
 import {
   dedupeKeys,
@@ -48,6 +49,8 @@ export interface PreferencesDto {
   monthReviewSeen: string | null;
   /** FEAT-16e: API_CONTRACT.dashboardModes; null = legacy. */
   dashboardMode: string | null;
+  /** FEAT-34; null = all defaults. */
+  shortcuts: Shortcuts | null;
 }
 
 interface PrefRow {
@@ -60,6 +63,7 @@ interface PrefRow {
   createdAt: Date;
   monthReviewSeen: string | null;
   dashboardMode: string | null;
+  shortcuts: Shortcuts | null;
 }
 
 export const CURRENT_PASSWORD_WRONG = "Your current password isn't right.";
@@ -69,7 +73,7 @@ export const PURGE_AFTER_DAYS = 30;
 
 const PREF_COLUMNS = `"notifyTaskReminders", "notifyFocusFinished", "notifyDailySummary",
   "notifyWeeklyRecap", "timeZone", "passwordChangedAt", "createdAt", "monthReviewSeen",
-  "dashboardMode"`;
+  "dashboardMode", "shortcuts"`;
 
 const iso = (d: Date | null) => (d ? new Date(d).toISOString() : null);
 
@@ -83,6 +87,7 @@ const toDto = (r: PrefRow): PreferencesDto => ({
   createdAt: new Date(r.createdAt).toISOString(),
   monthReviewSeen: r.monthReviewSeen,
   dashboardMode: r.dashboardMode,
+  shortcuts: r.shortcuts,
 });
 
 /** First rows of an UPDATE ... RETURNING (pg: [rows, affected]). */
@@ -150,6 +155,8 @@ export class AccountService {
       set('monthReviewSeen', dto.monthReviewSeen);
     if (dto.dashboardMode !== undefined)
       set('dashboardMode', dto.dashboardMode);
+    if (dto.shortcuts !== undefined)
+      set('shortcuts', dto.shortcuts && JSON.stringify(dto.shortcuts));
 
     const result = await this.dataSource.transaction(async (m) => {
       // Lock the row: the old switch value decides the "Reminders are on" row.
