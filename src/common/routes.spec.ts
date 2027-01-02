@@ -13,6 +13,7 @@ import { ProjectsController } from '../projects/projects.controller';
 import { FocusController } from '../focus/focus.controller';
 import { AccountController } from '../user/account.controller';
 import { TaskFileController } from '../task/task-file.controller';
+import { TaskLinkController } from '../task/task-link.controller';
 import { ReviewController } from '../task/review.controller';
 import { RecoveryController } from '../user/recovery.controller';
 import { PasswordResetController } from '../user/password-reset.controller';
@@ -54,6 +55,7 @@ function pathOf(target: object, what: string): string {
 }
 
 type Ctl =
+  | typeof TaskLinkController
   | typeof TaskFileController
   | typeof TaskCommentController
   | typeof TableViewController
@@ -170,6 +172,10 @@ describe('API_CONTRACT.routes', () => {
     ['taskFileAdd', TaskFileController, 'add', RequestMethod.POST],
     ['taskFileSource', TaskFileController, 'source', RequestMethod.GET],
     ['taskFileDelete', TaskFileController, 'remove', RequestMethod.DELETE],
+    ['taskLinksAdd', TaskLinkController, 'add', RequestMethod.POST],
+    ['taskLinksRemove', TaskLinkController, 'remove', RequestMethod.POST],
+    ['taskLinksRestore', TaskLinkController, 'restore', RequestMethod.POST],
+    ['taskLinkChoices', TaskLinkController, 'choices', RequestMethod.POST],
     ['filesMine', TaskFileController, 'mine', RequestMethod.GET],
     ['commentFilter', TaskCommentController, 'setFilter', RequestMethod.PUT],
     ['tableViews', TableViewController, 'all', RequestMethod.GET],

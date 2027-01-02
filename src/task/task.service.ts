@@ -24,6 +24,7 @@ import {
 import { TaskAssignService } from './task-assign.service';
 import { TaskFieldEdits, TaskPositionService } from './task-position.service';
 import { NotificationsEntity } from 'src/notifications/models/notifications.entity';
+import { ReadyResult, tasksReady } from './task-link-ready';
 import { recordTaskChanges, snapshotTask } from './task-activity';
 import { TrashService } from 'src/trash/trash.service';
 
@@ -291,11 +292,18 @@ export class TaskService {
         const sql = completedAtSetSql(updateTaskDto.status);
         changes.completedAt = () => sql;
       }
+      let next: ReadyResult = { notifications: [], projects: [] };
       if (Object.keys(changes).length > 0) {
         await this.taskInstanceRepository.manager.transaction(async (m) => {
           const before = await snapshotTask(m, task_id);
           await m.update(TaskInstanceEntity, { task_id }, changes);
           await recordTaskChanges(m, task_id, tokenUserId, before);
+          const done = updateTaskDto.status === 'Complete';
+          if (
+            updateTaskDto.status !== undefined &&
+            done !== (before?.status === 'Complete')
+          )
+            next = await tasksReady(m, task_id, done, tokenUserId);
         });
       }
       const updatedTask = await this.taskInstanceRepository.findOne({
@@ -308,6 +316,7 @@ export class TaskService {
         undefined,
         updateTaskDto.status === 'Complete',
       );
+      this.assign.nextChanged(next, task.project_id, tokenUserId);
       return {
         status: 'success',
         message: 'Task updated successfully',

@@ -27,7 +27,7 @@ const OLD_TYPES = [
   'assignment',
 ];
 /** Added by later migrations; here from the start, so only R4a's drift shows. */
-const LATER_TYPES = ['comment', 'mention'];
+const LATER_TYPES = ['comment', 'mention', 'ready'];
 const USER_COLUMNS = [
   'notifyTaskReminders',
   'notifyFocusFinished',

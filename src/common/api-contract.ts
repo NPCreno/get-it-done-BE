@@ -46,6 +46,8 @@ export const API_CONTRACT = {
     // message is the quote, the link opens the comment
     'comment',
     'mention',
+    // FEAT-32: '<task> is ready to start': the last task it waited for is done
+    'ready',
     'info',
   ],
   limits: {
@@ -154,6 +156,15 @@ export const API_CONTRACT = {
     taskFileDelete: '/task-files/:id',
     // FEAT-31: GET -> {status, data: {files: [files.fields.stored], storage}}, mine, biggest first
     filesMine: '/task-files',
+    // FEAT-32: POST {links: [links.fields.pair]} (all or none; 409 for a circle)
+    // -> 201 {status, data: {links: [links.fields.link]}}, the new ones only
+    taskLinksAdd: '/task-links',
+    // FEAT-32: POST {ids} -> {status, data: {ids}}: the ones taken away
+    taskLinksRemove: '/task-links/remove',
+    // FEAT-32: POST {ids}, within links.undoMinutes -> {status, data: {ids}}
+    taskLinksRestore: '/task-links/restore',
+    // FEAT-32: POST {tasks, q?} -> {status, data: {tasks: [links.fields.choice]}}
+    taskLinkChoices: '/task-links/choices',
     // FEAT-29: PUT {filter} -> {status, data: {filter}}
     commentFilter: '/task-comments/filter',
     // FEAT-25: GET -> {status, data: repeat.fields.state}; PATCH repeat.fields.body -> same
@@ -593,6 +604,8 @@ export const API_CONTRACT = {
       // description's and the comments' (the ones the viewer may read).
       files: ['files'],
       fileSummary: ['count', 'images', 'first'],
+      // FEAT-32: on the same rows: null without links, else links.fields.summary
+      links: ['links'],
       // FEAT-15a: getTasksByProj rows now also carry the sub-tasks, as
       // getTasksByUser rows do (a board card shows "done/total").
       projectRow: ['subInstances'],
@@ -894,12 +907,14 @@ export const API_CONTRACT = {
       'assignee',
       'subtasks',
       'repeat',
-      // FEAT-29, FEAT-30, FEAT-31: hidden until the viewer shows it; can't be sorted by
+      // FEAT-29 to FEAT-32: hidden until the viewer shows it; can't be sorted by
       'comments',
       'description',
       'files',
+      // FEAT-32: "Comes after"
+      'after',
     ],
-    hiddenByDefault: ['comments', 'description', 'files'],
+    hiddenByDefault: ['comments', 'description', 'files', 'after'],
     alwaysShown: ['done', 'title'],
     sortFields: [
       'title',
@@ -1037,6 +1052,58 @@ export const API_CONTRACT = {
       saveBody: ['description', 'base'],
       saved: ['saved', 'description', 'by'],
       editingEvent: ['task_id', 'username', 'editing'],
+    },
+  },
+  /**
+   * FEAT-32: "this task comes after that one". Whoever may use both tasks may
+   * link them, whoever may use one may take the link away. A link is between
+   * two tasks (of a repeating task, one copy: the next starts free) and never
+   * makes a circle. It stops nobody: a waiting task can still be done. On a
+   * row, `after` is what the task comes after (the unfinished first, then the
+   * last finished), `before` what it comes before, `ready_at` when the last one
+   * it waited for was done (null while it waits). A linked task the viewer
+   * can't open has null everywhere but `id` (the link's), `done` and `trashed`;
+   * one in the trash blocks nothing.
+   */
+  links: {
+    batchMax: 100,
+    idsMax: 2000,
+    perTask: 200,
+    choicesMax: 30,
+    undoMinutes: 10,
+    messages: {
+      circle: 'This would make a circle.',
+      // after "<title> already comes after <title>."
+      nothingChanged: 'Nothing was changed.',
+      self: "A task can't come after itself.",
+      full: 'A task can have up to 200 links.',
+      undoGone: 'This link can no longer be brought back.',
+    },
+    fields: {
+      summary: ['after', 'before', 'ready_at'],
+      linked: [
+        'id',
+        'task_id',
+        'title',
+        'due_date',
+        'project_id',
+        'project_title',
+        'done',
+        'trashed',
+      ],
+      pair: ['before', 'after'],
+      link: ['id', 'before', 'after'],
+      // loop_before: it can't come before the asked tasks; loop_after: nor after
+      choice: [
+        'task_id',
+        'title',
+        'project_id',
+        'project_title',
+        'due_date',
+        'assignee_username',
+        'loop_before',
+        'loop_after',
+      ],
     },
   },
   /**

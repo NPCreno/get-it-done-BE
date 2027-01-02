@@ -51,9 +51,34 @@ export interface CommentSummary {
   };
 }
 
+/** FEAT-32: the task on the other side of a link; only `id`, `done` are set when the viewer can't open it. */
+export interface LinkedTask {
+  /** The link's. */
+  id: string;
+  task_id: string | null;
+  title: string | null;
+  due_date: string | null;
+  project_id: string | null;
+  project_title: string | null;
+  done: boolean;
+  /** In the trash: it blocks nothing. */
+  trashed: boolean;
+}
+
+/** FEAT-32: null without links. */
+export interface LinkSummary {
+  /** What this task comes after: the unfinished first, then the last finished. */
+  after: LinkedTask[];
+  /** What it comes before. */
+  before: LinkedTask[];
+  /** When the last one it waited for was done; null while it waits. */
+  ready_at: string | null;
+}
+
 export interface TaskCommentFields {
   comments: CommentSummary | null;
   files: FileSummary | null;
+  links: LinkSummary | null;
 }
 
 /** `PATCH :task_id/star`. */

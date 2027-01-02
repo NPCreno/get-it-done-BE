@@ -5,6 +5,7 @@ import { DataSource, DeepPartial, EntityManager } from 'typeorm';
 import { NotificationsEntity } from 'src/notifications/models/notifications.entity';
 import { newId } from 'src/common/ids';
 import { ASSIGN_NEEDS_PROJECT, TaskAccessService } from './task-access.service';
+import type { ReadyResult } from './task-link-ready';
 import { recordTaskChanges, snapshotTask } from './task-activity';
 import { TaskQueryService } from './task-query.service';
 import { TaskInstanceResponse } from './interfaces/taskInstanceResponse';
@@ -130,6 +131,17 @@ export class TaskAssignService {
       userId,
       notification,
     } satisfies NotificationCreatedEvent);
+  }
+
+  /** FEAT-32, after the commit: the tasks that come after one whose status changed. */
+  nextChanged(
+    next: ReadyResult,
+    projectId: string | null,
+    actorId: string,
+  ): void {
+    for (const n of next.notifications) this.notificationCreated(n);
+    for (const p of next.projects)
+      if (p !== projectId) this.tasksChanged(p, actorId);
   }
 
   /** After the commit: the D3 `tasks` event, for a task with a project only. */

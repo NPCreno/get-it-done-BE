@@ -26,6 +26,7 @@ export const NOTIFICATION_TYPES = [
   'info',
   'comment',
   'mention',
+  'ready',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

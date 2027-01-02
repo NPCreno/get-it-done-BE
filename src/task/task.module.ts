@@ -40,6 +40,9 @@ import { TaskActivityEntity } from './models/task-activity.entity';
 import { TaskFileEntity } from './models/task-file.entity';
 import { TaskFileController } from './task-file.controller';
 import { TaskFileService } from './task-file.service';
+import { TaskLinkEntity } from './models/task-link.entity';
+import { TaskLinkController } from './task-link.controller';
+import { TaskLinkService } from './task-link.service';
 import { TaskCommentController } from './task-comment.controller';
 import { TaskCommentService } from './task-comment.service';
 import { TableViewController } from './table-view.controller';
@@ -68,6 +71,7 @@ import { TaskPositionService } from './task-position.service';
       TaskCommentReadEntity,
       TaskActivityEntity,
       TaskFileEntity,
+      TaskLinkEntity,
     ]),
     AuthModule,
     TrashModule,
@@ -98,6 +102,7 @@ import { TaskPositionService } from './task-position.service';
     TableViewService,
     TaskCommentService,
     TaskFileService,
+    TaskLinkService,
   ],
   controllers: [
     TaskController,
@@ -106,6 +111,7 @@ import { TaskPositionService } from './task-position.service';
     TableViewController,
     TaskCommentController,
     TaskFileController,
+    TaskLinkController,
   ],
   exports: [
     TaskAccessService,
