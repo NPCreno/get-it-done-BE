@@ -2,10 +2,12 @@ import { EntityManager } from 'typeorm';
 import {
   CommentSummary,
   FileSummary,
+  LinkSummary,
   TaskViewerFields,
 } from './interfaces/taskInstanceResponse';
 import { commentSummarySql } from './task-comment-sql';
 import { fileSummarySql } from './task-file-sql';
+import { linkSummarySql } from './task-link-sql';
 import { starredAtSql, tagIdsSql } from './task-scope';
 
 /**
@@ -24,6 +26,7 @@ export interface TaskMeta {
   tags: string[];
   comments: CommentSummary | null;
   files: FileSummary | null;
+  links: LinkSummary | null;
 }
 
 export async function taskMeta(
@@ -40,7 +43,8 @@ export async function taskMeta(
             ${starredAtSql('t', '$2')} AS "starred_at",
             ${tagIdsSql('t', '$2')} AS "tags",
             ${commentSummarySql('t', '$2')} AS "comments",
-            ${fileSummarySql('t', '$2')} AS "files"
+            ${fileSummarySql('t', '$2')} AS "files",
+            ${linkSummarySql('t', '$2')} AS "links"
        FROM "task_instance_entity" t
        LEFT JOIN "users" cu ON cu."user_id" = t."user_id"
        LEFT JOIN "users" au ON au."user_id" = t."assignee_id"
@@ -68,5 +72,6 @@ export function viewerFields(
     tags: m?.tags ?? [],
     comments: m?.comments ?? null,
     files: m?.files ?? null,
+    links: m?.links ?? null,
   };
 }

@@ -64,6 +64,7 @@
     "projectProgress",
     "comment",
     "mention",
+    "ready",
     "info"
   ],
   "limits": {
@@ -138,6 +139,10 @@
     "taskFileSource": "/task-files/:id/source",
     "taskFileDelete": "/task-files/:id",
     "filesMine": "/task-files",
+    "taskLinksAdd": "/task-links",
+    "taskLinksRemove": "/task-links/remove",
+    "taskLinksRestore": "/task-links/restore",
+    "taskLinkChoices": "/task-links/choices",
     "commentFilter": "/task-comments/filter",
     "taskRepeat": "/tasks/:task_id/repeat",
     "boardFilters": "/projects/:project_id/filters",
@@ -516,6 +521,9 @@
         "count",
         "images",
         "first"
+      ],
+      "links": [
+        "links"
       ],
       "projectRow": [
         "subInstances"
@@ -1132,12 +1140,14 @@
       "repeat",
       "comments",
       "description",
-      "files"
+      "files",
+      "after"
     ],
     "hiddenByDefault": [
       "comments",
       "description",
-      "files"
+      "files",
+      "after"
     ],
     "alwaysShown": [
       "done",
@@ -1306,6 +1316,56 @@
         "task_id",
         "username",
         "editing"
+      ]
+    }
+  },
+  "links": {
+    "batchMax": 100,
+    "idsMax": 2000,
+    "perTask": 200,
+    "choicesMax": 30,
+    "undoMinutes": 10,
+    "messages": {
+      "circle": "This would make a circle.",
+      "nothingChanged": "Nothing was changed.",
+      "self": "A task can't come after itself.",
+      "full": "A task can have up to 200 links.",
+      "undoGone": "This link can no longer be brought back."
+    },
+    "fields": {
+      "summary": [
+        "after",
+        "before",
+        "ready_at"
+      ],
+      "linked": [
+        "id",
+        "task_id",
+        "title",
+        "due_date",
+        "project_id",
+        "project_title",
+        "done",
+        "trashed"
+      ],
+      "pair": [
+        "before",
+        "after"
+      ],
+      "link": [
+        "id",
+        "before",
+        "after"
+      ],
+      "choice": [
+        "task_id",
+        "title",
+        "project_id",
+        "project_title",
+        "due_date",
+        "assignee_username",
+        "loop_before",
+        "loop_after"
       ]
     }
   },

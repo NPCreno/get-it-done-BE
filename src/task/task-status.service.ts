@@ -11,6 +11,7 @@ import {
 } from './task-access.service';
 import { TaskAssignService } from './task-assign.service';
 import { completedAtSetSql } from './task-completion';
+import { ReadyResult, tasksReady } from './task-link-ready';
 import { recordTaskChanges, snapshotTask } from './task-activity';
 
 @Injectable()
@@ -41,6 +42,7 @@ export class TaskStatusService {
       // users row lock serialises concurrent completions of the same user.
       let lifetimeCount: number | null = null;
       let responsible: string | null = null;
+      let next: ReadyResult = { notifications: [], projects: [] };
       const changed = await this.taskInstanceRepository.manager.transaction(
         async (manager) => {
           const before = await snapshotTask(manager, task_id);
@@ -63,6 +65,12 @@ export class TaskStatusService {
           if (rows.length === 0) return false;
           responsible = rows[0].responsible;
           await recordTaskChanges(manager, task_id, user_id, before);
+          next = await tasksReady(
+            manager,
+            task_id,
+            status === 'Complete',
+            user_id,
+          );
           if (status === 'Complete') {
             const bumped: unknown = await manager.query(
               `UPDATE "users"
@@ -102,6 +110,7 @@ export class TaskStatusService {
           undefined,
           status === 'Complete',
         );
+        this.assign.nextChanged(next, task.project_id, user_id);
         return {
           status: 'success',
           message: `Task updated to ${status} successfully`,
