@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { TaskSyncController } from '../task/task-sync.controller';
 import { RequestMethod } from '@nestjs/common';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { TaskController } from '../task/task.controller';
@@ -55,6 +56,7 @@ function pathOf(target: object, what: string): string {
 }
 
 type Ctl =
+  | typeof TaskSyncController
   | typeof TaskLinkController
   | typeof TaskFileController
   | typeof TaskCommentController
@@ -347,6 +349,9 @@ describe('API_CONTRACT.routes', () => {
       'confirm',
       RequestMethod.POST,
     ],
+    ['taskSync', TaskSyncController, 'now', RequestMethod.GET],
+    ['taskSyncClash', TaskSyncController, 'clash', RequestMethod.POST],
+    ['taskSyncRestore', TaskSyncController, 'restore', RequestMethod.POST],
     ['feedbackCreate', FeedbackController, 'create', RequestMethod.POST],
   ];
 

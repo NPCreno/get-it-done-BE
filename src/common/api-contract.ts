@@ -4,6 +4,9 @@
  * frontend vendors. Changing anything here means: run contract:export, then
  * contract:sync in the FE repo.
  */
+const UUID_V4 =
+  '[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
+
 export const API_CONTRACT = {
   version: 1,
   taskPriorities: ['Low', 'Medium', 'High'],
@@ -197,6 +200,12 @@ export const API_CONTRACT = {
     taskLinksRestore: '/task-links/restore',
     // FEAT-32: POST {tasks, q?} -> {status, data: {tasks: [links.fields.choice]}}
     taskLinkChoices: '/task-links/choices',
+    // FEAT-35: GET -> {status, data: sync.fields.now}; also for a task in the trash
+    taskSync: '/task-sync/:task_id',
+    // FEAT-35: POST sync.fields.clashBody -> {status, data: null}
+    taskSyncClash: '/task-sync/:task_id/clash',
+    // FEAT-35: POST -> {status, data: null}; 409 when it went with its project or series
+    taskSyncRestore: '/task-sync/:task_id/restore',
     // FEAT-29: PUT {filter} -> {status, data: {filter}}
     commentFilter: '/task-comments/filter',
     // FEAT-25: GET -> {status, data: repeat.fields.state}; PATCH repeat.fields.body -> same
@@ -1022,6 +1031,8 @@ export const API_CONTRACT = {
       'repeat',
       'description',
       'check',
+      // FEAT-35: from (not used) and to (kept) are sync.fields.side
+      'clash',
       'commentDeleted',
       'commentRemoved',
     ],
@@ -1094,6 +1105,44 @@ export const API_CONTRACT = {
       saveBody: ['description', 'base'],
       saved: ['saved', 'description', 'by'],
       editingEvent: ['task_id', 'username', 'editing'],
+    },
+  },
+  /**
+   * FEAT-35: changes made offline. A device compares `now` with the values it
+   * started from: only a field changed on both sides is a clash, and the person
+   * picks. `changes` has the last change of each kind by someone else (`kind`
+   * as comments.activityKinds), `trashed` is null while it is a live task.
+   * POST /tasks/create takes `task_id` (one-off tasks) and createSubTask
+   * `taskSubInstance_id`: the same id again, by the same person, answers with
+   * what it made before.
+   */
+  sync: {
+    // newId('task') and newId('subTask') with a uuid v4
+    taskId: `^task-${UUID_V4}$`,
+    subTaskId: `^subTask-${UUID_V4}$`,
+    clashFields: ['title', 'priority', 'description', 'dates'],
+    sides: ['mine', 'theirs'],
+    messages: {
+      idTaken: 'This task could not be saved. Try again.',
+      cantRestore: 'This task went to the trash with its project or series.',
+    },
+    fields: {
+      now: [
+        'task_id',
+        'title',
+        'description',
+        'priority',
+        'status',
+        'due_date',
+        'start_date',
+        'changes',
+        'trashed',
+      ],
+      change: ['kind', 'username', 'at'],
+      trashed: ['username', 'mine', 'at', 'can_restore'],
+      clashBody: ['field', 'kept', 'mine', 'theirs', 'by'],
+      // `text` for a title, priority or description; `start` and `due` for dates
+      side: ['field', 'side', 'by', 'text', 'start', 'due'],
     },
   },
   /**

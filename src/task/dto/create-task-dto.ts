@@ -8,6 +8,7 @@ import {
   IsIn,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
   MinLength,
   ValidateIf,
@@ -26,6 +27,11 @@ const isWeekly = (o: CreateTaskDto) =>
 
 /** Owner is the token identity, never a body field. */
 export class CreateTaskDto {
+  /** FEAT-35: a one-off task's id, chosen by the device; the same one again adds nothing. */
+  @IsOptional()
+  @Matches(new RegExp(API_CONTRACT.sync.taskId))
+  task_id?: string;
+
   @IsOptional()
   @IsString()
   project_id?: string;

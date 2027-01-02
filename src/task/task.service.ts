@@ -12,6 +12,7 @@ import { UserEntity } from 'src/user/models/user.entity';
 import { TaskGeneratorService } from './taskGenerator.service';
 import { UpdateTaskDto } from './dto/update-task-dto';
 import { newTaskInstanceId, newTaskTemplateId } from './task-ids';
+import { assertRepeatFields, madeBefore } from './task-create';
 import { TaskRepeatService } from './task-repeat.service';
 import { TaskTagService } from './task-tag.service';
 import { completedAtOnCreate, completedAtSetSql } from './task-completion';
@@ -143,23 +144,7 @@ export class TaskService {
 
       if (taskDto.isRecurring) {
         const { repeat } = taskDto;
-        if (!repeat && !taskDto.repeat_every)
-          throw new BadRequestException(
-            'repeat_every is required for recurring tasks',
-          );
-        if (!repeat && !taskDto.start_date)
-          throw new BadRequestException(
-            'start_date is required for recurring tasks',
-          );
-        if (
-          !repeat &&
-          taskDto.repeat_every === 'Week' &&
-          (!taskDto.repeat_days || taskDto.repeat_days.length === 0)
-        ) {
-          throw new BadRequestException(
-            'repeat days is required when repeat every is "Week"',
-          );
-        }
+        assertRepeatFields(taskDto);
         // REF-14b: a uuid id needs no "is it free" lookup; the unique
         // constraint is the final guard.
         const taskTemplate_id = newTaskTemplateId();
@@ -207,7 +192,15 @@ export class TaskService {
           data: savedTaskTemplate,
         };
       } else {
-        const task_id = newTaskInstanceId();
+        const made = await madeBefore(
+          this.taskInstanceRepository.manager,
+          TaskInstanceEntity,
+          { task_id: taskDto.task_id },
+          userId,
+        );
+        if (made)
+          return { status: 'success', message: 'Task created', data: made };
+        const task_id = taskDto.task_id ?? newTaskInstanceId();
         // One transaction: the task and (D4) the assignee's notification.
         const { savedTask, notification } =
           await this.taskInstanceRepository.manager.transaction(

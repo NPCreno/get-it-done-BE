@@ -10,6 +10,7 @@ import { TaskSubInstanceEntity } from './models/taskSubInstance.entity';
 import { UserEntity } from 'src/user/models/user.entity';
 import { CreateTaskSubInstanceDto } from './dto/create-task-subInstance-dto';
 import { newTaskSubInstanceId } from './task-ids';
+import { madeBefore } from './task-create';
 import {
   rethrowAccess,
   SUBTASK_DELETE_FORBIDDEN,
@@ -158,7 +159,16 @@ export class SubTaskService {
       );
 
       // REF-14b: uuid id, no "is it free" lookup (unique constraint guards)
-      const taskSubInstanceId = newTaskSubInstanceId();
+      const made = await madeBefore(
+        this.taskSubInstanceRepository.manager,
+        TaskSubInstanceEntity,
+        { taskSubInstance_id: createDto.taskSubInstance_id },
+        userId,
+      );
+      if (made)
+        return { status: 'success', message: 'Sub-task created', data: made };
+      const taskSubInstanceId =
+        createDto.taskSubInstance_id ?? newTaskSubInstanceId();
 
       // Create and save the sub-instance
       const subInstance = this.taskSubInstanceRepository.create({

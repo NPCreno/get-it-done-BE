@@ -4,6 +4,7 @@ import {
   IsIn,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
   MinLength,
 } from 'class-validator';
@@ -13,6 +14,11 @@ const { limits } = API_CONTRACT;
 
 /** Owner is the token identity, never a body field. */
 export class CreateTaskSubInstanceDto {
+  /** FEAT-35: chosen by the device; the same one again adds nothing. */
+  @IsOptional()
+  @Matches(new RegExp(API_CONTRACT.sync.subTaskId))
+  taskSubInstance_id?: string;
+
   @IsString()
   task_id!: string;
 
