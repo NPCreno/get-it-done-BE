@@ -62,6 +62,7 @@ describe('account (R4a)', () => {
         passwordChangedAt: null,
         monthReviewSeen: null,
         dashboardMode: null,
+        shortcuts: null,
       });
       expect(Object.keys(res.body.data)).toEqual([
         'notifyTaskReminders',
@@ -73,6 +74,7 @@ describe('account (R4a)', () => {
         'createdAt',
         'monthReviewSeen',
         'dashboardMode',
+        'shortcuts',
       ]);
       expect(createdAt).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
       // The old user responses do not change.

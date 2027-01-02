@@ -1,3 +1,4 @@
+import type { Shortcuts } from '../shortcuts';
 import { normalizeEmail } from '../identifier';
 import { ProjectEntity } from 'src/projects/models/projects.entity';
 import {
@@ -99,6 +100,10 @@ export class UserEntity {
    */
   @Column({ type: 'varchar', length: 16, nullable: true, select: false })
   dashboardMode!: string | null;
+
+  /** FEAT-34: {single, tips, keys} (API_CONTRACT.shortcuts); null = all defaults. */
+  @Column({ type: 'jsonb', nullable: true, select: false })
+  shortcuts!: Shortcuts | null;
 
   /** FEAT-29: what a task's timeline shows, API_CONTRACT.comments.filters; null = all. */
   @Column({ type: 'varchar', length: 10, nullable: true, select: false })
