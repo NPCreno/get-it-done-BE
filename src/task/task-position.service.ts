@@ -11,6 +11,7 @@ import { API_CONTRACT } from 'src/common/api-contract';
 import { MoveTaskDto } from './dto/move-task-dto';
 import { lockBoards } from './board-lock';
 import { recordTaskChanges, snapshotTask } from './task-activity';
+import { settleStart } from './task-dates';
 import { TaskInstanceEntity } from './models/taskInstance.entity';
 import { isPositionKey, keyBetween, spreadKeys } from './position-key';
 import {
@@ -230,6 +231,7 @@ export class TaskPositionService {
         );
         if (Object.keys(changes).length)
           await m.update(TaskInstanceEntity, { task_id: taskId }, changes);
+        if ('due_date' in changes) await settleStart(m, taskId);
         const [, affected]: [unknown, number] = await m.query(
           `UPDATE "task_instance_entity"
               SET "assignee_id" = CASE WHEN "project_id" IS DISTINCT FROM $1

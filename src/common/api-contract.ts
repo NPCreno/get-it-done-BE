@@ -555,6 +555,10 @@ export const API_CONTRACT = {
     // no notification id, no task text. Refetch the project's tasks and
     // getTasksByUser on it.
     sseEventType: 'tasks',
+    messages: {
+      // FEAT-33
+      badStart: 'The start day must be on or before the due date.',
+    },
     fields: {
       // Added to every row of getTasksByUser, getTasksByProj and the
       // assignee route (all additions; old fields unchanged).
@@ -606,6 +610,10 @@ export const API_CONTRACT = {
       fileSummary: ['count', 'images', 'first'],
       // FEAT-32: on the same rows: null without links, else links.fields.summary
       links: ['links'],
+      // FEAT-33: on the same rows: its first day (local midnight, ISO) or null.
+      // Taken by PATCH /tasks/:task_id and, for a one-off task, by create; only
+      // with a due date on or after it. A new due date before it drops it.
+      start: ['start_date'],
       // FEAT-15a: getTasksByProj rows now also carry the sub-tasks, as
       // getTasksByUser rows do (a board card shows "done/total").
       projectRow: ['subInstances'],
@@ -974,6 +982,8 @@ export const API_CONTRACT = {
       'title',
       'priority',
       'due',
+      // FEAT-33: from and to are {start, due} or null
+      'dates',
       'project',
       'assignee',
       'status',

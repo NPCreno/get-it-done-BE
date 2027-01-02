@@ -96,6 +96,8 @@ export interface TaskProjectRow extends TaskViewerFields {
   priority: 'Low' | 'Medium' | 'High';
   status: 'Pending' | 'Complete' | 'Overdue';
   due_date: Date | null;
+  /** FEAT-33: its first day, or null. */
+  start_date: Date | null;
   createdAt: Date;
   updatedAt: Date;
   deletedAt: Date | null;

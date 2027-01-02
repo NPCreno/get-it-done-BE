@@ -37,4 +37,10 @@ export class UpdateTaskDto {
   @Type(() => Date)
   @IsDate()
   due_date?: Date | null;
+
+  /** FEAT-33: its first day; null makes it one day again. */
+  @ValidateIf((_o, v) => v !== undefined && v !== null)
+  @Type(() => Date)
+  @IsDate()
+  start_date?: Date | null;
 }
