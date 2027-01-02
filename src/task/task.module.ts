@@ -43,6 +43,8 @@ import { TaskFileService } from './task-file.service';
 import { TaskLinkEntity } from './models/task-link.entity';
 import { TaskLinkController } from './task-link.controller';
 import { TaskLinkService } from './task-link.service';
+import { TaskSyncController } from './task-sync.controller';
+import { TaskSyncService } from './task-sync.service';
 import { TaskCommentController } from './task-comment.controller';
 import { TaskCommentService } from './task-comment.service';
 import { TableViewController } from './table-view.controller';
@@ -103,6 +105,7 @@ import { TaskPositionService } from './task-position.service';
     TaskCommentService,
     TaskFileService,
     TaskLinkService,
+    TaskSyncService,
   ],
   controllers: [
     TaskController,
@@ -112,6 +115,7 @@ import { TaskPositionService } from './task-position.service';
     TaskCommentController,
     TaskFileController,
     TaskLinkController,
+    TaskSyncController,
   ],
   exports: [
     TaskAccessService,
