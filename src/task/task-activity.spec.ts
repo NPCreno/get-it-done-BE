@@ -6,6 +6,7 @@ const base = {
   priority: 'Low',
   status: 'Pending',
   due: null,
+  start: null,
   description: null,
   assignee: null,
   project: { project_id: 'p1', title: 'Launch' },
@@ -22,6 +23,20 @@ describe('changesBetween (FEAT-29)', () => {
       { kind: 'title', from: 'A', to: 'B' },
       { kind: 'status', from: 'Pending', to: 'Complete' },
     ]));
+
+  it('a start makes one line of both days (FEAT-33)', () => {
+    const bar = { ...base, start: '2026-01-04', due: '2026-01-08' };
+    const days = { start: bar.start, due: bar.due };
+    expect(changesBetween({ ...base, due: bar.due }, bar)).toEqual([
+      { kind: 'dates', from: { start: null, due: bar.due }, to: days },
+    ]);
+    const moved = { ...bar, start: '2026-01-05', due: '2026-01-09' };
+    expect(changesBetween(bar, moved).map((c) => c.kind)).toEqual(['dates']);
+    expect(changesBetween(bar, base)).toEqual([
+      { kind: 'dates', from: days, to: null },
+    ]);
+    expect(changesBetween(base, { ...base, due: bar.due })[0].kind).toBe('due');
+  });
 
   it('a renamed project is no move; a move that clears the assignee is one line', () => {
     expect(

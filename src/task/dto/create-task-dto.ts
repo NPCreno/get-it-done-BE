@@ -66,7 +66,11 @@ export class CreateTaskDto {
   @IsIn([...API_CONTRACT.weekdays], { each: true })
   repeat_days?: string[];
 
-  @ValidateIf(isRecurring)
+  /** The first day: of the series, or (FEAT-33) of a one-off task with a due date. */
+  @ValidateIf(
+    (o: CreateTaskDto) =>
+      isRecurring(o) || (o.start_date !== undefined && o.start_date !== null),
+  )
   @Type(() => Date)
   @IsDate()
   start_date?: Date;

@@ -463,6 +463,9 @@
   },
   "tasks": {
     "sseEventType": "tasks",
+    "messages": {
+      "badStart": "The start day must be on or before the due date."
+    },
     "fields": {
       "sharing": [
         "user_id",
@@ -524,6 +527,9 @@
       ],
       "links": [
         "links"
+      ],
+      "start": [
+        "start_date"
       ],
       "projectRow": [
         "subInstances"
@@ -1219,6 +1225,7 @@
       "title",
       "priority",
       "due",
+      "dates",
       "project",
       "assignee",
       "status",

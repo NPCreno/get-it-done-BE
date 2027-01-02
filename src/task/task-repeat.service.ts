@@ -15,6 +15,7 @@ import {
 import { lockBoards } from './board-lock';
 import { TaskTemplateEntity } from './models/taskTemplate.entity';
 import {
+  countedOf,
   Schedule,
   scheduleColumns,
   ScheduleColumns,
@@ -393,10 +394,13 @@ export class TaskRepeatService {
   private async place(m: EntityManager, c: Context, date: CalendarDate) {
     const due = c.task.due_date;
     const keep = due !== null && localDate(due, c.tz) === date;
+    const at = utcWall(keep ? due : localDayEnd(date, c.tz));
     await m.query(
       `UPDATE "task_instance_entity"
-          SET "occurrenceDate" = $2, "due_date" = $3 WHERE "task_id" = $1`,
-      [c.task.task_id, date, utcWall(keep ? due : localDayEnd(date, c.tz))],
+          SET "occurrenceDate" = $2, "due_date" = $3,
+              "start_date" = CASE WHEN $4 THEN "start_date" END
+        WHERE "task_id" = $1`,
+      [c.task.task_id, date, at, keep],
     );
   }
 
@@ -411,7 +415,3 @@ export class TaskRepeatService {
     );
   }
 }
-
-/** Times of a COUNT rule used so far, given the dates of the done copies. */
-export const countedOf = (s: Schedule, done: CalendarDate[]) =>
-  s.used + done.filter((d) => d >= s.start).length;

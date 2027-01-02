@@ -9,6 +9,7 @@ export type ActivityKind =
   | 'title'
   | 'priority'
   | 'due'
+  | 'dates'
   | 'assignee'
   | 'project'
   | 'status'
@@ -24,6 +25,7 @@ interface Snapshot {
   priority: string;
   status: string;
   due: string | null;
+  start: string | null;
   description: string | null;
   assignee: { user_id: string; username: string } | null;
   project: { project_id: string; title: string } | null;
@@ -37,6 +39,7 @@ export async function snapshotTask(
     `SELECT t."title", t."description", t."priority"::text AS "priority",
             CASE WHEN t."status" = 'Complete' THEN 'Complete' ELSE 'Pending' END AS "status",
             to_char(t."due_date", 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "due",
+            to_char(t."start_date", 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "start",
             CASE WHEN a."user_id" IS NULL THEN NULL ELSE
               json_build_object('user_id', a."user_id", 'username', a."username") END AS "assignee",
             CASE WHEN p."project_id" IS NULL THEN NULL ELSE
@@ -82,8 +85,13 @@ export function descriptionChange(
 /** What differs between two snapshots, in the order the lines are shown. Pure. */
 export function changesBetween(a: Snapshot, b: Snapshot): Change[] {
   const out: Change[] = [];
-  for (const kind of ['title', 'priority', 'due'] as const)
+  for (const kind of ['title', 'priority'] as const)
     if (a[kind] !== b[kind]) out.push({ kind, from: a[kind], to: b[kind] });
+  // FEAT-33: with a start on either side, one line says both days.
+  if (a.start !== b.start || (b.start && a.due !== b.due)) {
+    const days = (s: Snapshot) => s.due && { start: s.start, due: s.due };
+    out.push({ kind: 'dates', from: days(a), to: days(b) });
+  } else if (a.due !== b.due) out.push({ kind: 'due', from: a.due, to: b.due });
   const described = descriptionChange(a.description, b.description);
   if (described) out.push(described);
   const moved = a.project?.project_id !== b.project?.project_id;

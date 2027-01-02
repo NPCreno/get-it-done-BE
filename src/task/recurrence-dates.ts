@@ -210,3 +210,7 @@ export function occurrences(
 ): Occurrence[] {
   return dueOn(occurrenceDates(rule, now, tz), tz);
 }
+
+/** Times of a COUNT rule used so far, given the dates of the done copies. */
+export const countedOf = (s: Schedule, done: CalendarDate[]) =>
+  s.used + done.filter((d) => d >= s.start).length;

@@ -26,6 +26,7 @@ import { TaskFieldEdits, TaskPositionService } from './task-position.service';
 import { NotificationsEntity } from 'src/notifications/models/notifications.entity';
 import { ReadyResult, tasksReady } from './task-link-ready';
 import { recordTaskChanges, snapshotTask } from './task-activity';
+import { settleStart } from './task-dates';
 import { TrashService } from 'src/trash/trash.service';
 
 @Injectable()
@@ -220,6 +221,7 @@ export class TaskService {
                   status: taskDto.status,
                   completedAt: completedAtOnCreate(taskDto.status),
                   due_date: taskDto.due_date,
+                  start_date: taskDto.start_date,
                   user: { user_id: userId },
                   assignee_id: assigneeId,
                   ...(taskDto.project_id
@@ -227,6 +229,7 @@ export class TaskService {
                     : {}),
                 } as DeepPartial<TaskInstanceEntity>),
               );
+              if (taskDto.start_date) await settleStart(manager, task_id, true);
               if (taskDto.tags?.length)
                 await this.tags.tagInside(manager, userId, taskDto.tags, {
                   taskId: task_id,
@@ -284,6 +287,7 @@ export class TaskService {
         'priority',
         'status',
         'due_date',
+        'start_date',
       ] as const) {
         if (updateTaskDto[key] !== undefined) changes[key] = updateTaskDto[key];
       }
@@ -297,6 +301,8 @@ export class TaskService {
         await this.taskInstanceRepository.manager.transaction(async (m) => {
           const before = await snapshotTask(m, task_id);
           await m.update(TaskInstanceEntity, { task_id }, changes);
+          if ('due_date' in changes || 'start_date' in changes)
+            await settleStart(m, task_id, !!updateTaskDto.start_date);
           await recordTaskChanges(m, task_id, tokenUserId, before);
           const done = updateTaskDto.status === 'Complete';
           if (

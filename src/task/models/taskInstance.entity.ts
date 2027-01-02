@@ -98,6 +98,13 @@ export class TaskInstanceEntity {
   due_date!: Date;
 
   /**
+   * FEAT-33: the day work on it starts, as local midnight; only with a due
+   * date, never after it. Null: one day, the due date (task-dates.ts).
+   */
+  @Column({ type: 'timestamp', nullable: true })
+  start_date!: Date | null;
+
+  /**
    * R3a: when the task last became Complete; null while it is not Complete.
    * Every status write keeps it in step (TaskStatusService, TaskService
    * create and updateOne). The streak, trend and heat map still read
